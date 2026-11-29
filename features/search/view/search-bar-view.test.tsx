@@ -145,9 +145,10 @@ describe("SearchBarView", () => {
     expect(incrementGuest).toHaveBeenCalledWith("adults");
   });
 
-  it("flips the calendar dropdown upward and constrains maxHeight when below space is tight", () => {
+  it("opens the calendar below the bar even when space is tight, scrolling the page to make room", () => {
     const originalHeight = window.innerHeight;
     Object.defineProperty(window, "innerHeight", { value: 650, configurable: true });
+    const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
 
     const rectSpy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => ({
       top: 434,
@@ -164,9 +165,11 @@ describe("SearchBarView", () => {
     renderWithProviders(<SearchBarView {...defaultVm} activeTab="when" />);
 
     const dialog = screen.getByRole("dialog", { name: "Dates" });
-    expect(dialog.className).toContain("bottom-[calc(100%+8px)]");
+    expect(dialog.className).toContain("top-[calc(100%+8px)]");
+    expect(dialog.className).not.toContain("bottom-[calc(100%+8px)]");
     expect(dialog.className).toContain("overflow-y-auto");
-    expect(dialog.style.maxHeight).toBe("326px");
+    // 520px wanted, 134px free below: scroll the shortfall, capped so the bar stays clear of the nav (434 - 108).
+    expect(scrollBy).toHaveBeenCalledWith({ top: 326, behavior: "smooth" });
 
     rectSpy.mockImplementation(() => ({
       top: 120,
@@ -187,6 +190,23 @@ describe("SearchBarView", () => {
     expect(dialog.style.maxHeight).toBe("448px");
 
     rectSpy.mockRestore();
+    scrollBy.mockRestore();
+    Object.defineProperty(window, "innerHeight", { value: originalHeight, configurable: true });
+  });
+
+  it("doesn't scroll when the dropdown already fits below", () => {
+    const originalHeight = window.innerHeight;
+    const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+    const rectSpy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => ({
+      top: 120, bottom: 186, left: 100, right: 1000, width: 900, height: 66, x: 100, y: 120, toJSON: () => ({}),
+    }));
+    Object.defineProperty(window, "innerHeight", { value: 900, configurable: true });
+
+    renderWithProviders(<SearchBarView {...defaultVm} activeTab="who" />);
+
+    expect(scrollBy).not.toHaveBeenCalled();
+    rectSpy.mockRestore();
+    scrollBy.mockRestore();
     Object.defineProperty(window, "innerHeight", { value: originalHeight, configurable: true });
   });
 });

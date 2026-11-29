@@ -35,9 +35,9 @@ export function MobileTabBarView({ visible, hidden, tabs }: MobileTabBarViewMode
                   tab.active ? "bg-[#F4F2EE] text-[#1F1F1F]" : "text-[#747474]",
                 )}
               >
-                {/* The desktop pills' artwork: 44px, cropped to a 32px window. */}
-                <span aria-hidden className="relative block size-8 overflow-hidden">
-                  <Image src={tab.icon} alt="" width={44} height={44} className="absolute -top-1.5 -left-1.5 size-11 max-w-none" />
+                {/* The desktop pills' artwork (Figma 2779:5933), which fills its frame: a flat 32px. */}
+                <span aria-hidden className="relative block size-8">
+                  <Image src={tab.icon} alt="" width={32} height={32} className="size-8 object-cover" />
                 </span>
                 {tab.label}
               </Link>

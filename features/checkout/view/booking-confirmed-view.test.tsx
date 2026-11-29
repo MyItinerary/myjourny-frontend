@@ -28,6 +28,15 @@ describe("BookingConfirmedView", () => {
     expect(screen.getAllByText("₦10,000.00 total").length).toBeGreaterThan(0);
   });
 
+  it("shows the check illustration above the heading once confirmed, and not while confirming", () => {
+    const check = (c: HTMLElement) => [...c.querySelectorAll("img")].find((img) => decodeURIComponent(img.src).includes("booking-confirmed.png"));
+    const { container, rerender } = renderWithProviders(<BookingConfirmedView confirmation={confirmation} />);
+    expect(check(container)).toBeDefined();
+
+    rerender(<BookingConfirmedView confirmation={confirmation} confirmed={false} heading="Confirming…" />);
+    expect(check(container)).toBeUndefined();
+  });
+
   it("leaves out the calendar and total when unknown", () => {
     renderWithProviders(
       <BookingConfirmedView confirmation={{ ...confirmation, calendarHref: null, totalLabel: null, totalHeadline: null, imageUrl: null }} />,

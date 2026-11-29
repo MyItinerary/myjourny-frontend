@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import Image from "next/image";
 import { BadgeCheck, Heart, Info, MapPin, Share2, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -94,29 +95,38 @@ export function DetailExpandableText({ text, limit = 280 }: { text: string; limi
   );
 }
 
-/** An icon, a title and a line or two: "Fitness level", "Parking". */
+/** An icon, a title and a line or two: "Fitness level", "Parking". The icon is an illustration's path
+ * (Figma 2781:42760) or, where the design has no illustration yet, an outline icon. */
 export function DetailFact({
-  icon: Icon,
+  icon,
   title,
   body,
 }: {
-  icon: LucideIcon;
+  icon: LucideIcon | string;
   title: string;
   body: string;
 }) {
   return (
     <div className="flex items-start gap-3">
-      <DetailIconTile icon={Icon} />
-      <div className="flex flex-col gap-0.5">
-        <span className="text-base font-medium text-foreground">{title}</span>
-        <span className="text-sm text-muted-foreground">{body}</span>
+      <DetailIconTile icon={icon} />
+      <div className="flex flex-col gap-1.5">
+        <span className="text-base leading-6 font-medium text-[#333134]">{title}</span>
+        <span className="text-sm leading-[22px] text-[#6F6B72]">{body}</span>
       </div>
     </div>
   );
 }
 
-/** The square icon tile every fact and list row uses: 36px, an 18px icon. */
-export function DetailIconTile({ icon: Icon }: { icon: LucideIcon }) {
+/** The square icon tile every fact and list row uses: an illustration at 32px on a 42px sand tile
+ * (Figma 2781:42760), or an 18px outline icon on a 36px tile. */
+export function DetailIconTile({ icon: Icon }: { icon: LucideIcon | string }) {
+  if (typeof Icon === "string") {
+    return (
+      <div className="flex size-[42px] shrink-0 items-center justify-center rounded-lg bg-[#F4F2EE]">
+        <Image src={Icon} alt="" width={32} height={32} className="size-8 object-contain" />
+      </div>
+    );
+  }
   return (
     <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
       <Icon className="size-[18px]" aria-hidden />

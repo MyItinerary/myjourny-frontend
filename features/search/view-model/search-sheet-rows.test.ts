@@ -37,6 +37,17 @@ describe("search sheet rows", () => {
     expect(a.pickActivity).toHaveBeenCalledWith(food);
   });
 
+  it("carries each activity's illustration, and the Events illustration on event predictions", () => {
+    const a = actions();
+    const hiking = { ...food, id: "hiking-trails", label: "Hiking & trails", icon: "/images/discovery/categories/hiking-trails.png" };
+    expect(activityRows([hiking], a)[0].art).toBe("/images/discovery/categories/hiking-trails.png");
+    expect(activityRows([food], a)[0].art).toBeUndefined();
+
+    const groups = matchGroups("l", { ...none, activities: [{ ...hiking, label: "Lekki hikes" }], events: [carnival] }, a);
+    expect(groups.find((g) => g.key === "activities")?.rows[0].art).toBe("/images/discovery/categories/hiking-trails.png");
+    expect(groups.find((g) => g.key === "events")?.rows[0].art).toBe("/icons/nav/events.png");
+  });
+
   it("lists the Lagos areas", () => {
     const a = actions();
     const rows = popularAreaRows(a);
@@ -70,7 +81,7 @@ describe("search sheet rows", () => {
       { text: "Lek", match: true },
       { text: "ki", match: false },
     ]);
-    expect(groups[2].rows[0]).toMatchObject({ subtitle: "Lagos", image: { src: null, fallback: "/fallback.jpg" } });
+    expect(groups[2].rows[0]).toMatchObject({ subtitle: "Lagos", art: "/icons/nav/experiences.png" });
 
     groups[2].rows[0].onSelect();
     groups[3].rows[0].onSelect();

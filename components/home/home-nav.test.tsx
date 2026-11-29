@@ -59,6 +59,26 @@ describe("HomeNav", () => {
     window.scrollY = 0;
   });
 
+  it("blends into the hero at the top on every width, and turns white only once scrolled", () => {
+    const { container } = renderWithProviders(<HomeNav />);
+    const header = container.querySelector("header")!;
+    expect(header).toHaveClass("bg-transparent");
+    expect(header.className).not.toContain("max-lg:bg-");
+
+    act(() => {
+      window.scrollY = 400;
+      window.dispatchEvent(new Event("scroll"));
+    });
+    expect(header).not.toHaveClass("bg-transparent");
+    expect(header.className).toContain("bg-[rgba(255,255,255,0.93)]");
+  });
+
+  it("puts the profile button on sand on a results page, even at the top", () => {
+    nav.pathname = "/search";
+    renderWithProviders(<HomeNav searchSummary={{ where: "Lagos" }} />);
+    expect(screen.getByRole("button", { name: "Profile menu" })).toHaveStyle({ background: "#F4F2EE" });
+  });
+
   it("opens the phone search sheet from the search button on other pages, like Wishlists", async () => {
     nav.pathname = "/wishlists";
     const sheet = renderHookWithProviders(() => useMobileSearchOpen());

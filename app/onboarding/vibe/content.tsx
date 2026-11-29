@@ -1,50 +1,42 @@
 "use client";
 
-import {
-  FaceContentIcon,
-  HeartsIcon,
-  LightbulbIcon,
-  SearchIcon,
-  StarSparkleIcon,
-  StarsIcon,
-} from "@/components/icons/vibe-icons";
 import { PillQuestionScreen } from "@/components/onboarding/pill-question-screen";
 import { getPreferences, setPreference } from "@/lib/onboarding/preferences-store";
 
 const options = [
   {
     id: "escape",
-    icon: FaceContentIcon,
+    icon: "/images/onboarding/vibe/escape.png",
     label: "Escape & reset",
-    description: "Simple, but still feels meaningful",
+    description: "Slow down, breathe, and switch off.",
   },
   {
     id: "learn",
-    icon: LightbulbIcon,
+    icon: "/images/onboarding/vibe/learn.png",
     label: "Learn something new",
-    description: "Happy to pay more for real quality",
+    description: "Pick up a skill or a new story.",
   },
   {
     id: "adventure",
-    icon: StarsIcon,
+    icon: "/images/onboarding/vibe/adventure.png",
     label: "Adventure & novelty",
     description: "New, exciting, and a little wild",
   },
   {
     id: "romance",
-    icon: HeartsIcon,
+    icon: "/images/onboarding/vibe/romance.png",
     label: "Romance & connection",
     description: "To deepen or spark a connection",
   },
   {
     id: "celebrate",
-    icon: StarSparkleIcon,
+    icon: "/images/onboarding/vibe/celebrate.png",
     label: "Celebrate something",
     description: "To celebrate milestones and wins",
   },
   {
     id: "local-scene",
-    icon: SearchIcon,
+    icon: "/images/onboarding/vibe/local-scene.png",
     label: "Explore the local scene",
     description: "To see how locals live, eat, play",
   },
@@ -56,6 +48,7 @@ export function VibeContent() {
     <PillQuestionScreen
       heading="What kind of experiences light you up?"
       subtitle="Everyone shows up for different reasons. This helps us recommend better."
+      illustration="/images/onboarding/vibe.png"
       options={options}
       continueHref="/onboarding/curating"
       backHref="/onboarding/budget"

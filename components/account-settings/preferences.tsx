@@ -2,26 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Image from "next/image";
-import {
-  Coins,
-  Compass,
-  Heart,
-  Lightbulb,
-  MapPin,
-  PartyPopper,
-  Scale,
-  Search,
-  Smile,
-  Sparkles,
-  Sunset,
-  Umbrella,
-  User,
-  Users,
-  UsersRound,
-  X,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
+import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Row, SavedBanner } from "@/components/account-settings/section-ui";
 import { type ProfileUpdatePayload, type UserProfile, useGetProfile, useUpdateProfile } from "@/lib/queries/profile";
@@ -29,52 +10,53 @@ import { type ProfileUpdatePayload, type UserProfile, useGetProfile, useUpdatePr
 interface PickOption {
   label: string;
   meta: string;
-  icon: LucideIcon;
+  /** The option's illustration. */
+  icon: string;
 }
 
 const INTERESTS: PickOption[] = [
-  { label: "Local food & drinks", meta: "Street eats, cafés, and hidden spots", icon: MapPin },
-  { label: "Culture & history", meta: "Museums, heritage, and local stories", icon: Lightbulb },
-  { label: "Nature & outdoors", meta: "Fresh air, trails, and open spaces", icon: Sunset },
-  { label: "Art & creativity", meta: "Galleries, murals, and creative spaces", icon: Sparkles },
-  { label: "Wellness & calm", meta: "Spas, quiet spots, and slow moments", icon: Smile },
-  { label: "Street life", meta: "Markets, corners, and everyday buzz", icon: Users },
-  { label: "Events & live shows", meta: "Concerts, festivals, and live energy", icon: PartyPopper },
+  { label: "Local food & drinks", meta: "Street eats, cafés, and hidden spots", icon: "/images/discovery/categories/local-food-drinks.png" },
+  { label: "Culture & history", meta: "Museums, heritage, and local stories", icon: "/images/discovery/categories/culture-history.png" },
+  { label: "Nature & outdoors", meta: "Fresh air, trails, and open spaces", icon: "/images/discovery/categories/nature-outdoors.png" },
+  { label: "Art & creativity", meta: "Galleries, murals, and creative spaces", icon: "/images/discovery/categories/art-creativity.png" },
+  { label: "Wellness & calm", meta: "Spas, quiet spots, and slow moments", icon: "/images/discovery/categories/wellness-calm.png" },
+  { label: "Street life", meta: "Markets, corners, and everyday buzz", icon: "/images/discovery/categories/street-life.png" },
+  { label: "Events & live shows", meta: "Concerts, festivals, and live energy", icon: "/images/discovery/categories/events-live-shows.png" },
 ];
 
 const PACE_OPTIONS: PickOption[] = [
-  { label: "Relaxed", meta: "Slow starts, easy plans", icon: Umbrella },
-  { label: "Balanced mix", meta: "A mix of downtime and doing things", icon: Scale },
-  { label: "Exploratory", meta: "Discovering new spots as you go", icon: Compass },
-  { label: "Packed and energetic", meta: "High energy, back-to-back plans", icon: Zap },
+  { label: "Relaxed", meta: "Slow starts, easy plans", icon: "/images/onboarding/pace/chill.png" },
+  { label: "Balanced mix", meta: "A mix of downtime and doing things", icon: "/images/onboarding/pace/balanced.png" },
+  { label: "Exploratory", meta: "Discovering new spots as you go", icon: "/images/onboarding/pace/exploratory.png" },
+  { label: "Packed and energetic", meta: "High energy, back-to-back plans", icon: "/images/onboarding/pace/high.png" },
 ];
 
 const VIBE_OPTIONS: PickOption[] = [
-  { label: "Escape & reset", meta: "Simple, but still feels meaningful", icon: Smile },
-  { label: "Learn something new", meta: "Happy to pay more for real quality", icon: Lightbulb },
-  { label: "Adventure & novelty", meta: "New, exciting, and a little wild", icon: Sparkles },
-  { label: "Romance & connection", meta: "To deepen or spark a connection", icon: Heart },
-  { label: "Celebrate something", meta: "To celebrate milestones and wins", icon: PartyPopper },
-  { label: "Explore the local scene", meta: "To see how locals live, eat, play", icon: Search },
+  { label: "Escape & reset", meta: "Slow down, breathe, and switch off.", icon: "/images/onboarding/vibe/escape.png" },
+  { label: "Learn something new", meta: "Pick up a skill or a new story.", icon: "/images/onboarding/vibe/learn.png" },
+  { label: "Adventure & novelty", meta: "New, exciting, and a little wild", icon: "/images/onboarding/vibe/adventure.png" },
+  { label: "Romance & connection", meta: "To deepen or spark a connection", icon: "/images/onboarding/vibe/romance.png" },
+  { label: "Celebrate something", meta: "To celebrate milestones and wins", icon: "/images/onboarding/vibe/celebrate.png" },
+  { label: "Explore the local scene", meta: "To see how locals live, eat, play", icon: "/images/onboarding/vibe/local-scene.png" },
 ];
 
 const SOCIAL_OPTIONS: PickOption[] = [
-  { label: "Solo, at my own pace", meta: "Just me, moving how I want", icon: User },
-  { label: "With a partner", meta: "Sharing the moment, just us two", icon: Users },
-  { label: "Small group (2–4 people)", meta: "A tight crew, easy and close", icon: UsersRound },
-  { label: "Big group energy", meta: "The more the merrier", icon: UsersRound },
-  { label: "Low-interaction, minimal crowds", meta: "Depends on how good it is", icon: User },
+  { label: "Solo, at my own pace", meta: "Just me, moving how I want", icon: "/images/onboarding/who-with/solo.png" },
+  { label: "With a partner", meta: "Sharing the moment, just us two", icon: "/images/onboarding/who-with/couple.png" },
+  { label: "Small group (3–4 people)", meta: "A tight crew, easy and close", icon: "/images/onboarding/who-with/group.png" },
+  { label: "Big group energy", meta: "The more the merrier", icon: "/images/onboarding/who-with/open.png" },
+  { label: "Low-interaction, minimal crowds", meta: "Depends on how good it is", icon: "/images/onboarding/who-with/low_interaction.png" },
 ];
 
 const BUDGET_OPTIONS: PickOption[] = [
-  { label: "Budget", meta: "Simple, but still feels meaningful", icon: Coins },
-  { label: "Mid-range", meta: "Happy to pay more for real quality", icon: Coins },
+  { label: "Budget", meta: "Simple, but still feels meaningful", icon: "/images/onboarding/budget/low.png" },
+  { label: "Mid-range", meta: "Happy to pay more for real quality", icon: "/images/onboarding/budget/medium.png" },
   {
     label: "Premium",
     meta: "I want curated, special experiences and don’t mind paying more",
-    icon: Coins,
+    icon: "/images/onboarding/budget/high.png",
   },
-  { label: "Flexible", meta: "It really depends on how good the experience is", icon: Coins },
+  { label: "Flexible", meta: "It really depends on how good the experience is", icon: "/images/onboarding/budget/flexible.png" },
 ];
 
 const CATEGORIES = INTERESTS.map((i) => i.label);
@@ -199,7 +181,6 @@ function OptionCard({
   onClick: () => void;
   alignTop?: boolean;
 }) {
-  const Icon = option.icon;
   return (
     <button
       type="button"
@@ -218,7 +199,7 @@ function OptionCard({
           alignTop && "self-stretch",
         )}
       >
-        <Icon size={24} />
+        <Image src={option.icon} alt="" width={32} height={32} className="size-8 object-contain" />
       </div>
       <div className="min-w-0 flex-1">
         <div className="text-base font-medium text-foreground">{option.label}</div>

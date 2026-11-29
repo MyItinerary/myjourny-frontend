@@ -191,7 +191,7 @@ export function MyExperiencesContent() {
             transition={{ duration: 0.2 }}
           >
             <EmptyStateView
-              imageSrc="/images/my-experiences/empty-experiences.png"
+              imageSrc="/images/my-experiences/empty-experiences-photos.png"
               title={currentEmptyState.title}
               body={currentEmptyState.body}
               ctaLabel={currentEmptyState.ctaLabel}
