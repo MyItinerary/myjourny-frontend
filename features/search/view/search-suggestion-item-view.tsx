@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { Ticket } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -40,6 +39,8 @@ export function ExperienceSuggestionThumbnail({
   );
 }
 
+const EXPERIENCE_ART = "/icons/nav/experiences.png";
+
 export interface ExperienceSuggestionItemProps {
   experience: ExperienceSuggestionRow;
   onSelect: (exp: ExperienceSuggestionRow) => void;
@@ -60,12 +61,10 @@ export function ExperienceSuggestionItem({
         className,
       )}
     >
-      <ExperienceSuggestionThumbnail
-        src={experience.cover_image_url}
-        fallback={experience.fallbackImage}
-        alt={experience.title}
-        className="size-[42px]"
-      />
+      {/* Every experience carries the nav's Experiences illustration, like events carry the ticket. */}
+      <div className="flex size-[42px] shrink-0 items-center justify-center rounded-[10px] bg-[#F4F2EE]">
+        <Image src={EXPERIENCE_ART} alt="" width={32} height={32} className="size-8 object-contain" />
+      </div>
       <div className="flex flex-col min-w-0 flex-1">
         <span className="text-sm font-semibold leading-5 text-[#130404] truncate">
           {experience.title}
@@ -115,9 +114,8 @@ export function SearchSuggestionList({
     <div className={cn("flex w-full flex-col gap-4", className)}>
       {hasDestinations && (
         <div className="flex flex-col gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#6F6B72]">
-            Destinations
-          </span>
+          {/* Same label, row, tile and text styles as Activities & Experiences, with the pin illustration (Figma 2787:78645). */}
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#6F6B72]">Suggested Destinations</span>
           {destinations.map((dest) => (
             <button
               key={dest.id}
@@ -126,21 +124,11 @@ export function SearchSuggestionList({
               className="flex w-full items-center gap-[14.5px] rounded-xl p-1.5 text-left transition-colors hover:bg-[#F4F2EE]/70 cursor-pointer"
             >
               <div className="flex size-[42px] shrink-0 items-center justify-center rounded-[10px] bg-[#F4F2EE]">
-                <Image
-                  src="/icons/pin-destination.svg"
-                  alt=""
-                  width={18}
-                  height={22}
-                  className="h-[22px] w-[18px]"
-                />
+                <Image src="/icons/search/destination-pin.png" alt="" width={32} height={32} className="size-8 object-contain" />
               </div>
-              <div className="flex flex-col min-w-0 flex-1">
-                <span className="text-sm font-semibold leading-5 text-[#130404] truncate">
-                  {dest.city}
-                </span>
-                <span className="text-xs leading-4 text-[#6F6B72] truncate">
-                  {dest.description}
-                </span>
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm font-semibold leading-5 text-[#130404]">{dest.city}</span>
+                <span className="truncate text-xs leading-4 text-[#6F6B72]">{dest.description}</span>
               </div>
             </button>
           ))}
@@ -160,6 +148,9 @@ export function SearchSuggestionList({
               className="flex w-full items-center gap-[14.5px] rounded-xl p-1.5 text-left transition-colors hover:bg-[#F4F2EE]/70 cursor-pointer"
             >
               <div className="flex size-[42px] shrink-0 items-center justify-center rounded-[10px] bg-[#F4F2EE]">
+                {act.icon ? (
+                  <Image src={act.icon} alt="" width={32} height={32} className="size-8 object-contain" />
+                ) : (
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
                   width="20"
@@ -175,6 +166,7 @@ export function SearchSuggestionList({
                   <circle cx="12" cy="12" r="10" />
                   <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
                 </svg>
+                )}
               </div>
               <div className="flex flex-col min-w-0 flex-1">
                 <span className="text-sm font-semibold leading-5 text-[#130404] truncate">
@@ -220,7 +212,7 @@ export function SearchSuggestionList({
               className="flex w-full items-center gap-[14.5px] rounded-xl p-1.5 text-left transition-colors hover:bg-[#F4F2EE]/70 cursor-pointer"
             >
               <div className="flex size-[42px] shrink-0 items-center justify-center rounded-[10px] bg-[#F4F2EE]">
-                <Ticket aria-hidden className="size-5 text-[#F5032D]" />
+                <Image src="/icons/nav/events.png" alt="" width={32} height={32} className="size-8 object-contain" />
               </div>
               <div className="flex flex-col min-w-0 flex-1">
                 <span className="text-sm font-semibold leading-5 text-[#130404] truncate">{ev.title}</span>

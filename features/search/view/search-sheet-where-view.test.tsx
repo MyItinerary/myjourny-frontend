@@ -93,6 +93,21 @@ describe("WhereCardView", () => {
     expect(vm.onClearWhere).toHaveBeenCalled();
   });
 
+  it("shows a row's illustration in its tile when it has one", () => {
+    const art = "/images/discovery/categories/hiking-trails.png";
+    const hiking = { key: "activity-hiking", title: "Hiking & trails", subtitle: "Walks", icon: "category" as const, art, onSelect: vi.fn() };
+    const eventGroups: SheetMatchGroup[] = [
+      { key: "events", label: "Events", rows: [{ ...groups[1].rows[0], art: "/icons/nav/events.png" }] },
+    ];
+    const { rerender } = renderWithProviders(<WhereCardView {...buildSearchSheetVm({ activities: [hiking] })} />);
+    const tile = screen.getByRole("button", { name: /Hiking & trails/ }).querySelector("img")!;
+    expect(tile.getAttribute("src")).toContain(encodeURIComponent(art));
+
+    rerender(<WhereCardView {...buildSearchSheetVm({ editing: true, whereQuery: "Lek", matchGroups: eventGroups })} />);
+    const eventTile = screen.getByRole("button", { name: /street carnival/ }).querySelector("img")!;
+    expect(eventTile.getAttribute("src")).toContain(encodeURIComponent("/icons/nav/events.png"));
+  });
+
   it("says when nothing matches", () => {
     renderWithProviders(<WhereCardView {...buildSearchSheetVm({ editing: true, whereQuery: "Qwzx", noMatch: true })} />);
     expect(screen.getByText("Nothing matches yet. Try an area or a category.")).toBeInTheDocument();

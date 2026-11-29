@@ -142,10 +142,14 @@ const TILE_ICONS: Record<SheetRowIcon, string> = {
   category: "/icons/search/category.svg",
 };
 
-function PlaceTile({ icon }: { icon: SheetRowIcon }) {
+function PlaceTile({ icon, art }: { icon: SheetRowIcon; art?: string }) {
   return (
     <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-[#F5F3EF]">
-      <Image src={TILE_ICONS[icon]} alt="" width={22} height={22} unoptimized />
+      {art ? (
+        <Image src={art} alt="" width={32} height={32} className="size-8 object-contain" />
+      ) : (
+        <Image src={TILE_ICONS[icon]} alt="" width={22} height={22} unoptimized />
+      )}
     </span>
   );
 }
@@ -166,7 +170,7 @@ function ListSection({ label, rows }: { label: string; rows: SheetListRow[] }) {
 function PlaceRow({ row }: { row: SheetListRow }) {
   return (
     <button type="button" onClick={row.onSelect} className="flex h-16 w-full shrink-0 cursor-pointer items-center gap-[14px] text-left">
-      <PlaceTile icon={row.icon} />
+      <PlaceTile icon={row.icon} art={row.art} />
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="truncate text-base font-medium text-[#333134]">{row.title}</span>
         {row.subtitle && <span className="truncate text-sm text-[#6F6B72]">{row.subtitle}</span>}
@@ -189,6 +193,13 @@ function MatchGroup({ group, first }: { group: SheetMatchGroup; first: boolean }
 function MatchTile({ row }: { row: SheetMatchRow }) {
   if (row.image) {
     return <ExperienceSuggestionThumbnail src={row.image.src} fallback={row.image.fallback} alt="" className="size-10 rounded-[12px]" />;
+  }
+  if (row.art) {
+    return (
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-[#F5F3EF]">
+        <Image src={row.art} alt="" width={28} height={28} className="size-7 object-contain" />
+      </span>
+    );
   }
   const icon =
     row.kind === "event"

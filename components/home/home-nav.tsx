@@ -17,28 +17,12 @@ import { NotificationsDropdown } from "@/components/notifications/notifications-
 import { MobileMenuView, openMobileSearch, useMobileMenuViewModel } from "@/features/mobile-nav";
 import { SearchBarView, useSearchBarViewModel } from "@/features/search";
 
-// Illustrated nav/menu icons. Legacy menu art (Figma "image 16") is 44px
-// artwork cropped to a 32px window (shifted -6px inside an overflow-clip box).
-// The updated nav-pill art (Figma 2779:5933) fills the frame, so it renders
-// at a flat 32px.
-const FULL_FRAME_NAV_ART = new Set([
-  "/icons/nav/home.png",
-  "/icons/nav/experiences.png",
-  "/icons/nav/events.png",
-  "/icons/nav/wishlist.png",
-]);
-
-function NavArt({ src, className }: { src: string; className?: string }) {
-  if (FULL_FRAME_NAV_ART.has(src)) {
-    return (
-      <span className={cn("relative block size-8 shrink-0", className)}>
-        <Image src={src} alt="" width={32} height={32} className="size-8 object-cover" />
-      </span>
-    );
-  }
+// Illustrated nav/menu icons. The art fills its frame and renders flat: 32px in the
+// nav and search pills (Figma 2779:5933, 2303:1016), 38px in the menu tiles (Figma 2360:34328).
+function NavArt({ src, size = 32, className }: { src: string; size?: 32 | 38; className?: string }) {
   return (
-    <span className={cn("relative block size-8 shrink-0 overflow-hidden", className)}>
-      <Image src={src} alt="" width={44} height={44} className="absolute -left-1.5 -top-1.5 size-11 max-w-none" />
+    <span className={cn("relative block shrink-0", size === 38 ? "size-[38px]" : "size-8", className)}>
+      <Image src={src} alt="" width={size} height={size} className="size-full object-cover" />
     </span>
   );
 }
@@ -80,7 +64,7 @@ function MenuRow({
             className="absolute left-1/2 top-1/2 h-[110px] w-14 max-w-none -translate-x-1/2 -translate-y-1/2"
           />
         )}
-        <NavArt src={icon} className="relative" />
+        <NavArt src={icon} size={38} className="relative" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-center gap-2">
@@ -109,22 +93,9 @@ function MenuRow({
   );
 }
 
-// Scrolled-state search pill (Figma 2303:1016): the artwork is cropped to a
-// 37×26 window inside a 32.667px box.
+// Scrolled-state search pill (Figma 2303:1016): the artwork fills its frame at a flat 32px.
 function CompactArt({ src }: { src: string }) {
-  return (
-    <span className="relative block size-[32.667px] shrink-0">
-      <span className="absolute left-[-2.17px] top-[3.33px] block h-[26px] w-[37px] overflow-hidden">
-        <Image
-          src={src}
-          alt=""
-          width={36}
-          height={36}
-          className="absolute left-[calc(50%+0.37px)] top-[-4.88px] size-[35.75px] max-w-none -translate-x-1/2"
-        />
-      </span>
-    </span>
-  );
+  return <NavArt src={src} />;
 }
 
 const COMPACT_SEARCH_TABS = [
@@ -219,6 +190,9 @@ export function HomeNav({
   // The compact search pill takes over the centre once scrolled (unless the hero
   // search bar has a dropdown open), or always on a results page.
   const compact = !hideCompactSearch && (isScrolled || !!searchSummary);
+  // The bell and profile buttons sit on sand once the header is glass: when scrolled, and always on a
+  // results page (Figma 2779:10531).
+  const sandButtons = isScrolled || !!searchSummary;
   const menuContainerRef = useRef<HTMLDivElement>(null);
   const notifContainerRef = useRef<HTMLDivElement>(null);
 
@@ -296,8 +270,7 @@ export function HomeNav({
         <header
           className={cn(
             "fixed top-0 left-0 right-0 z-50 transition-all duration-300",
-            // Mobile (Figma 700:30178): the same 93% white glass at all times.
-            "max-lg:bg-[rgba(255,255,255,0.93)] max-lg:backdrop-blur-md",
+            // Every width: blends into the hero at the top, and turns to the 93% white glass once scrolled.
             isScrolled
               ? cn(
                   "bg-[rgba(255,255,255,0.93)] backdrop-blur-md",
@@ -480,7 +453,7 @@ export function HomeNav({
                     className={cn(
                       "relative flex shrink-0 items-center justify-center rounded-[12px] text-[#333134] transition-all cursor-pointer",
                       "size-11 lg:size-12",
-                      isScrolled
+                      sandButtons
                         ? "bg-[#F4F2EE] hover:bg-[#eae8e3]"
                         : "bg-[#FFF] hover:bg-white/90 shadow-[0_1px_4px_rgba(0,0,0,0.04)]",
                       notificationsOpen && "ring-2 ring-brand/20 bg-[#F4F2EE]"
@@ -526,14 +499,14 @@ export function HomeNav({
                   className={cn(
                     "flex shrink-0 items-center justify-center rounded-[12px] text-[#333134] transition-all cursor-pointer",
                     "size-12",
-                    isScrolled
+                    sandButtons
                       ? "bg-[#F4F2EE] hover:bg-[#eae8e3]"
                       : "bg-[#FFF] hover:bg-white/90 shadow-[0_1px_4px_rgba(0,0,0,0.04)]",
                     profileMenuOpen && "ring-2 ring-brand/20 bg-[#F4F2EE]"
                   )}
                   style={{
                     borderRadius: "12px",
-                    background: profileMenuOpen || isScrolled ? "#F4F2EE" : "#FFF",
+                    background: profileMenuOpen || sandButtons ? "#F4F2EE" : "#FFF",
                   }}
                 >
                   <UserAvatar user={user} />
@@ -552,7 +525,7 @@ export function HomeNav({
                       <MenuRow
                         href="/my-experiences"
                         onClick={() => setProfileMenuOpen(false)}
-                        icon="/icons/nav/experiences.png"
+                        icon="/icons/nav/my-experiences.png"
                         label="My experiences"
                       />
                       <MenuRow
@@ -567,12 +540,6 @@ export function HomeNav({
                         onClick={() => setProfileMenuOpen(false)}
                         icon="/icons/nav/account-settings.png"
                         label="Account settings"
-                      />
-                      <MenuRow
-                        href="#"
-                        onClick={() => setProfileMenuOpen(false)}
-                        icon="/icons/nav/help.png"
-                        label="Help center"
                       />
 
                       {guideLink && (

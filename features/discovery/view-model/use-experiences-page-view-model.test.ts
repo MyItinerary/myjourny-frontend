@@ -55,7 +55,7 @@ describe("useExperiencesPageViewModel", () => {
     expect(result.current.nearYouInLagos.items).toHaveLength(1);
     expect(result.current.categories).toEqual([
       { id: "food", label: "Food", iconSrc: undefined },
-      { id: "local-food-drinks", label: "Local food & drinks", iconSrc: "/images/discovery/categories/street-food-markets.svg" },
+      { id: "local-food-drinks", label: "Local food & drinks", iconSrc: "/images/discovery/categories/local-food-drinks.png" },
     ]);
     expect(result.current.categoriesVisible).toBe(7);
   });
@@ -73,8 +73,8 @@ describe("useExperiencesPageViewModel", () => {
     const { result } = renderHookWithProviders(() => useExperiencesPageViewModel());
 
     expect(result.current.categories).toEqual([
-      { id: "beaches-waterfronts", label: "Beaches & waterfronts", iconSrc: "/images/discovery/categories/umbrella-03.svg" },
-      { id: "hiking-trails", label: "Hiking & trails", iconSrc: "/images/discovery/categories/hiking-trails.svg" },
+      { id: "beaches-waterfronts", label: "Beaches & waterfronts", iconSrc: "/images/discovery/categories/beaches-waterfronts.png" },
+      { id: "hiking-trails", label: "Hiking & trails", iconSrc: "/images/discovery/categories/hiking-trails.png" },
     ]);
     // All of them, with no "See more".
     expect(result.current.categoriesVisible).toBe(result.current.categories.length);

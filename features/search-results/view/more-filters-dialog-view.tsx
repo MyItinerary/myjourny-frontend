@@ -178,7 +178,7 @@ function FiltersSheet(vm: MoreFiltersDialogViewProps) {
                       key={c.slug}
                       selected={c.selected}
                       onClick={() => vm.toggleCategory(c.slug)}
-                      icon={<CategoryIcon slug={c.slug} kind={c.kind} />}
+                      icon={<CategoryIcon slug={c.slug} label={c.label} kind={c.kind} />}
                     >
                       {c.label}
                     </OptionChip>
@@ -190,7 +190,12 @@ function FiltersSheet(vm: MoreFiltersDialogViewProps) {
             {panel.subcategories && (
               <div className="flex flex-wrap gap-2">
                 {panel.subcategories.map((s) => (
-                  <OptionChip key={s.slug} selected={s.selected} onClick={() => vm.toggleSubcategory(s.slug)}>
+                  <OptionChip
+                    key={s.slug}
+                    selected={s.selected}
+                    onClick={() => vm.toggleSubcategory(s.slug)}
+                    icon={<CategoryIcon slug={s.slug} label={s.label} />}
+                  >
                     {s.label}
                   </OptionChip>
                 ))}

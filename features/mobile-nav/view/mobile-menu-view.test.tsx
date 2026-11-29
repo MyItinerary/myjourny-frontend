@@ -9,7 +9,7 @@ import { MobileMenuView } from "./mobile-menu-view";
 const vm: MobileMenuViewModel = {
   hostingHref: "/host/dashboard",
   links: [
-    { id: "my-experiences", label: "My experiences", icon: "/icons/nav/experiences.png", href: "/my-experiences" },
+    { id: "my-experiences", label: "My experiences", icon: "/icons/nav/my-experiences.png", href: "/my-experiences" },
     { id: "language", label: "Language and Currency", sublabel: "English/USD", icon: "/icons/nav/language.png", href: "#" },
   ],
   guide: {
@@ -33,6 +33,17 @@ describe("MobileMenuView", () => {
     expect(screen.getByRole("link", { name: "My experiences" })).toHaveAttribute("href", "/my-experiences");
     expect(screen.getByText("English/USD")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Become a guide/ })).toHaveAttribute("href", "/become-a-guide");
+  });
+
+  it("shows each menu illustration at a flat 38px, uncropped", () => {
+    renderWithProviders(<MobileMenuView {...vm} />);
+
+    for (const name of ["My experiences", /Language and Currency/, /Become a guide/]) {
+      const img = screen.getByRole("link", { name }).querySelector("img:not([src*='guide-bg'])")!;
+      expect(img).toHaveAttribute("width", "38");
+      expect(img.parentElement).toHaveClass("size-[38px]");
+      expect(img.parentElement).not.toHaveClass("overflow-hidden");
+    }
   });
 
   it("opens the host dashboard from Switch to hosting", async () => {

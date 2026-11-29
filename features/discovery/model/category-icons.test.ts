@@ -9,8 +9,8 @@ const onDisk = (src: string) => existsSync(join(process.cwd(), "public", src));
 
 describe("categoryIcon", () => {
   it("gives each category and subcategory in the design its icon, and every icon is on disk", () => {
-    expect(categoryIcon("local-food-drinks", "Local food & drinks")).toBe("/images/discovery/categories/street-food-markets.svg");
-    expect(categoryIcon("beaches-waterfronts", "Beaches & waterfronts")).toBe("/images/discovery/categories/umbrella-03.svg");
+    expect(categoryIcon("local-food-drinks", "Local food & drinks")).toBe("/images/discovery/categories/local-food-drinks.png");
+    expect(categoryIcon("beaches-waterfronts", "Beaches & waterfronts")).toBe("/images/discovery/categories/beaches-waterfronts.png");
     for (const { id, label } of DEFAULT_SUBCATEGORIES) {
       const src = categoryIcon(id, label);
       expect(src, label).toBeDefined();
@@ -19,7 +19,7 @@ describe("categoryIcon", () => {
   });
 
   it("finds the icon by name when the slug differs, and has none for an unknown category", () => {
-    expect(categoryIcon("cafes", "Cafés & coffee culture")).toBe("/images/discovery/categories/cafes-coffee-culture.svg");
+    expect(categoryIcon("cafes", "Cafés & coffee culture")).toBe("/images/discovery/categories/cafes-coffee-culture.png");
     expect(categoryIcon("pottery", "Pottery")).toBeUndefined();
   });
 });
