@@ -17,9 +17,25 @@ import { NotificationsDropdown } from "@/components/notifications/notifications-
 import { MobileMenuView, openMobileSearch, useMobileMenuViewModel } from "@/features/mobile-nav";
 import { SearchBarView, useSearchBarViewModel } from "@/features/search";
 
-// Illustrated nav/menu icons (Figma "image 16"): the 44px artwork is cropped
-// to a 32px window, so it's shifted by -6px inside an overflow-clip box.
+// Illustrated nav/menu icons. Legacy menu art (Figma "image 16") is 44px
+// artwork cropped to a 32px window (shifted -6px inside an overflow-clip box).
+// The updated nav-pill art (Figma 2779:5933) fills the frame, so it renders
+// at a flat 32px.
+const FULL_FRAME_NAV_ART = new Set([
+  "/icons/nav/home.png",
+  "/icons/nav/experiences.png",
+  "/icons/nav/events.png",
+  "/icons/nav/wishlist.png",
+]);
+
 function NavArt({ src, className }: { src: string; className?: string }) {
+  if (FULL_FRAME_NAV_ART.has(src)) {
+    return (
+      <span className={cn("relative block size-8 shrink-0", className)}>
+        <Image src={src} alt="" width={32} height={32} className="size-8 object-cover" />
+      </span>
+    );
+  }
   return (
     <span className={cn("relative block size-8 shrink-0 overflow-hidden", className)}>
       <Image src={src} alt="" width={44} height={44} className="absolute -left-1.5 -top-1.5 size-11 max-w-none" />
