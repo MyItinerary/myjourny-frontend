@@ -108,6 +108,18 @@ describe("WhereCardView", () => {
     expect(eventTile.getAttribute("src")).toContain(encodeURIComponent("/icons/nav/events.png"));
   });
 
+  it("shows the pin illustration for places and place matches, and the quiz illustration on the taste quiz row", () => {
+    const src = (el: Element | null | undefined) => decodeURIComponent(el?.getAttribute("src") ?? "");
+    const { rerender } = renderWithProviders(<WhereCardView {...buildSearchSheetVm({ tasteQuizHref: "/onboarding" })} />);
+
+    expect(src(screen.getByRole("button", { name: /Abuja, Nigeria/ }).querySelector("img"))).toContain("/icons/search/destination-pin.png");
+    expect(src(screen.getByRole("button", { name: "Yaba" }).querySelector("img"))).toContain("/icons/search/destination-pin.png");
+    expect(src(screen.getByRole("link", { name: /Make it mine/ }).querySelector("img"))).toContain("/images/onboarding/get-to-know-you.png");
+
+    rerender(<WhereCardView {...buildSearchSheetVm({ editing: true, whereQuery: "Lek", matchGroups: groups })} />);
+    expect(src(screen.getByRole("button", { name: /^Lekki\s*Area in Lagos$/ }).querySelector("img"))).toContain("/icons/search/destination-pin.png");
+  });
+
   it("says when nothing matches", () => {
     renderWithProviders(<WhereCardView {...buildSearchSheetVm({ editing: true, whereQuery: "Qwzx", noMatch: true })} />);
     expect(screen.getByText("Nothing matches yet. Try an area or a category.")).toBeInTheDocument();
