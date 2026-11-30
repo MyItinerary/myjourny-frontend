@@ -286,7 +286,8 @@ test("a guest whose email already has an account logs in, then pays", async ({ p
 
   // Logged in, the page behind the sheet is now the last step: nothing is booked until Confirm and pay.
   await expect(page.getByText("Welcome back!")).toHaveCount(0);
-  await expect(page.getByText("Payment secured by Paystack")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirm and pay" })).toBeVisible();
+  await expect(page.getByText(/Payment secured by/)).toHaveCount(0);
   expect(bookingBody).toBeNull();
   await page.getByRole("button", { name: "Confirm and pay" }).click();
 
