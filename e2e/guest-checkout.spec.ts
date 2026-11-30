@@ -138,6 +138,10 @@ test("after paying, the booking page says you're going", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "You’re going!" })).toBeVisible();
   await expect(page.locator("a", { hasText: "View booking" })).toHaveAttribute("href", "/bookings/b-1");
   await expect(page.getByText("Lagos Food Walk").first()).toBeVisible();
+  // The confirmed booking's check illustration sits above the heading, and has loaded.
+  const check = page.locator('img[src*="booking-confirmed.png"]');
+  await expect(check).toBeVisible();
+  await expect.poll(() => check.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 });
 
 test("a declined card offers to try the payment again instead of waiting", async ({ page }) => {
