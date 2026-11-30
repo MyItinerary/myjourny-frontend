@@ -124,7 +124,8 @@ export function SearchSuggestionList({
               className="flex w-full items-center gap-[14.5px] rounded-xl p-1.5 text-left transition-colors hover:bg-[#F4F2EE]/70 cursor-pointer"
             >
               <div className="flex size-[42px] shrink-0 items-center justify-center rounded-[10px] bg-[#F4F2EE]">
-                <Image src="/icons/search/destination-pin.png" alt="" width={32} height={32} className="size-8 object-contain" />
+                {/* Served as-is (a small static icon): skips the image optimizer, whose cache served a stale copy. */}
+                <Image src="/icons/search/destination-pin.png" alt="" width={32} height={32} unoptimized className="size-8 object-contain" />
               </div>
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-sm font-semibold leading-5 text-[#130404]">{dest.city}</span>
