@@ -24,7 +24,7 @@ const REASONS = [
 export function HomeWhyBookView() {
   return (
     <section id={HOME_SECTION_IDS.whyBook} className="w-full bg-white">
-      <div className="mx-auto w-full max-w-[1512px] px-6 py-7 lg:px-32 lg:py-9">
+      <div className="mx-auto w-full max-w-[1512px] px-6 pt-12 pb-16 lg:px-32 lg:pt-[65px] lg:pb-[79px]">
         <div className="mx-auto flex max-w-[454px] flex-col gap-[11px] text-center">
           <h2 className="font-sans text-[28px] font-extrabold leading-[120%] text-[#333134] lg:text-[40px]">
             Why book with us?
@@ -34,7 +34,8 @@ export function HomeWhyBookView() {
           </p>
         </div>
 
-        <ul className="mt-10 grid grid-cols-1 gap-10 lg:mt-[45px] lg:grid-cols-3 lg:gap-[18px]">
+        {/* 96px between the heading and the reasons, 79px below them on desktop (Figma 2798:79166). */}
+        <ul className="mt-12 grid grid-cols-1 gap-10 lg:mt-24 lg:grid-cols-3 lg:gap-[18px]">
           {REASONS.map((reason) => (
             <li key={reason.title} className="flex flex-col items-center gap-[18px] text-center">
               <Image src={reason.icon} alt="" width={95} height={95} className="size-[95px] shrink-0 object-contain" />
