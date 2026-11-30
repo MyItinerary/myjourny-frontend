@@ -139,6 +139,7 @@ function ScrollArea({ className, children }: { className?: string; children: Rea
 // The same illustrations as the desktop dropdown: the pin for places, a category's own art (carried
 // on the row), the ticket for events and the binoculars for experiences. A category without art
 // keeps the outline compass.
+// Served as-is (a small static icon), skipping the image optimizer, whose cache served a stale copy.
 const PIN_ART = "/icons/search/destination-pin.png";
 const TILE_ART: Record<SheetRowIcon, string | undefined> = {
   place: PIN_ART,
@@ -153,7 +154,7 @@ function PlaceTile({ icon, art }: { icon: SheetRowIcon; art?: string }) {
   return (
     <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-[#F5F3EF]">
       {src ? (
-        <Image src={src} alt="" width={32} height={32} className="size-8 object-contain" />
+        <Image src={src} alt="" width={32} height={32} unoptimized={src === PIN_ART} className="size-8 object-contain" />
       ) : (
         <Image src={CATEGORY_FALLBACK} alt="" width={22} height={22} unoptimized />
       )}
@@ -212,7 +213,7 @@ function MatchTile({ row }: { row: SheetMatchRow }) {
   if (row.kind === "area" || row.kind === "destination") {
     return (
       <span className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-[#F5F3EF]">
-        <Image src={PIN_ART} alt="" width={28} height={28} className="size-7 object-contain" />
+        <Image src={PIN_ART} alt="" width={28} height={28} unoptimized className="size-7 object-contain" />
       </span>
     );
   }
