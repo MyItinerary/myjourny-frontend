@@ -31,6 +31,8 @@ interface PillQuestionScreenProps {
   maxSelected?: number;
   /** The next step: where Continue (after saving) and Skip (without saving) go. */
   continueHref: string;
+  /** The footer's main button; "Submit" on the last question. */
+  continueLabel?: string;
   /** Where the header's close button leaves (skips) the quiz to. */
   closeHref?: string;
   /**
@@ -64,6 +66,7 @@ export function PillQuestionScreen({
   headingClassName,
   maxSelected,
   continueHref,
+  continueLabel = "Continue",
   closeHref = "/",
   backHref,
   gridClassName,
@@ -191,7 +194,7 @@ export function PillQuestionScreen({
           onClick={handleContinue}
           className="w-[118px] bg-[#2C0101] text-white hover:bg-[#2C0101]/90 disabled:bg-[#E0E0E0] disabled:text-[#BDBDBD] disabled:opacity-100"
         >
-          Continue
+          {continueLabel}
         </Button>
       </footer>
     </div>
