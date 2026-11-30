@@ -75,9 +75,12 @@ export function BookingConfirmedView({
   heading = CONFIRMED.heading,
   body = CONFIRMED.body,
   confirmed = true,
+  bookingHref,
 }: {
   /** Null when the booking couldn't be loaded: the words alone, with a way home. */
   confirmation: BookingConfirmation | null;
+  /** With no booking loaded, still offer View booking here (it asks them to sign in if they need to). */
+  bookingHref?: string;
   heading?: string;
   body?: string;
   /** False while the payment is still being confirmed: no calendar link yet. */
@@ -120,12 +123,16 @@ export function BookingConfirmedView({
               >
                 View booking
               </Button>
+            ) : bookingHref ? (
+              <Button size="cta" className="flex-1" render={<Link href={bookingHref} />}>
+                View booking
+              </Button>
             ) : (
               <Button size="cta" className="flex-1" render={<Link href="/" />}>
                 Back to home
               </Button>
             )}
-            {confirmation && !confirmed && (
+            {(confirmation ? !confirmed : !!bookingHref) && (
               <Button
                 size="cta"
                 variant="outline"

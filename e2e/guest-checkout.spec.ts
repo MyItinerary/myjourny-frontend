@@ -144,6 +144,17 @@ test("after paying, the booking page says you're going", async ({ page }) => {
   await expect.poll(() => check.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 });
 
+test("back from paying but not signed in here, the booking page still says you're going", async ({ page }) => {
+  await mockApi(page, {});
+
+  await page.goto("/bookings/b-1/success");
+
+  await expect(page.getByRole("heading", { name: "You’re going!" })).toBeVisible();
+  await expect(page.getByText("Thanks — we're confirming your payment")).toHaveCount(0);
+  await expect(page.locator("a", { hasText: "View booking" })).toHaveAttribute("href", "/bookings/b-1");
+  await expect(page.locator("a", { hasText: "Back to home" })).toHaveAttribute("href", "/");
+});
+
 test("a declined card offers to try the payment again instead of waiting", async ({ page }) => {
   await page.addInitScript((auth) => window.localStorage.setItem("myjourny:auth", JSON.stringify(auth)), SIGNED_IN);
   await page.route("https://paystack.test/**", (route) => route.fulfill({ contentType: "text/html", body: "<h1>Paystack</h1>" }));
