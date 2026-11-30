@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders } from "@/test/utils/render";
@@ -25,10 +25,24 @@ const vm = (over: Partial<HostProfileViewModel> = {}): HostProfileViewModel => (
   ],
   onRowAction: vi.fn(),
   preview: null,
+  profileForm: null,
+  verification: null,
   notifications: null,
   payouts: null,
   tax: null,
   danger: null,
+  passwordDialog: {
+    open: false,
+    values: { current: "", next: "", confirm: "" },
+    errors: {},
+    minLength: 10,
+    canSave: false,
+    saving: false,
+    onChange: vi.fn(),
+    onBlur: vi.fn(),
+    onSave: vi.fn(),
+    onClose: vi.fn(),
+  },
   ...over,
 });
 
@@ -116,12 +130,15 @@ describe("HostProfileView, a guest's view of you", () => {
 
 describe("HostProfileView, notifications", () => {
   const notifications = {
-    channels: ["WhatsApp", "SMS", "Email", "Push"],
+    channels: ["Email", "Push", "In-app"],
     rows: [
-      { label: "Someone asks to book", cells: [{ on: true, locked: true }, { on: true, locked: false }, { on: true, locked: false }, { on: true, locked: false }] },
-      { label: "A review comes in", cells: [{ on: false, locked: false }, { on: false, locked: false }, { on: true, locked: false }, { on: true, locked: false }] },
+      { key: "booking_confirmations" as const, label: "Booking confirmations", cells: [{ on: true, locked: true }, { on: true, locked: true }, { on: true, locked: true }] },
+      { key: "review_requests" as const, label: "Review requests", cells: [{ on: false, locked: false }, { on: true, locked: false }, { on: true, locked: false }] },
     ],
-    note: "Booking requests always go to WhatsApp.",
+    note: "Booking confirmations and cancellation or refund updates stay on.",
+    loading: false,
+    error: null,
+    saving: false,
     onToggle: vi.fn(),
   };
 
@@ -129,13 +146,58 @@ describe("HostProfileView, notifications", () => {
     const { user } = renderWithProviders(<HostProfileView vm={vm({ rows: [], notifications })} />);
 
     for (const channel of notifications.channels) expect(screen.getByText(channel)).toBeInTheDocument();
-    expect(screen.getByText("Booking requests always go to WhatsApp.")).toBeInTheDocument();
-    const locked = screen.getByRole("checkbox", { name: "Someone asks to book, WhatsApp" });
+    expect(screen.getByText("Booking confirmations and cancellation or refund updates stay on.")).toBeInTheDocument();
+    const locked = screen.getByRole("checkbox", { name: "Booking confirmations, Email" });
     expect(locked).toHaveAttribute("aria-disabled", "true");
     expect(locked).toHaveClass("bg-[#BDBDBD]");
 
-    await user.click(screen.getByRole("checkbox", { name: "A review comes in, SMS" }));
-    expect(notifications.onToggle).toHaveBeenCalledWith(1, 1);
+    await user.click(screen.getByRole("checkbox", { name: "Review requests, In-app" }));
+    expect(notifications.onToggle).toHaveBeenCalledWith(1, 2);
+  });
+
+  it("renders the profile editor and sends field edits through its callbacks", async () => {
+    const onChange = vi.fn();
+    const onSave = vi.fn();
+    const { user } = renderWithProviders(<HostProfileView vm={vm({
+      profileForm: {
+        loading: false,
+        error: null,
+        fields: [{ key: "display_name", label: "Display name", value: "Tunde Ade" }],
+        saving: false,
+        onChange,
+        onSave,
+      },
+    })} />);
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Display name" }), { target: { value: "Tunde A." } });
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(onChange).toHaveBeenLastCalledWith("display_name", "Tunde A.");
+    expect(onSave).toHaveBeenCalled();
+  });
+
+  it("shows verification status and reviewer notes", () => {
+    renderWithProviders(<HostProfileView vm={vm({
+      pane: "verify",
+      verification: {
+        loading: false,
+        error: null,
+        status: "rejected",
+        notes: "Please upload a clearer image.",
+        submittedAt: "2026-11-20T15:00:00",
+        documentType: "passport",
+        documentNumber: "",
+        formError: null,
+        saving: false,
+        canSubmit: false,
+        onDocumentTypeChange: vi.fn(),
+        onDocumentNumberChange: vi.fn(),
+        onSubmit: vi.fn(),
+      },
+    })} />);
+
+    expect(screen.getByText("Rejected")).toBeInTheDocument();
+    expect(screen.getByText("Please upload a clearer image.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Resubmit for review" })).toBeDisabled();
   });
 });
 

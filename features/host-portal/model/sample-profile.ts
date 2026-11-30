@@ -6,7 +6,6 @@ const row = (label: string, value: string, action: string, extra: Partial<Profil
 // while itin has no host API.
 export const SAMPLE_PROFILE: HostProfile = {
   setup: null,
-  verifyLeft: 1,
   rows: {
     personal: [
       row("Legal name", "Tunde Oluwaseun Bakare", "Edit"),
@@ -56,13 +55,6 @@ export const SAMPLE_PROFILE: HostProfile = {
       row("Where you are signed in", "This laptop, and a phone in Lagos", "See all"),
     ],
   },
-  notifications: [
-    { label: "Someone asks to book", channels: [true, true, true, true] },
-    { label: "A guest cancels", channels: [true, true, true, true] },
-    { label: "Money lands in your account", channels: [true, false, true, false] },
-    { label: "A review comes in", channels: [false, false, true, true] },
-    { label: "Tips and things we have changed", channels: [false, false, true, false] },
-  ],
   schedule: "weekly",
   statements: [
     { year: "2026, so far", sub: "₦1,046,000 earned · ₦156,900 commission" },
