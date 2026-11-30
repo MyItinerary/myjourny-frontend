@@ -22,28 +22,21 @@ const SAMPLE_HOME: HostHomeData = {
     { id: "l2", imageUrl: "/b.jpg", status: "In review", title: "Sunset Kayak and Paint", meta: "Sent 2 days ago", href: "/host/dashboard/listings/new" },
     { id: "l3", imageUrl: "/c.jpg", status: "Archived", title: "Harmattan Portrait Session", meta: "Ran 11 times", href: "/host/dashboard/listings" },
   ],
-  earnings: {
-    total: "₦1,046,000",
-    months: [
-      { month: "Apr", amountK: 96 },
-      { month: "May", amountK: 132 },
-      { month: "Jun", amountK: 158 },
-      { month: "Jul", amountK: 204 },
-      { month: "Aug", amountK: 180 },
-      { month: "Sep", amountK: 248 },
-    ],
-  },
+  earnings: [{
+    currency: "NGN",
+    earned: "₦1,046,000",
+    pending: "₦68,000",
+    paidOut: "₦978,000",
+  }],
   next: {
     title: "Lagos Island Photowalk",
     when: "Tomorrow, Sat 20 Sept · 16:00 · 3 hours",
-    guests: "6 of 8",
-    payout: "₦51,000",
-    meeting: "Meeting at the yellow gate",
+    guests: "6 guests",
     href: "/host/dashboard/bookings",
   },
   reviews: [
-    { name: "Ifeoma A.", stars: 5, when: "3 days ago", text: "Left with eleven pictures I actually like." },
-    { name: "Segun O.", stars: 5, when: "last week", text: "Found the gate immediately." },
+    { id: "review-1", name: "Ifeoma A.", stars: 5, when: "3 days ago", text: "Left with eleven pictures I actually like." },
+    { id: "review-2", name: "Segun O.", stars: 5, when: "last week", text: "Found the gate immediately." },
   ],
 };
 
@@ -78,6 +71,8 @@ const base = {
 
 const full: HostHomeViewModel = { ...base, kind: "full", data: SAMPLE_HOME };
 const empty: HostHomeViewModel = { ...base, kind: "empty" };
+const loading: HostHomeViewModel = { ...base, kind: "loading" };
+const error: HostHomeViewModel = { ...base, kind: "error" };
 
 describe("HostHomeView, a host with listings", () => {
   it("shows the four numbers", () => {
@@ -112,24 +107,20 @@ describe("HostHomeView, a host with listings", () => {
     expect(screen.getByText("Sat 20 Sept · 6 of 8 booked")).toBeInTheDocument();
   });
 
-  it("draws six months of earnings with the latest in red", () => {
-    const { container } = renderWithProviders(<HostHomeView {...full} />);
+  it("shows earned, pending and paid amounts for each currency", () => {
+    renderWithProviders(<HostHomeView {...full} />);
 
+    expect(screen.getByText("Earnings by currency")).toBeInTheDocument();
     expect(screen.getByText("₦1,046,000")).toBeInTheDocument();
-    expect(screen.getByText("₦248k")).toBeInTheDocument();
-    const bars = container.querySelectorAll("section .rounded-lg.max-w-14");
-    expect(bars).toHaveLength(6);
-    expect(bars[5]).toHaveClass("bg-[#F5032D]");
-    expect((bars[5] as HTMLElement).style.height).toBe("104px");
-    expect((bars[0] as HTMLElement).style.height).toBe(`${Math.round((96 / 248) * 104)}px`);
+    expect(screen.getByText("₦68,000")).toBeInTheDocument();
+    expect(screen.getByText("₦978,000")).toBeInTheDocument();
   });
 
   it("shows the next experience, reviews and quick actions", () => {
     renderWithProviders(<HostHomeView {...full} />);
 
     expect(screen.getByText("Next experience")).toBeInTheDocument();
-    expect(screen.getByText("6 of 8")).toBeInTheDocument();
-    expect(screen.getByText("₦51,000")).toBeInTheDocument();
+    expect(screen.getByText("6 guests")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "See the guest list" })).toHaveAttribute("href", "/host/dashboard/bookings");
     expect(screen.getByText("Ifeoma A.")).toBeInTheDocument();
     expect(screen.getAllByLabelText("5 stars")).toHaveLength(2);
@@ -160,5 +151,17 @@ describe("HostHomeView, a host with nothing listed", () => {
     expect(screen.getByText("What makes one sell")).toBeInTheDocument();
     expect(screen.getByText("Sell the feeling, not the schedule")).toBeInTheDocument();
     expect(screen.queryByText("Needs you today")).not.toBeInTheDocument();
+  });
+});
+
+describe("HostHomeView, query states", () => {
+  it("shows a loading message while the dashboard data is fetched", () => {
+    renderWithProviders(<HostHomeView {...loading} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading your dashboard");
+  });
+
+  it("shows an error message when the dashboard cannot be loaded", () => {
+    renderWithProviders(<HostHomeView {...error} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t load your dashboard");
   });
 });

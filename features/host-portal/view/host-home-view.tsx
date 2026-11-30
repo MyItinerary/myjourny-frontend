@@ -32,9 +32,6 @@ function StatusChip({ status }: { status: ListingStatus }) {
 }
 
 function FullHome({ vm, data }: { vm: HostHomeViewModel; data: HostHomeData }) {
-  const peak = Math.max(...data.earnings.months.map((m) => m.amountK), 1);
-  const lastMonth = data.earnings.months.length - 1;
-
   return (
     <div className="flex-1 overflow-y-auto bg-[#FCFCFC] px-7 pt-6 pb-[90px]">
       <div className="mb-5 grid grid-cols-2 gap-3.5 xl:grid-cols-4">
@@ -107,25 +104,29 @@ function FullHome({ vm, data }: { vm: HostHomeViewModel; data: HostHomeData }) {
           </section>
 
           <section className={cn(CARD, "p-[18px]")}>
-            <div className="mb-[18px] flex items-baseline gap-2.5">
-              <h2 className="text-sm font-medium text-[#333134]">What you have made</h2>
-              <span className="text-[12.5px] text-[#6F6B72]">last six months</span>
-              <span className="ml-auto font-heading text-lg font-extrabold text-[#333134]">{data.earnings.total}</span>
-            </div>
-            <div className="flex h-[150px] items-end gap-4">
-              {data.earnings.months.map((m, i) => (
-                <div key={m.month} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
-                  <span className="text-[11.5px] text-[#6F6B72]">₦{m.amountK}k</span>
-                  <div
-                    className={cn("w-full max-w-14 rounded-lg", i === lastMonth ? "bg-[#F5032D]" : "bg-[#F4F2EE]")}
-                    style={{ height: `${Math.round((m.amountK / peak) * 104)}px` }}
-                  />
-                  <span className={cn("text-[11.5px]", i === lastMonth ? "font-medium text-[#333134]" : "text-[#6F6B72]")}>
-                    {m.month}
-                  </span>
-                </div>
-              ))}
-            </div>
+            <h2 className="mb-4 text-sm font-medium text-[#333134]">Earnings by currency</h2>
+            {data.earnings.length ? (
+              <div className="flex flex-col gap-3">
+                {data.earnings.map((item) => (
+                  <div key={item.currency} className="grid grid-cols-3 gap-3 text-xs">
+                    <div>
+                      <p className="text-[#6F6B72]">Earned · {item.currency}</p>
+                      <p className="mt-1 font-medium text-[#333134]">{item.earned}</p>
+                    </div>
+                    <div>
+                      <p className="text-[#6F6B72]">Pending payout</p>
+                      <p className="mt-1 font-medium text-[#333134]">{item.pending}</p>
+                    </div>
+                    <div>
+                      <p className="text-[#6F6B72]">Paid out</p>
+                      <p className="mt-1 font-medium text-[#333134]">{item.paidOut}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[13px] text-[#6F6B72]">No earnings recorded yet.</p>
+            )}
           </section>
         </div>
 
@@ -135,17 +136,10 @@ function FullHome({ vm, data }: { vm: HostHomeViewModel; data: HostHomeData }) {
               <p className="text-[11px] font-medium tracking-[0.06em] text-white/60 uppercase">Next experience</p>
               <h2 className="mt-2 font-heading text-[19px] leading-[1.25] font-extrabold">{data.next.title}</h2>
               <p className="mt-1.5 text-[13px] text-white/80">{data.next.when}</p>
-              <div className="mt-4 flex gap-[18px] border-t border-white/[0.14] pt-4">
-                <div>
-                  <p className="text-[11px] text-white/60">Guests</p>
-                  <p className="mt-[3px] text-[15px] font-medium">{data.next.guests}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] text-white/60">You will receive</p>
-                  <p className="mt-[3px] text-[15px] font-medium">{data.next.payout}</p>
-                </div>
+              <div className="mt-4 border-t border-white/[0.14] pt-4">
+                <p className="text-[11px] text-white/60">Guests booked</p>
+                <p className="mt-[3px] text-[15px] font-medium">{data.next.guests}</p>
               </div>
-              <p className="mt-4 text-[12.5px] leading-normal text-white/80">{data.next.meeting}</p>
               <Link
                 href={data.next.href}
                 className="mt-3.5 flex h-10 w-full items-center justify-center rounded-full bg-white text-[13px] font-medium text-[#2C0101]"
@@ -159,7 +153,7 @@ function FullHome({ vm, data }: { vm: HostHomeViewModel; data: HostHomeData }) {
             <h2 className="mb-3.5 text-sm font-medium text-[#333134]">Recent reviews</h2>
             <div className="flex flex-col gap-3.5">
               {data.reviews.map((review) => (
-                <div key={review.name + review.when}>
+                <div key={review.id}>
                   <div className="flex items-center gap-2">
                     <span className="text-[12.5px] font-medium text-[#333134]">{review.name}</span>
                     <span aria-label={`${review.stars} stars`} className="text-xs text-[#F5032D]">
@@ -263,5 +257,10 @@ function EmptyHome({ vm }: { vm: HostHomeViewModel }) {
 // Figma / handoff "Listing Builder" prototype, Home: the populated dashboard,
 // and the screen a newly approved host sees before they have listed anything.
 export function HostHomeView(vm: HostHomeViewModel) {
-  return vm.kind === "full" ? <FullHome vm={vm} data={vm.data} /> : <EmptyHome vm={vm} />;
+  if (vm.kind === "full") return <FullHome vm={vm} data={vm.data} />;
+  if (vm.kind === "empty") return <EmptyHome vm={vm} />;
+  if (vm.kind === "loading") {
+    return <div role="status" className="flex-1 px-7 py-9 text-sm text-[#6F6B72]">Loading your dashboard…</div>;
+  }
+  return <div role="alert" className="flex-1 px-7 py-9 text-sm text-[#6F6B72]">Couldn’t load your dashboard. Refresh the page to try again.</div>;
 }

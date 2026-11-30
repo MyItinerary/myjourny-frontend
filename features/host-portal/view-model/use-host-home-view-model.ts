@@ -36,7 +36,7 @@ export type HostHomeViewModel = {
   pitch: EmptyPitch;
   examples: { heading: string; body: string; items: ExampleListing[] };
   sellPoints: SellPoint[];
-} & ({ kind: "empty" } | { kind: "full"; data: HostHomeData });
+} & ({ kind: "loading" } | { kind: "error" } | { kind: "empty" } | { kind: "full"; data: HostHomeData });
 
 const subscribe = () => () => {};
 const hourNow = () => Math.floor(Date.now() / 3_600_000);
@@ -55,8 +55,7 @@ export function useHostHomeViewModel(): HostHomeViewModel {
   const newListingHref = `${HOST_PORTAL_BASE}/listings/new`;
   const greeting = now ? greetingFor(now) : "Welcome back";
   const title = firstName ? `${greeting}, ${firstName}` : greeting;
-  const subtitle =
-    state.kind === "empty" ? EMPTY_SUBTITLE : now ? fullSubtitle(now, state.data.attention.length) : "";
+  const subtitle = state.kind === "empty" ? EMPTY_SUBTITLE : state.kind === "full" && now ? fullSubtitle(now, state.data.attention.length) : "";
 
   return {
     header: {
