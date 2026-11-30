@@ -81,6 +81,15 @@ describe("BookingConfirmedView", () => {
     expect(screen.queryByText("Add to calendar")).not.toBeInTheDocument();
   });
 
+  it("with no booking loaded but a booking link, says they're going and offers View booking and home", () => {
+    const { container } = renderWithProviders(<BookingConfirmedView confirmation={null} bookingHref="/bookings/b-1" />);
+
+    expect(screen.getByRole("heading", { name: "You’re going!" })).toBeInTheDocument();
+    expect(screen.getByText("View booking").closest("a")).toHaveAttribute("href", "/bookings/b-1");
+    expect(screen.getByText("Back to home").closest("a")).toHaveAttribute("href", "/");
+    expect([...container.querySelectorAll("img")].some((img) => decodeURIComponent(img.src).includes("booking-confirmed.png"))).toBe(true);
+  });
+
   it("shows just the words and a way home when the booking can't be loaded", () => {
     renderWithProviders(
       <BookingConfirmedView confirmation={null} confirmed={false} heading="Thanks — we're confirming your payment" body="We'll email you." />,
