@@ -51,6 +51,8 @@ export function VibeContent() {
       illustration="/images/onboarding/vibe.png"
       options={options}
       continueHref="/onboarding/curating"
+      // The last question: it sends the answers off to the loader.
+      continueLabel="Submit"
       backHref="/onboarding/budget"
       onContinue={(selected) => setPreference("tripIntent", selected)}
       getInitialSelected={() => getPreferences().tripIntent}
