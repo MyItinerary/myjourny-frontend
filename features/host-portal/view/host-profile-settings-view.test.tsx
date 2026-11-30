@@ -1,0 +1,64 @@
+import { fireEvent, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { renderWithProviders } from "@/test/utils/render";
+
+import { DangerCard, ProfileEditor, VerificationSection } from "./host-profile-settings-view";
+
+describe("ProfileEditor", () => {
+  it("shows profile fields and saves edits", async () => {
+    const onChange = vi.fn();
+    const onSave = vi.fn();
+    const { user } = renderWithProviders(
+      <ProfileEditor editor={{
+        loading: false,
+        error: null,
+        fields: [{ key: "headline", label: "Headline", value: "Lagos guide" }],
+        saving: false,
+        onChange,
+        onSave,
+      }} />,
+    );
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Headline" }), { target: { value: "Local guide" } });
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(onChange).toHaveBeenLastCalledWith("headline", "Local guide");
+    expect(onSave).toHaveBeenCalled();
+  });
+});
+
+describe("VerificationSection", () => {
+  it("shows verification status and reviewer notes", () => {
+    renderWithProviders(
+      <VerificationSection verification={{
+        loading: false,
+        error: null,
+        status: "rejected",
+        notes: "Please submit a clearer document.",
+        submittedAt: "2026-11-20T15:00:00",
+        documentType: "passport",
+        documentNumber: "",
+        formError: null,
+        saving: false,
+        canSubmit: false,
+        onDocumentTypeChange: vi.fn(),
+        onDocumentNumberChange: vi.fn(),
+        onSubmit: vi.fn(),
+      }} />,
+    );
+
+    expect(screen.getByText("Rejected")).toBeInTheDocument();
+    expect(screen.getByText("Please submit a clearer document.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Resubmit for review" })).toBeDisabled();
+  });
+});
+
+describe("DangerCard", () => {
+  it("offers to start closing the account", async () => {
+    const onStart = vi.fn();
+    const { user } = renderWithProviders(<DangerCard danger={{ text: "Nothing stands in the way.", onStart }} />);
+
+    await user.click(screen.getByRole("button", { name: "Start closing my account" }));
+    expect(onStart).toHaveBeenCalled();
+  });
+});

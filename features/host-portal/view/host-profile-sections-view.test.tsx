@@ -4,7 +4,14 @@ import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@/test/utils/render";
 
 import type { HostProfileViewModel } from "../view-model/use-host-profile-view-model";
-import { DangerCard, NotificationsTable, PayoutsSection, PreviewCard, RowList, SetupCard, TaxSection } from "./host-profile-sections-view";
+import {
+  NotificationsTable,
+  PayoutsSection,
+  PreviewCard,
+  RowList,
+  SetupCard,
+  TaxSection,
+} from "./host-profile-sections-view";
 
 describe("SetupCard", () => {
   it("shows the count, the bar and a task that can be opened", async () => {
@@ -25,7 +32,6 @@ describe("SetupCard", () => {
     expect(onOpen).toHaveBeenCalled();
   });
 });
-
 describe("RowList", () => {
   it("shows each row and runs its action", async () => {
     const onRowAction = vi.fn();
@@ -55,15 +61,18 @@ describe("NotificationsTable", () => {
     const { user } = renderWithProviders(
       <NotificationsTable
         notifications={{
-          channels: ["WhatsApp", "SMS", "Email", "Push"],
-          rows: [{ label: "A review comes in", cells: [{ on: false, locked: false }, { on: false, locked: false }, { on: true, locked: false }, { on: true, locked: false }] }],
-          note: "Booking requests always go to WhatsApp.",
+          channels: ["Email", "Push", "In-app"],
+          rows: [{ key: "review_requests", label: "A review comes in", cells: [{ on: false, locked: false }, { on: false, locked: false }, { on: true, locked: false }] }],
+          note: "Required booking updates stay on.",
+          loading: false,
+          error: null,
+          saving: false,
           onToggle,
         }}
       />,
     );
-    await user.click(screen.getByRole("checkbox", { name: "A review comes in, SMS" }));
-    expect(onToggle).toHaveBeenCalledWith(0, 1);
+    await user.click(screen.getByRole("checkbox", { name: "A review comes in, In-app" }));
+    expect(onToggle).toHaveBeenCalledWith(0, 2);
   });
 });
 
@@ -93,14 +102,5 @@ describe("TaxSection", () => {
     await user.click(screen.getByRole("button", { name: "Download" }));
     expect(onAction).toHaveBeenCalled();
     expect(screen.getByText("Checked")).toBeInTheDocument();
-  });
-});
-
-describe("DangerCard", () => {
-  it("offers to start closing the account", async () => {
-    const onStart = vi.fn();
-    const { user } = renderWithProviders(<DangerCard danger={{ text: "Nothing stands in the way.", onStart }} />);
-    await user.click(screen.getByRole("button", { name: "Start closing my account" }));
-    expect(onStart).toHaveBeenCalled();
   });
 });

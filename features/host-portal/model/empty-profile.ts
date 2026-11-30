@@ -25,7 +25,6 @@ export function emptyProfile(user: { fullName: string | null; email: string | nu
       { title: "Write your public profile", body: "A photo of your face and a few lines about what you do. Guests book people.", pane: "public", done: false },
       { title: "Add the account we pay into", body: "Nigerian bank account. The name has to match your ID.", pane: "payouts", done: false },
     ],
-    verifyLeft: 3,
     rows: {
       personal: [
         row("Legal name", name || NOT_PROVIDED, name ? "Edit" : "Add", name ? {} : { muted: true }),
@@ -77,13 +76,6 @@ export function emptyProfile(user: { fullName: string | null; email: string | nu
         row("Where you are signed in", "This device", "See all"),
       ],
     },
-    notifications: [
-      { label: "Someone asks to book", channels: [true, true, true, true] },
-      { label: "A guest cancels", channels: [true, true, true, true] },
-      { label: "Money lands in your account", channels: [true, false, true, false] },
-      { label: "A review comes in", channels: [false, false, true, true] },
-      { label: "Tips and things we have changed", channels: [false, false, true, false] },
-    ],
     schedule: "weekly",
     statements: [{ year: "This year, so far", sub: "Nothing earned yet" }],
     documents: [

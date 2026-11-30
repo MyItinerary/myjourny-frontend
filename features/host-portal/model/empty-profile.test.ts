@@ -26,7 +26,6 @@ describe("emptyProfile", () => {
     expect(profile.rows.personal.slice(2, 3)[0]).toMatchObject({ value: "Not provided", muted: true, action: "Add" });
     expect(profile.rows.verify.slice(0, 3).map((r) => r.chip?.text)).toEqual(["To do", "To do", "To do"]);
     expect(profile.rows.payouts[0].value).toBe("No account added yet");
-    expect(profile.verifyLeft).toBe(3);
     expect(profile.documents.every((d) => !d.checked)).toBe(true);
     expect(profile.closing).toEqual({ upcoming: 0, guests: 0 });
   });

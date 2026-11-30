@@ -23,6 +23,38 @@ export type ProfileDocument = { name: string; sub: string; checked: boolean; act
 
 export type ProfileStatement = { year: string; sub: string };
 
+export type GuideProfile = {
+  id: string;
+  display_name: string | null;
+  headline: string | null;
+  about: string | null;
+  city: string | null;
+  languages: string[] | null;
+  specialities: string[] | null;
+};
+
+export type GuideProfileUpdate = Partial<Pick<GuideProfile,
+  "display_name" | "headline" | "about" | "city" | "languages" | "specialities"
+>>;
+
+export type GuideVerification = {
+  id: number;
+  guide_id: string;
+  status: "pending" | "approved" | "rejected";
+  id_document_type: string | null;
+  id_document_number: string | null;
+  id_document_url: string | null;
+  submitted_at: string;
+  reviewed_at: string | null;
+  notes: string | null;
+};
+
+export type GuideVerificationSubmission = {
+  id_document_type: string;
+  id_document_number?: string;
+  id_document_url?: string;
+};
+
 export type PublicPreview = {
   name: string;
   /** "Photographer · Lagos · hosting since 2026" */
@@ -33,18 +65,12 @@ export type PublicPreview = {
   languages: string;
 };
 
-/** Where WhatsApp, SMS, email and push reach the host, for each thing that happens. */
-export type NotificationRow = { label: string; channels: [boolean, boolean, boolean, boolean] };
-
 export type PayoutSchedule = "booking" | "weekly";
 
 export type HostProfile = {
   /** Set while the host still has to finish getting set up. */
   setup: SetupTask[] | null;
-  /** Verification steps still to do, shown on the nav item. */
-  verifyLeft: number;
   rows: Record<Exclude<ProfilePaneKey, "notify">, ProfileRow[]>;
-  notifications: NotificationRow[];
   schedule: PayoutSchedule;
   statements: ProfileStatement[];
   documents: ProfileDocument[];
