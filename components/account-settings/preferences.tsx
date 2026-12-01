@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Image from "next/image";
 import {
   Coins,
@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Row, SavedBanner } from "@/components/account-settings/section-ui";
+import { type ProfileUpdatePayload, type UserProfile, useGetProfile, useUpdateProfile } from "@/lib/queries/profile";
 
 interface PickOption {
   label: string;
@@ -86,12 +87,50 @@ interface PreferenceValues {
   vibe: string;
 }
 
-const INITIAL_VALUES: PreferenceValues = {
-  interests: ["Art & creativity", "Street life", "Local food & drinks"],
-  budget: "Mid-range",
-  social: "Small group (2–4 people)",
-  vibe: "Explore the local scene",
-};
+// What the profile stores for each option, in the same order as the lists above (the taste
+// quiz saves these ids).
+const INTEREST_IDS = ["food", "culture", "nature", "art", "wellness", "street-life", "events"];
+const PACE_IDS = ["chill", "balanced", "exploratory", "high"];
+const VIBE_IDS = ["escape", "learn", "adventure", "romance", "celebrate", "local-scene"];
+const SOCIAL_IDS = ["solo", "couple", "group", "open", "low_interaction"];
+const BUDGET_IDS = ["low", "medium", "high", "flexible"];
+
+const labelFor = (options: PickOption[], ids: string[], id: string | null | undefined) =>
+  options[ids.indexOf(id ?? "")]?.label ?? "";
+const idFor = (options: PickOption[], ids: string[], label: string) =>
+  ids[options.findIndex((o) => o.label === label)];
+
+/** The saved profile's answers, as the labels this section shows. Blank until it loads. */
+function fromProfile(profile: UserProfile | undefined): { values: PreferenceValues; pace: string } {
+  return {
+    values: {
+      interests: (profile?.interests ?? []).map((id) => labelFor(INTERESTS, INTEREST_IDS, id)).filter(Boolean),
+      budget: labelFor(BUDGET_OPTIONS, BUDGET_IDS, profile?.budget_range),
+      social: labelFor(SOCIAL_OPTIONS, SOCIAL_IDS, profile?.social_style),
+      vibe: labelFor(VIBE_OPTIONS, VIBE_IDS, profile?.trip_intent?.[0]),
+    },
+    pace: labelFor(PACE_OPTIONS, PACE_IDS, profile?.energy_level),
+  };
+}
+
+/**
+ * The answers as the profile stores them. Interests saved elsewhere that this page has no
+ * option for (`savedInterests` ids outside INTEREST_IDS) are kept, so a save never drops them.
+ */
+function toPayload(values: PreferenceValues, savedInterests: string[] = []): ProfileUpdatePayload {
+  const pick = (options: PickOption[], ids: string[], label: string) => idFor(options, ids, label) ?? undefined;
+  const vibe = pick(VIBE_OPTIONS, VIBE_IDS, values.vibe);
+  const unmapped = savedInterests.filter((id) => !INTEREST_IDS.includes(id));
+  return {
+    interests: [
+      ...unmapped,
+      ...values.interests.map((l) => idFor(INTERESTS, INTEREST_IDS, l)).filter((id): id is string => Boolean(id)),
+    ],
+    budget_range: pick(BUDGET_OPTIONS, BUDGET_IDS, values.budget),
+    social_style: pick(SOCIAL_OPTIONS, SOCIAL_IDS, values.social),
+    ...(vibe ? { trip_intent: [vibe] } : {}),
+  };
+}
 
 const STEPS = ["interests", "budget", "pace", "social", "vibe"] as const;
 type Screen = "settings" | (typeof STEPS)[number];
@@ -245,9 +284,39 @@ function PickerScreen({
 }
 
 export function PreferencesSection() {
-  const [quizTaken, setQuizTaken] = useState(true);
-  const [values, setValues] = useState<PreferenceValues>(INITIAL_VALUES);
-  const [pace, setPace] = useState("Balanced mix");
+  // The answers come from the saved profile, and every save goes back to it.
+  const { data: profile } = useGetProfile();
+  const updateProfile = useUpdateProfile();
+  const saved = useMemo(() => fromProfile(profile), [profile]);
+  const [quizTakenHere, setQuizTaken] = useState(false);
+  const quizTaken = quizTakenHere || Boolean(profile?.completed || profile?.interests?.length);
+  const [editedValues, setEditedValues] = useState<PreferenceValues | null>(null);
+  const [editedPace, setEditedPace] = useState<string | null>(null);
+  const values = editedValues ?? saved.values;
+  const pace = editedPace ?? saved.pace;
+  // Until the profile loads, `values` is blank, so saving then would write blanks over it.
+  const loaded = Boolean(profile);
+  /** One PUT per save. The success message shows only once the server has it. */
+  const persist = (change: ProfileUpdatePayload, successMessage: string) => {
+    if (!loaded) return false;
+    updateProfile.mutate(change, {
+      onSuccess: () => setSavedMessage(successMessage),
+      onError: () => setSavedMessage("That didn't save. Check your connection and try again."),
+    });
+    return true;
+  };
+  const payloadFor = (value: PreferenceValues) => toPayload(value, profile?.interests ?? []);
+  const setValues = (
+    next: PreferenceValues | ((current: PreferenceValues) => PreferenceValues),
+    successMessage: string,
+  ) => {
+    const value = typeof next === "function" ? next(values) : next;
+    if (persist(payloadFor(value), successMessage)) setEditedValues(value);
+  };
+  const setPace = (label: string, successMessage: string) => {
+    const id = idFor(PACE_OPTIONS, PACE_IDS, label);
+    if (id && persist({ energy_level: id }, successMessage)) setEditedPace(label);
+  };
   const [screen, setScreen] = useState<Screen>("settings");
   const [quizStep, setQuizStep] = useState<number | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
@@ -312,17 +381,19 @@ export function PreferencesSection() {
       setScreen(STEPS[step + 1]);
       return;
     }
-    setValues({
-      interests: interestDraft,
-      budget: budgetDraft,
-      social: socialDraft,
-      vibe: vibeDraft,
-    });
-    setPace(paceDraft);
+    // All five answers in one save, so a failure always shows its error.
+    const value = { interests: interestDraft, budget: budgetDraft, social: socialDraft, vibe: vibeDraft };
+    const energy = idFor(PACE_OPTIONS, PACE_IDS, paceDraft);
+    const sent = persist(
+      { ...payloadFor(value), ...(energy ? { energy_level: energy } : {}) },
+      "Saved. All five answers are updated and your feed has already changed.",
+    );
+    if (!sent) return;
+    setEditedValues(value);
+    setEditedPace(paceDraft);
     setQuizTaken(true);
     setQuizStep(null);
     setScreen("settings");
-    setSavedMessage("Saved. All five answers are updated and your feed has already changed.");
   }
 
   function saveStandaloneInterests() {
@@ -330,42 +401,45 @@ export function PreferencesSection() {
       interestDraft.length === values.interests.length &&
       interestDraft.every((v) => values.interests.includes(v));
     if (same || interestDraft.length !== 3) return;
-    setValues((v) => ({ ...v, interests: interestDraft }));
+    setValues(
+      (v) => ({ ...v, interests: interestDraft }),
+      `Saved. Your feed now leads with ${interestDraft.join(", ").toLowerCase()}.`,
+    );
     setScreen("settings");
-    setSavedMessage(`Saved. Your feed now leads with ${interestDraft.join(", ").toLowerCase()}.`);
   }
 
   function saveStandaloneBudget() {
     if (budgetDraft === values.budget) return;
-    setValues((v) => ({ ...v, budget: budgetDraft }));
+    setValues(
+      (v) => ({ ...v, budget: budgetDraft }),
+      `Saved. Your budget is now ${budgetDraft}. Your feed has already changed.`,
+    );
     setScreen("settings");
-    setSavedMessage(`Saved. Your budget is now ${budgetDraft}. Your feed has already changed.`);
   }
 
   function saveStandalonePace() {
     if (paceDraft === pace) return;
-    setPace(paceDraft);
-    setScreen("settings");
     const meta = metaFor(PACE_OPTIONS, paceDraft);
-    setSavedMessage(
-      `Saved. Your pace is now ${paceDraft} · ${meta}. Your feed has already changed.`,
-    );
+    setPace(paceDraft, `Saved. Your pace is now ${paceDraft} · ${meta}. Your feed has already changed.`);
+    setScreen("settings");
   }
 
   function saveStandaloneSocial() {
     if (socialDraft === values.social) return;
-    setValues((v) => ({ ...v, social: socialDraft }));
-    setScreen("settings");
-    setSavedMessage(
+    setValues(
+      (v) => ({ ...v, social: socialDraft }),
       `Saved. Your social style is now ${socialDraft}. Your feed has already changed.`,
     );
+    setScreen("settings");
   }
 
   function saveStandaloneVibe() {
     if (vibeDraft === values.vibe) return;
-    setValues((v) => ({ ...v, vibe: vibeDraft }));
+    setValues(
+      (v) => ({ ...v, vibe: vibeDraft }),
+      `Saved. Your vibe is now ${vibeDraft}. Your feed has already changed.`,
+    );
     setScreen("settings");
-    setSavedMessage(`Saved. Your vibe is now ${vibeDraft}. Your feed has already changed.`);
   }
 
   if (screen === "interests") {
@@ -386,7 +460,7 @@ export function PreferencesSection() {
         subtitle="We’ll focus on these first. You can select up to 3"
         stepLabel={stepLabel}
         ctaLabel={inQuiz ? "Continue" : "Save changes"}
-        ctaEnabled={ctaEnabled}
+        ctaEnabled={loaded && ctaEnabled}
       />
     );
   }
@@ -403,7 +477,7 @@ export function PreferencesSection() {
         subtitle="An amount you're comfortable spending per experience"
         stepLabel={stepLabel}
         ctaLabel={inQuiz ? "Continue" : "Save changes"}
-        ctaEnabled={inQuiz ? !!budgetDraft : budgetDraft !== values.budget}
+        ctaEnabled={loaded && (inQuiz ? !!budgetDraft : budgetDraft !== values.budget)}
       />
     );
   }
@@ -420,7 +494,7 @@ export function PreferencesSection() {
         subtitle="This helps us match experiences to your vibe."
         stepLabel={stepLabel}
         ctaLabel={inQuiz ? "Continue" : "Save changes"}
-        ctaEnabled={inQuiz ? !!paceDraft : paceDraft !== pace}
+        ctaEnabled={loaded && (inQuiz ? !!paceDraft : paceDraft !== pace)}
         alignTop
       />
     );
@@ -438,7 +512,7 @@ export function PreferencesSection() {
         subtitle="We'll focus on these first. You can select up to 3"
         stepLabel={stepLabel}
         ctaLabel={inQuiz ? "Continue" : "Save changes"}
-        ctaEnabled={inQuiz ? !!socialDraft : socialDraft !== values.social}
+        ctaEnabled={loaded && (inQuiz ? !!socialDraft : socialDraft !== values.social)}
       />
     );
   }
@@ -455,7 +529,7 @@ export function PreferencesSection() {
         subtitle="Everyone shows up for different reasons. This helps us recommend better."
         stepLabel={inQuiz ? `Step ${quizStep! + 1} of ${STEPS.length}` : undefined}
         ctaLabel={inQuiz ? "Finish" : "Save changes"}
-        ctaEnabled={inQuiz ? !!vibeDraft : vibeDraft !== values.vibe}
+        ctaEnabled={loaded && (inQuiz ? !!vibeDraft : vibeDraft !== values.vibe)}
       />
     );
   }
