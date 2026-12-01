@@ -30,5 +30,9 @@ export function useLaunchScreenViewModel(): LaunchScreenViewModel {
     };
   }, []);
 
-  return { ready: ready || (settled && fetching === 0) };
+  // Latch: once the first page has settled the screen is gone for good, so a later refetch
+  // (navigation, window focus, an invalidation) never brings it back over the app.
+  if (!ready && settled && fetching === 0) setReady(true);
+
+  return { ready };
 }

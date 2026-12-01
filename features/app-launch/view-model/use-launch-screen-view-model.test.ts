@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -34,6 +34,22 @@ describe("useLaunchScreenViewModel", () => {
       await vi.advanceTimersByTimeAsync(10);
     });
     expect(result.current.ready).toBe(true);
+  });
+
+  it("stays gone when something fetches after the first page is ready", async () => {
+    const { result } = renderHookWithProviders(() => {
+      const client = useQueryClient();
+      return { vm: useLaunchScreenViewModel(), client };
+    });
+
+    act(() => vi.advanceTimersByTime(MIN_VISIBLE_MS));
+    expect(result.current.vm.ready).toBe(true);
+
+    await act(async () => {
+      void result.current.client.fetchQuery({ queryKey: ["later"], queryFn: () => new Promise<string>(() => {}) });
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(result.current.vm.ready).toBe(true);
   });
 
   it("gives up after the safety timeout if the page never settles", () => {
