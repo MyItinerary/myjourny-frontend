@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -87,5 +87,71 @@ describe("PreferencesSection", () => {
       expect.objectContaining({ interests: ["nature", "wellness", "food"] }),
       expect.anything(),
     );
+  });
+
+  it("keeps saved interests this page has no option for", async () => {
+    profile.current = { ...profile.current, interests: ["nightlife", "nature", "wellness"] };
+    const user = userEvent.setup();
+    renderWithProviders(<PreferencesSection />);
+
+    await user.click(screen.getAllByRole("button", { name: "Edit" })[0]);
+    await user.click(screen.getByText("Local food & drinks"));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ interests: ["nightlife", "nature", "wellness", "food"] }),
+      expect.anything(),
+    );
+  });
+
+  it("can't save before the profile has loaded", async () => {
+    profile.current = undefined;
+    const user = userEvent.setup();
+    renderWithProviders(<PreferencesSection />);
+
+    await user.click(screen.getByRole("button", { name: "Take the preference quiz" }));
+    for (const label of ["Local food & drinks", "Culture & history", "Nature & outdoors"]) {
+      await user.click(screen.getByText(label));
+    }
+
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it("saves the whole quiz in one request and confirms only once it succeeds", async () => {
+    profile.current = { completed: false, interests: [] };
+    const user = userEvent.setup();
+    renderWithProviders(<PreferencesSection />);
+
+    await user.click(screen.getByRole("button", { name: "Take the preference quiz" }));
+    for (const label of ["Local food & drinks", "Culture & history", "Nature & outdoors"]) {
+      await user.click(screen.getByText(label));
+    }
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByText("Mid-range"));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByText("Relaxed"));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByText("With a partner"));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByText("Escape & reset"));
+    await user.click(screen.getByRole("button", { name: "Finish" }));
+
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(mutate).toHaveBeenCalledWith(
+      {
+        interests: ["food", "culture", "nature"],
+        budget_range: "medium",
+        social_style: "couple",
+        trip_intent: ["escape"],
+        energy_level: "chill",
+      },
+      expect.anything(),
+    );
+    expect(screen.queryByText(/All five answers are updated/)).not.toBeInTheDocument();
+
+    const [, options] = mutate.mock.calls[0] as [unknown, { onError: () => void }];
+    act(() => options.onError());
+    expect(await screen.findByText(/didn't save/)).toBeInTheDocument();
   });
 });
