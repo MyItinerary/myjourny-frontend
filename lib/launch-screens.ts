@@ -10,9 +10,9 @@ const IPHONES = [
   { width: 393, height: 852, dpr: 3 }, // 14 Pro, 15, 15 Pro, 16
   { width: 428, height: 926, dpr: 3 }, // 12/13 Pro Max, 14 Plus
   { width: 390, height: 844, dpr: 3 }, // 12, 13, 14
-  { width: 360, height: 780, dpr: 3 }, // 12/13 mini
   { width: 414, height: 896, dpr: 3 }, // XS Max, 11 Pro Max
-  { width: 375, height: 812, dpr: 3 }, // X, XS, 11 Pro
+  // 12/13 mini render at 1125x2436 and scale down, so Safari reports 375x812 like the X/XS.
+  { width: 375, height: 812, dpr: 3 }, // X, XS, 11 Pro, 12/13 mini
   { width: 414, height: 896, dpr: 2 }, // XR, 11
   { width: 414, height: 736, dpr: 3 }, // 6/7/8 Plus
   { width: 375, height: 667, dpr: 2 }, // SE, 6/7/8
