@@ -147,7 +147,7 @@ export function GuideApplicationStep1({
               />
               {accountExists && (
                 <div role="alert" className="rounded-[20px] bg-[#FEF2F3] px-4 py-3 font-sans text-[15px] leading-6 text-[#333134]">
-                  There&apos;s already an account with this email. Log in and we&apos;ll add hosting to it.{" "}
+                  There&apos;s already an account with this email. Log in and we&apos;ll add guiding to it.{" "}
                   <button type="button" onClick={onLogIn} className="cursor-pointer font-bold text-[#F5032D] underline underline-offset-2">
                     Log in
                   </button>

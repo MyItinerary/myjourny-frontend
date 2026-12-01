@@ -16,7 +16,7 @@ const vm = (over: Partial<HostProfileViewModel> = {}): HostProfileViewModel => (
   onPane: vi.fn(),
   pane: "personal",
   title: "Personal information",
-  subtitle: "Only you and MyJourny see this.",
+  subtitle: "Only you and Myjourny see this.",
   rows: [
     { label: "Legal name", value: "Tunde Oluwaseun Bakare", action: "Edit" },
     { label: "Home address", value: "Not provided", action: "Add", muted: true, help: "Never shown to guests." },
@@ -47,7 +47,7 @@ describe("HostProfileView, the panes and rows", () => {
     const { user } = renderWithProviders(<HostProfileView vm={props} />);
 
     expect(screen.getByRole("heading", { name: "Personal information" })).toBeInTheDocument();
-    expect(screen.getByText("Only you and MyJourny see this.")).toBeInTheDocument();
+    expect(screen.getByText("Only you and Myjourny see this.")).toBeInTheDocument();
     expect(screen.getByText("Tunde Oluwaseun Bakare")).toHaveClass("text-[#6F6B72]");
     expect(screen.getByText("Not provided")).toHaveClass("text-[#A09DA3]");
     expect(screen.getByText("Never shown to guests.")).toBeInTheDocument();

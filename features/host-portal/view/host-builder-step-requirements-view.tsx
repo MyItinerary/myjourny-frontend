@@ -104,11 +104,11 @@ export function StepRequirements({ vm }: Props) {
         <span className="text-[13px] leading-relaxed text-[#333134]">
           I&apos;ve read the{" "}
           <Link href="/legal/safety" target="_blank" className="font-medium text-[#F5032D] underline underline-offset-2">
-            host safety rules
+            guide safety rules
           </Link>{" "}
           and everything above is true. I&apos;ll{" "}
           <a href="mailto:support@myjourny.app" className="font-medium text-[#F5032D] underline underline-offset-2">
-            tell MyJourny
+            tell Myjourny
           </a>{" "}
           within 24 hours if a guest is hurt during my experience.
         </span>

@@ -40,7 +40,7 @@ export function GuideApplicationStep2({
         <Field
           label={business ? "Company's brand name" : "Brand name (optional)"}
           htmlFor="businessName"
-          hint={business ? "As it appears on your CAC certificate." : "The name guests see, if you host under one."}
+          hint={business ? "As it appears on your CAC certificate." : "The name guests see, if you guide under one."}
           error={errors.businessName}
         >
           <input
@@ -102,7 +102,7 @@ export function GuideApplicationStep2({
 
         {accountExists ? (
           <div role="alert" className="rounded-[20px] bg-[#FEF2F3] px-4 py-3 font-sans text-base leading-6 text-[#333134]">
-            There&apos;s already an account with <span className="font-bold">{applyingEmail}</span>. Log in and we&apos;ll add hosting
+            There&apos;s already an account with <span className="font-bold">{applyingEmail}</span>. Log in and we&apos;ll add guiding
             to it.{" "}
             <button type="button" onClick={onLogIn} className="cursor-pointer font-bold text-[#F5032D] underline underline-offset-2">
               Log in to continue
@@ -112,7 +112,7 @@ export function GuideApplicationStep2({
           applyingEmail && (
             <p className="rounded-[20px] bg-[#F4F2EE] px-4 py-3 font-sans text-base leading-6 text-black">
               You&apos;re applying with <span className="font-bold">{applyingEmail}</span>. You&apos;ll use the same login for
-              travelling and hosting.
+              travelling and guiding.
             </p>
           )
         )}

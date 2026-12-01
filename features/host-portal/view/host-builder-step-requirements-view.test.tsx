@@ -71,10 +71,10 @@ describe("requirements and safety", () => {
 
   it("asks the host to tick the safety declaration, with links to the rules and to us", async () => {
     renderWithProviders(<Requirements />);
-    const box = screen.getByRole("checkbox", { name: /host safety rules/ });
+    const box = screen.getByRole("checkbox", { name: /guide safety rules/ });
     expect(box).not.toBeChecked();
-    expect(screen.getByRole("link", { name: "host safety rules" })).toHaveAttribute("href", "/legal/safety");
-    expect(screen.getByRole("link", { name: "tell MyJourny" })).toHaveAttribute("href", "mailto:support@myjourny.app");
+    expect(screen.getByRole("link", { name: "guide safety rules" })).toHaveAttribute("href", "/legal/safety");
+    expect(screen.getByRole("link", { name: "tell Myjourny" })).toHaveAttribute("href", "mailto:support@myjourny.app");
     await userEvent.click(box);
     expect(box).toBeChecked();
   });

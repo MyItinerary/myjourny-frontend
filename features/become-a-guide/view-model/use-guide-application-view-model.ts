@@ -78,7 +78,7 @@ export function validateAccountStep(data: GuideApplicationFormData, signedIn: bo
   const dateOfBirth = dateOfBirthToIso(data.dateOfBirth);
   if (!data.dateOfBirth.trim()) errors.dateOfBirth = "Enter your date of birth";
   else if (!dateOfBirth) errors.dateOfBirth = "Enter your date of birth as DD/MM/YYYY";
-  else if (!isOldEnoughToGuide(dateOfBirth, today)) errors.dateOfBirth = `You need to be at least ${MIN_GUIDE_AGE} to host on MyJourny`;
+  else if (!isOldEnoughToGuide(dateOfBirth, today)) errors.dateOfBirth = `You need to be at least ${MIN_GUIDE_AGE} to guide on Myjourny`;
 
   if (!data.phoneNumber.trim()) errors.phoneNumber = "Enter your phone number";
   else if (!isValidPhoneNumber(data.countryCode, data.phoneNumber)) errors.phoneNumber = "Enter a valid phone number";

@@ -18,14 +18,14 @@ import { MobileTabBar } from "./mobile-tab-bar";
 export const viewport: Viewport = { viewportFit: "cover", themeColor: "#FFFFFF" };
 
 export const metadata: Metadata = {
-  title: "MyJourny",
+  title: "Myjourny",
   description: SITE_DESCRIPTION,
-  applicationName: "MyJourny",
-  // Added to an iPhone's home screen: opens full-screen, named MyJourny (the icon is app/apple-icon.tsx).
+  applicationName: "Myjourny",
+  // Added to an iPhone's home screen: opens full-screen, named Myjourny (the icon is app/apple-icon.tsx).
   // startupImage replaces iOS's blank (black in dark mode) screen while the app opens.
   appleWebApp: {
     capable: true,
-    title: "MyJourny",
+    title: "Myjourny",
     statusBarStyle: "default",
     startupImage: LAUNCH_SCREENS.map(({ size, media }) => ({ url: `/launch-screens/${size}`, media })),
   },
