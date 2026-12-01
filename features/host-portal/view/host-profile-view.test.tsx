@@ -17,7 +17,6 @@ const vm = (over: Partial<HostProfileViewModel> = {}): HostProfileViewModel => (
   pane: "personal",
   title: "Personal information",
   subtitle: "Only you and Myjourny see this.",
-  setup: null,
   rows: [
     { label: "Legal name", value: "Tunde Oluwaseun Bakare", action: "Edit" },
     { label: "Home address", value: "Not provided", action: "Add", muted: true, help: "Never shown to guests." },
@@ -59,31 +58,6 @@ describe("HostProfileView, the panes and rows", () => {
   });
 });
 
-describe("HostProfileView, finishing setup", () => {
-  it("shows progress and opens a task", async () => {
-    const onOpen = vi.fn();
-    const props = vm({
-      setup: {
-        count: "1 of 3 done",
-        percent: 33,
-        note: "You cannot be paid until these three are done.",
-        tasks: [
-          { title: "Confirm who you are", body: "Your NIN.", pane: "verify", done: true, onOpen },
-          { title: "Write your public profile", body: "A photo.", pane: "public", done: false, onOpen },
-        ],
-      },
-    });
-    const { user, container } = renderWithProviders(<HostProfileView vm={props} />);
-
-    expect(screen.getByText("Finish setting up")).toBeInTheDocument();
-    expect(screen.getByText("1 of 3 done")).toBeInTheDocument();
-    expect(container.querySelector("[style*='width: 33%']")).not.toBeNull();
-    expect(screen.getByText("✓")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Write your public profile/ }));
-    expect(onOpen).toHaveBeenCalled();
-  });
-});
-
 describe("HostProfileView, a guest's view of you", () => {
   it("previews the public profile", () => {
     renderWithProviders(
@@ -92,7 +66,7 @@ describe("HostProfileView, a guest's view of you", () => {
           preview: {
             name: "Tunde Bakare",
             line: "Photographer · Lagos",
-            badges: ["Verified guide", "Replies in an hour"],
+            badges: ["Verified host", "Replies in an hour"],
             bio: "Nine years on the island.",
             languages: "English and Yoruba",
           },
@@ -100,7 +74,7 @@ describe("HostProfileView, a guest's view of you", () => {
       />,
     );
     expect(screen.getByText("What a guest sees")).toBeInTheDocument();
-    expect(screen.getByText("Verified guide")).toHaveClass("text-[#0CBA65]");
+    expect(screen.getByText("Verified host")).toHaveClass("text-[#0CBA65]");
     expect(screen.getByText("Replies in an hour")).toHaveClass("text-[#6F6B72]");
     expect(screen.getByText("Nine years on the island.")).toBeInTheDocument();
     expect(screen.getByText("Speaks English and Yoruba")).toBeInTheDocument();
@@ -110,7 +84,7 @@ describe("HostProfileView, a guest's view of you", () => {
     renderWithProviders(
       <HostProfileView vm={vm({ preview: { name: "Your name", line: "Your trade", badges: [], bio: "A few lines.", languages: "the languages you add" } })} />,
     );
-    expect(screen.queryByText("Verified guide")).not.toBeInTheDocument();
+    expect(screen.queryByText("Verified host")).not.toBeInTheDocument();
   });
 });
 
