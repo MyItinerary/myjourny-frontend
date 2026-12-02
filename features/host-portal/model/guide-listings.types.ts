@@ -3,10 +3,14 @@
  * fields the dashboard reads. */
 export type GuideExperience = {
   id: string;
-  /** ACTIVE is live; INACTIVE is incomplete or taken down. */
+  /** ACTIVE is live; INACTIVE is incomplete, taken down, hidden, paused or archived. */
   status: string;
   /** Why an admin took it down. */
   review_note?: string | null;
+  /** When the host hid it from search, paused new bookings or archived it. */
+  hidden_at?: string | null;
+  paused_at?: string | null;
+  archived_at?: string | null;
   title: string;
   headline?: string | null;
   description?: string | null;
@@ -53,6 +57,15 @@ export type GuideExperience = {
   dietary_options?: string[] | null;
   what_to_wear_items?: string[] | null;
   host_note?: string | null;
+};
+
+/** What the host can do to a listing from the dashboard (`POST /guide/experiences/{id}/status`). */
+export type GuideListingAction = "hide" | "show" | "pause" | "resume" | "archive" | "unarchive";
+
+/** `POST /guide/experiences/bulk-status`: listings the action didn't fit are skipped, with why. */
+export type GuideBulkResult = {
+  updated: string[];
+  skipped: { id: string; reason: string; missing?: string[] | null }[];
 };
 
 /** Interest category slug -> its name, for the Category column. */

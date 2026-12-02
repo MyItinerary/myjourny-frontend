@@ -164,6 +164,77 @@ test.describe("a guide's experiences", () => {
     await expect(page.getByText("We took this experience down")).toBeVisible();
     await expect(page.getByText(/Use a photo from the walk, not a stock image\./)).toBeVisible();
   });
+
+  test("pauses new bookings for a live experience", async ({ page }) => {
+    let sent: unknown;
+    await openAsGuide(page, "/host/dashboard/listings", {
+      "GET /guide/experiences": (r) =>
+        r.fulfill({ json: sent ? [{ ...KAYAK, status: "INACTIVE", paused_at: "2026-12-02T09:00:00" }, MARKET, POTTERY] : [KAYAK, MARKET, POTTERY] }),
+      [`POST /guide/experiences/${KAYAK.id}/status`]: (r) => {
+        sent = r.request().postDataJSON();
+        return r.fulfill({ json: { ...KAYAK, status: "INACTIVE", paused_at: "2026-12-02T09:00:00" } });
+      },
+    });
+
+    await page.getByRole("button", { name: "Actions for Lagoon kayak and breakfast" }).click();
+    await page.getByRole("button", { name: "Pause new bookings" }).click();
+
+    await expect(page.getByText("New bookings for Lagoon kayak and breakfast are paused")).toBeVisible();
+    expect(sent).toEqual({ action: "pause" });
+    const table = page.getByRole("table", { name: "Your experiences" });
+    await expect(table.getByText("Paused", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Actions for Lagoon kayak and breakfast" }).click();
+    await expect(page.getByRole("button", { name: "Resume bookings" })).toBeVisible();
+  });
+
+  test("says what a hidden experience needs before it can go back in search", async ({ page }) => {
+    const hidden = { ...POTTERY, hidden_at: "2026-12-01T09:00:00" };
+    await openAsGuide(page, "/host/dashboard/listings", {
+      "GET /guide/experiences": (r) => r.fulfill({ json: [KAYAK, MARKET, hidden] }),
+      [`POST /guide/experiences/${POTTERY.id}/status`]: (r) =>
+        r.fulfill({ status: 422, json: { detail: { message: "Add the missing details before it goes live", missing: ["pin", "photo"] } } }),
+    });
+
+    await page.getByRole("button", { name: "Actions for Pottery in Ikoyi" }).click();
+    await page.getByRole("button", { name: "Show in search" }).click();
+
+    await expect(page.getByText("Add a map pin and a photo before it goes live")).toBeVisible();
+  });
+
+  test("archives the selected experiences and says which were skipped", async ({ page }) => {
+    let sent: unknown;
+    await openAsGuide(page, "/host/dashboard/listings", {
+      "POST /guide/experiences/bulk-status": (r) => {
+        sent = r.request().postDataJSON();
+        return r.fulfill({
+          json: { updated: [KAYAK.id], skipped: [{ id: MARKET.id, reason: "Restore this listing first" }] },
+        });
+      },
+    });
+
+    await page.getByRole("checkbox", { name: "Select Lagoon kayak and breakfast" }).click();
+    await page.getByRole("checkbox", { name: "Select Balogun market morning" }).click();
+    await page.getByRole("button", { name: "Archive" }).click();
+
+    await expect(page.getByText("1 experience archived")).toBeVisible();
+    await expect(page.getByText("1 experience skipped: Restore this listing first.")).toBeVisible();
+    expect(sent).toEqual({ ids: [KAYAK.id, MARKET.id], action: "archive" });
+  });
+
+  test("duplicates an experience and opens the copy in the builder", async ({ page }) => {
+    const copyId = "44444444-4444-4444-8444-444444444444";
+    await openAsGuide(page, "/host/dashboard/listings", {
+      [`POST /guide/experiences/${KAYAK.id}/duplicate`]: (r) =>
+        r.fulfill({ status: 201, json: { ...KAYAK, id: copyId, status: "INACTIVE", title: "Copy of Lagoon kayak and breakfast" } }),
+      [`GET /guide/experiences/${copyId}`]: (r) =>
+        r.fulfill({ json: { ...KAYAK, id: copyId, status: "INACTIVE", title: "Copy of Lagoon kayak and breakfast" } }),
+    });
+
+    await page.getByRole("button", { name: "Actions for Lagoon kayak and breakfast" }).click();
+    await page.getByRole("button", { name: "Duplicate" }).click();
+
+    await expect(page).toHaveURL(new RegExp(`/host/dashboard/listings/new\\?id=${copyId}$`));
+  });
 });
 
 test.describe("host bookings", () => {

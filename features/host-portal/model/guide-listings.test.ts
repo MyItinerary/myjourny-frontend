@@ -30,6 +30,10 @@ describe("listingStatusOf", () => {
     expect(listingStatusOf({ status: "INACTIVE", review_note: "Blurry photos" })).toBe("Taken down");
     expect(listingStatusOf({ status: "INACTIVE" })).toBe("Incomplete");
     expect(listingStatusOf({ status: "DRAFT" })).toBe("Draft");
+    expect(listingStatusOf({ status: "INACTIVE", hidden_at: "2026-12-01" })).toBe("Hidden");
+    expect(listingStatusOf({ status: "INACTIVE", paused_at: "2026-12-01" })).toBe("Paused");
+    // Archiving wins over everything else the host set.
+    expect(listingStatusOf({ status: "INACTIVE", hidden_at: "2026-12-01", archived_at: "2026-12-02" })).toBe("Archived");
   });
 });
 
@@ -104,7 +108,7 @@ describe("toListingDetail", () => {
       "Moderate",
       "We may move or cancel it",
     ]);
-    expect(detail.actions.map((a) => a.action)).toEqual(["edit", "copy-link"]);
+    expect(detail.actions.map((a) => a.action)).toEqual(["edit", "copy-link", "pause", "hide", "duplicate", "archive", "delete"]);
     expect(detail.banner).toBeUndefined();
   });
 
@@ -112,7 +116,23 @@ describe("toListingDetail", () => {
     const detail = toListingDetail(exp({ status: "INACTIVE", review_note: "Use a photo from the trip." }));
     expect(detail.banner).toMatchObject({ kind: "rejected", title: "We took this experience down" });
     expect(detail.banner?.body).toContain("Use a photo from the trip.");
-    expect(detail.actions.map((a) => a.action)).toEqual(["edit"]);
+    expect(detail.actions.map((a) => a.action)).toEqual(["edit", "duplicate", "archive", "delete"]);
+  });
+
+  it.each([
+    [{ hidden_at: "2026-12-01T10:00:00" }, "hidden", "show", ["edit", "show", "duplicate", "archive", "delete"]],
+    [{ paused_at: "2026-12-01T10:00:00" }, "paused", "resume", ["edit", "resume", "duplicate", "archive", "delete"]],
+    [{ archived_at: "2026-12-01T10:00:00" }, "archived", "unarchive", ["unarchive", "duplicate", "delete"]],
+  ])("offers the way back from %o", (flags, kind, button, actions) => {
+    const detail = toListingDetail(exp({ status: "INACTIVE", ...flags }));
+    expect(detail.banner).toMatchObject({ kind, button: { action: button } });
+    expect(detail.actions.map((a) => a.action)).toEqual(actions);
+  });
+
+  it("says a finished but unpublished experience is ready", () => {
+    const listing = toHostListing(exp({ status: "INACTIVE", missing_for_publish: [] }), {});
+    expect(listing.status).toBe("Incomplete");
+    expect(listing.note).toBe("Ready: publish it from the editor");
   });
 
   it("tells an incomplete experience what to add", () => {

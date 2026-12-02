@@ -11,7 +11,9 @@ export type DetailAction =
   | "past-bookings"
   | "see-guests"
   | "show"
+  | "hide"
   | "archive"
+  | "unarchive"
   | "delete";
 
 export type DetailBannerKind = "review" | "archived" | "soldout" | "hidden" | "paused" | "rejected";
