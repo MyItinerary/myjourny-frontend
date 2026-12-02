@@ -60,6 +60,17 @@ describe("ExperienceSectionsView", () => {
     expect(screen.getByText("Vegetarian, Halal")).toBeInTheDocument();
   });
 
+  it("shows the design's illustration beside each fact it has one for, and an outline icon otherwise", () => {
+    const fit = [
+      { kind: "fitness" as const, label: "Fitness level", value: "High activity", note: null },
+      { kind: "swim" as const, label: "Swimming", value: "No swimming needed", note: null },
+    ];
+    renderWithProviders(<ExperienceSectionsView content={content} details={{ ...details, fit }} />);
+    const tile = (title: string) => screen.getByText(title).parentElement!.previousElementSibling!;
+    expect(decodeURIComponent(tile("Fitness level").querySelector("img")?.getAttribute("src") ?? "")).toContain("/icons/details/fitness.png");
+    expect(tile("Swimming").querySelector("svg")).toBeInTheDocument();
+  });
+
   it("doesn't double the full stop when a fit value already ends in one", () => {
     const fit = [{ kind: "accessibility" as const, label: "Accessibility", value: "Not confirmed. Ask the host before you book.", note: "Sandy paths" }];
     renderWithProviders(<ExperienceSectionsView content={content} details={{ ...details, fit }} />);

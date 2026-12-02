@@ -32,6 +32,8 @@ export interface ActivitySuggestion {
   id: string;
   label: string;
   subtitle: string;
+  /** Its category illustration (Figma 2751:6485 / 2751:5907), when the design has one. */
+  icon?: string;
 }
 
 /** An event suggestion. Hardcoded for now (see DEFAULT_EVENTS), until there's an events endpoint. */
