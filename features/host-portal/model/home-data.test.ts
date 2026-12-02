@@ -6,7 +6,7 @@ import { apiUrl } from "@/test/msw/handlers";
 import { server } from "@/test/msw/server";
 import { renderHookWithProviders } from "@/test/utils/render";
 
-import { useHostHome } from "./home-data";
+import { earningsByMonth, useHostHome } from "./home-data";
 import type { GuideDashboard } from "./guide-dashboard.types";
 
 const dashboard: GuideDashboard = {
@@ -57,8 +57,16 @@ const dashboard: GuideDashboard = {
 };
 
 const experiences = [
-  { id: "exp-1", status: "ACTIVE", title: "Lagos with Tunde", city: "Lagos", cover_image_url: "/lagos.jpg" },
+  {
+    id: "exp-1", status: "ACTIVE", title: "Lagos with Tunde", city: "Lagos", cover_image_url: "/lagos.jpg",
+    meeting_landmark: "the yellow gate beside Freedom Park",
+  },
 ];
+
+const line = (session_at: string | null, earned: string, currency = "NGN", experience_title = "Lagos with Tunde") => ({
+  booking_id: `${session_at}-${earned}`, experience_title, session_at, currency, earned,
+});
+const earningLines = [line("2026-12-01T12:09:00", "25500.00"), line("2026-12-01T12:09:00", "8500.00"), line("2026-11-14T09:00:00", "40000.00")];
 
 const state = vi.hoisted(() => ({
   user: null as { fullName: string | null } | null,
@@ -74,6 +82,7 @@ function serveDashboard(data: GuideDashboard = dashboard) {
   server.use(
     http.get(apiUrl("/guide/dashboard"), () => HttpResponse.json(data)),
     http.get(apiUrl("/guide/experiences"), () => HttpResponse.json(experiences)),
+    http.get(apiUrl("/guide/earnings"), () => HttpResponse.json({ totals: [], bookings: earningLines })),
   );
 }
 
@@ -107,15 +116,19 @@ describe("useHostHome", () => {
       status: "Live",
       meta: "Lagos",
     });
-    expect(result.current.state.data.next).toMatchObject({
-      title: "Lagos with Tunde",
-      guests: "3 guests",
-      href: "/host/dashboard/bookings",
+    await waitFor(() => {
+      if (result.current.state.kind !== "full") throw new Error("Expected populated dashboard");
+      expect(result.current.state.data.next).toMatchObject({
+        title: "Lagos with Tunde",
+        guests: "3 guests",
+        payout: expect.stringMatching(/34,000/),
+        meeting: "Meeting at the yellow gate beside Freedom Park",
+        href: "/host/dashboard/bookings",
+      });
     });
+    if (result.current.state.kind !== "full") throw new Error("Expected populated dashboard");
     expect(result.current.state.data.reviews[0]).toMatchObject({ id: "review-1", name: "Ada Guest", stars: 5 });
-    expect(result.current.state.data.earnings).toEqual([
-      { currency: "NGN", earned: "₦900", pending: "₦300", paidOut: "₦600" },
-    ]);
+    expect(result.current.state.data.earnings.currency).toBe("NGN");
   });
 
   it("uses the empty dashboard state when the guide has no listings", async () => {
@@ -145,5 +158,33 @@ describe("useHostHome", () => {
     const { result } = renderHookWithProviders(() => useHostHome(null));
     expect(result.current.firstName).toBeNull();
     await waitFor(() => expect(result.current.state.kind).toBe("full"));
+  });
+});
+
+describe("earningsByMonth", () => {
+  const now = new Date(2026, 11, 2);
+
+  it("adds up the last six months by session month, in the currency earned most", () => {
+    const chart = earningsByMonth(
+      [...earningLines, line("2026-12-20T09:00:00", "5000.00", "USD"), line("2026-05-01T09:00:00", "99000.00")],
+      now,
+    );
+    expect(chart.currency).toBe("NGN");
+    expect(chart.months.map((m) => m.month)).toEqual(["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]);
+    expect(chart.months.map((m) => m.amountK)).toEqual([0, 0, 0, 0, 40, 34]);
+    expect(chart.months[5].label).toBe("₦34k");
+    expect(chart.total).toMatch(/74,000/);
+  });
+
+  it("draws six empty months for a host with no earnings yet", () => {
+    const chart = earningsByMonth([], now);
+    expect(chart.months.every((m) => m.amountK === 0)).toBe(true);
+    expect(chart.total).toMatch(/0/);
+  });
+
+  it("labels bars in another currency when that's what the host earns in", () => {
+    const chart = earningsByMonth([line("2026-12-01T09:00:00", "2000.00", "USD")], now);
+    expect(chart.months[5].label).toMatch(/2k$/);
+    expect(chart.months[5].label).not.toContain("₦");
   });
 });

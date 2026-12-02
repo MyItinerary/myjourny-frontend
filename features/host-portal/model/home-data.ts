@@ -2,7 +2,7 @@ import { useSession } from "@/lib/auth/session-store";
 
 import { useGuideExperiences } from "./guide-listings-api";
 import { durationLabel, listingStatusOf, missingLine } from "./guide-listings";
-import { useGuideDashboard } from "./guide-dashboard";
+import { type GuideEarningLine, useGuideDashboard, useGuideEarningLines } from "./guide-dashboard";
 import type { GuideDashboard, GuideDashboardAction, GuideDashboardSession } from "./guide-dashboard.types";
 import type { GuideExperience } from "./guide-listings.types";
 import type { HostHomeData, HostHomeState } from "./home.types";
@@ -60,6 +60,53 @@ function sessionDate(session: GuideDashboardSession): string {
   }
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** The six months up to `now`, with what the host earned from sessions in each,
+ * in the currency they earned most in. */
+export function earningsByMonth(lines: GuideEarningLine[], now: Date): HostHomeData["earnings"] {
+  const byCurrency = new Map<string, number>();
+  for (const line of lines) byCurrency.set(line.currency, (byCurrency.get(line.currency) ?? 0) + Number(line.earned || 0));
+  const currency = [...byCurrency.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "NGN";
+
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
+    return { key: `${date.getFullYear()}-${date.getMonth()}`, month: MONTHS[date.getMonth()], amount: 0 };
+  });
+  for (const line of lines) {
+    if (line.currency !== currency || !line.session_at) continue;
+    const at = backendDate(line.session_at);
+    const slot = months.find((m) => m.key === `${at.getFullYear()}-${at.getMonth()}`);
+    if (slot) slot.amount += Number(line.earned || 0);
+  }
+  const total = months.reduce((sum, m) => sum + m.amount, 0);
+  return {
+    total: amountLabel(currency, String(total)),
+    currency,
+    months: months.map((m) => {
+      const amountK = Math.round(m.amount / 1000);
+      return { month: m.month, amountK, label: `${currencySymbol(currency)}${amountK}k` };
+    }),
+  };
+}
+
+function currencySymbol(currency: string): string {
+  try {
+    const parts = new Intl.NumberFormat("en-NG", { style: "currency", currency }).formatToParts(0);
+    return parts.find((p) => p.type === "currency")?.value ?? `${currency} `;
+  } catch {
+    return `${currency} `;
+  }
+}
+
+/** What the host earns from the bookings on one session. */
+function sessionPayout(session: GuideDashboardSession, lines: GuideEarningLine[]): string | null {
+  const start = backendDate(session.starts_at).getTime();
+  const here = lines.filter((l) => l.session_at && backendDate(l.session_at).getTime() === start && l.experience_title === session.title);
+  if (!here.length) return null;
+  return amountLabel(here[0].currency, String(here.reduce((sum, l) => sum + Number(l.earned || 0), 0)));
+}
+
 function actionSubtitle(action: GuideDashboardAction): string {
   const details = action.missing_details.length ? ` Still needs ${missingLine(action.missing_details)}.` : "";
   return `${action.message ?? "Take a look at this item."}${details}`;
@@ -109,14 +156,15 @@ function toHomeReview(review: GuideDashboard["reviews"]["recent"][number]) {
   };
 }
 
-export function toHostHomeData(dashboard: GuideDashboard, experiences: GuideExperience[]): HostHomeData {
-  const earnings = dashboard.earnings.map((item) => ({
-    currency: item.currency,
-    earned: amountLabel(item.currency, item.earned),
-    pending: amountLabel(item.currency, item.pending),
-    paidOut: amountLabel(item.currency, item.paid_out),
-  }));
+export function toHostHomeData(
+  dashboard: GuideDashboard,
+  experiences: GuideExperience[],
+  lines: GuideEarningLine[] = [],
+  now: Date = new Date(),
+): HostHomeData {
   const nextSession = dashboard.upcoming_sessions[0];
+  const nextListing = nextSession ? experiences.find((e) => e.id === nextSession.experience_id) : undefined;
+  const landmark = nextListing?.meeting_landmark?.trim();
 
   return {
     stats: [
@@ -147,12 +195,14 @@ export function toHostHomeData(dashboard: GuideDashboard, experiences: GuideExpe
     ],
     attention: dashboard.needs_you.map(toAttention),
     listings: experiences.slice(0, 3).map(toHomeListing),
-    earnings,
+    earnings: earningsByMonth(lines, now),
     next: nextSession
       ? {
           title: nextSession.title,
           when: sessionDate(nextSession),
           guests: `${nextSession.guest_count} ${nextSession.guest_count === 1 ? "guest" : "guests"}`,
+          payout: sessionPayout(nextSession, lines),
+          meeting: landmark ? `Meeting at ${landmark}` : null,
           href: `${HOST_PORTAL_BASE}/bookings`,
         }
       : null,
@@ -165,6 +215,8 @@ export function useHostHome(preview: string | null): { state: HostHomeState; fir
   const showPreview = preview === "full" && process.env.NODE_ENV !== "production";
   const dashboard = useGuideDashboard(hydrated && !showPreview);
   const experiences = useGuideExperiences(hydrated && !showPreview);
+  // The chart and payout are extras: the home still shows if earnings fail to load.
+  const earningLines = useGuideEarningLines(hydrated && !showPreview);
 
   const firstName = user?.fullName?.trim().split(/\s+/)[0] ?? null;
   if (showPreview) return { state: { kind: "full", data: SAMPLE_HOME }, firstName };
@@ -174,5 +226,5 @@ export function useHostHome(preview: string | null): { state: HostHomeState; fir
   }
   if (dashboard.data.counts.listings.total === 0) return { state: { kind: "empty" }, firstName };
 
-  return { state: { kind: "full", data: toHostHomeData(dashboard.data, experiences.data) }, firstName };
+  return { state: { kind: "full", data: toHostHomeData(dashboard.data, experiences.data, earningLines.data ?? []) }, firstName };
 }

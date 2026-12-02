@@ -7,7 +7,7 @@ describe("SAMPLE_HOME", () => {
     expect(SAMPLE_HOME.stats).toHaveLength(4);
     expect(SAMPLE_HOME.attention).toHaveLength(3);
     expect(SAMPLE_HOME.listings).toHaveLength(3);
-    expect(SAMPLE_HOME.earnings).toHaveLength(1);
+    expect(SAMPLE_HOME.earnings.months).toHaveLength(6);
     expect(SAMPLE_HOME.next).not.toBeNull();
     expect(SAMPLE_HOME.reviews).toHaveLength(2);
   });
@@ -17,9 +17,8 @@ describe("SAMPLE_HOME", () => {
     expect(links.every((href) => href.startsWith("/host/dashboard"))).toBe(true);
   });
 
-  it("keeps earned, pending and paid totals consistent", () => {
-    const [amounts] = SAMPLE_HOME.earnings;
-    const number = (value: string) => Number(value.replace(/[^\d]/g, ""));
-    expect(number(amounts.pending) + number(amounts.paidOut)).toBe(number(amounts.earned));
+  it("has the most recent month as the tallest bar the design draws", () => {
+    const amounts = SAMPLE_HOME.earnings.months.map((m) => m.amountK);
+    expect(amounts[amounts.length - 1]).toBe(Math.max(...amounts));
   });
 });

@@ -22,16 +22,24 @@ const SAMPLE_HOME: HostHomeData = {
     { id: "l2", imageUrl: "/b.jpg", status: "In review", title: "Sunset Kayak and Paint", meta: "Sent 2 days ago", href: "/host/dashboard/listings/new" },
     { id: "l3", imageUrl: "/c.jpg", status: "Archived", title: "Harmattan Portrait Session", meta: "Ran 11 times", href: "/host/dashboard/listings" },
   ],
-  earnings: [{
+  earnings: {
+    total: "₦1,046,000",
     currency: "NGN",
-    earned: "₦1,046,000",
-    pending: "₦68,000",
-    paidOut: "₦978,000",
-  }],
+    months: [
+      { month: "Apr", amountK: 96, label: "₦96k" },
+      { month: "May", amountK: 132, label: "₦132k" },
+      { month: "Jun", amountK: 158, label: "₦158k" },
+      { month: "Jul", amountK: 204, label: "₦204k" },
+      { month: "Aug", amountK: 180, label: "₦180k" },
+      { month: "Sep", amountK: 248, label: "₦248k" },
+    ],
+  },
   next: {
     title: "Lagos Island Photowalk",
     when: "Tomorrow, Sat 20 Sept · 16:00 · 3 hours",
-    guests: "6 guests",
+    guests: "6 of 8",
+    payout: "₦51,000",
+    meeting: "Meeting at the yellow gate",
     href: "/host/dashboard/bookings",
   },
   reviews: [
@@ -116,20 +124,33 @@ describe("HostHomeView, a host with experiences", () => {
     expect(screen.getByText("Sat 20 Sept · 6 of 8 booked")).toBeInTheDocument();
   });
 
-  it("shows earned, pending and paid amounts for each currency", () => {
-    renderWithProviders(<HostHomeView {...full} />);
+  it("draws six months of earnings with the latest in red", () => {
+    const { container } = renderWithProviders(<HostHomeView {...full} />);
 
-    expect(screen.getByText("Earnings by currency")).toBeInTheDocument();
     expect(screen.getByText("₦1,046,000")).toBeInTheDocument();
-    expect(screen.getByText("₦68,000")).toBeInTheDocument();
-    expect(screen.getByText("₦978,000")).toBeInTheDocument();
+    expect(screen.getByText("₦248k")).toBeInTheDocument();
+    const bars = container.querySelectorAll("section .rounded-lg.max-w-14");
+    expect(bars).toHaveLength(6);
+    expect(bars[5]).toHaveClass("bg-[#F5032D]");
+    expect((bars[5] as HTMLElement).style.height).toBe("104px");
+    expect((bars[0] as HTMLElement).style.height).toBe(`${Math.round((96 / 248) * 104)}px`);
+  });
+
+  it("leaves out the payout and meeting point when the next session has none yet", () => {
+    const data = { ...SAMPLE_HOME, next: { ...SAMPLE_HOME.next!, payout: null, meeting: null } };
+    renderWithProviders(<HostHomeView {...full} data={data} />);
+
+    expect(screen.getByText("6 of 8")).toBeInTheDocument();
+    expect(screen.queryByText("You will receive")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Meeting at/)).not.toBeInTheDocument();
   });
 
   it("shows the next experience, reviews and quick actions", () => {
     renderWithProviders(<HostHomeView {...full} />);
 
     expect(screen.getByText("Next experience")).toBeInTheDocument();
-    expect(screen.getByText("6 guests")).toBeInTheDocument();
+    expect(screen.getByText("6 of 8")).toBeInTheDocument();
+    expect(screen.getByText("₦51,000")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "See the guest list" })).toHaveAttribute("href", "/host/dashboard/bookings");
     expect(screen.getByText("Ifeoma A.")).toBeInTheDocument();
     expect(screen.getAllByLabelText("5 stars")).toHaveLength(2);

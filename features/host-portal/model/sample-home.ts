@@ -69,13 +69,24 @@ export const SAMPLE_HOME: HostHomeData = {
       href: `${listings}/l3`
     },
   ],
-  earnings: [
-    { currency: "NGN", earned: "₦1,046,000", pending: "₦68,000", paidOut: "₦978,000" },
-  ],
+  earnings: {
+    total: "₦1,046,000",
+    currency: "NGN",
+    months: [
+      { month: "Apr", amountK: 96, label: "₦96k" },
+      { month: "May", amountK: 132, label: "₦132k" },
+      { month: "Jun", amountK: 158, label: "₦158k" },
+      { month: "Jul", amountK: 204, label: "₦204k" },
+      { month: "Aug", amountK: 180, label: "₦180k" },
+      { month: "Sep", amountK: 248, label: "₦248k" },
+    ],
+  },
   next: {
     title: "Lagos Island Photowalk",
     when: "Tomorrow, Sat 20 Sept · 16:00 · 3 hours",
     guests: "6 of 8",
+    payout: "₦51,000",
+    meeting: "Meeting at the yellow gate beside Freedom Park",
     href: bookings,
   },
   reviews: [

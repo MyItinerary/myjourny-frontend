@@ -44,6 +44,10 @@ export type HomeNextExperience = {
   title: string;
   when: string;
   guests: string;
+  /** What the host receives for this session, or null when nothing is booked yet. */
+  payout: string | null;
+  /** "Meeting at the yellow gate beside Freedom Park", or null when the listing has none. */
+  meeting: string | null;
   href: string;
 };
 
@@ -52,7 +56,8 @@ export type HostHomeData = {
   stats: HomeStat[];
   attention: HomeAttention[];
   listings: HomeListing[];
-  earnings: { currency: string; earned: string; pending: string; paidOut: string }[];
+  /** The last six months in the host's main currency; `total` is their sum. */
+  earnings: { total: string; currency: string; months: { month: string; amountK: number; label: string }[] };
   next: HomeNextExperience | null;
   reviews: HomeReview[];
 };
