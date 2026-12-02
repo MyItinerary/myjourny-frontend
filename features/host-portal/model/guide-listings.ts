@@ -26,8 +26,13 @@ const DAY_NAMES: Record<string, string> = {
   mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun",
 };
 
-/** Live, taken down by us (with a note), or not finished. */
-export function listingStatusOf(exp: Pick<GuideExperience, "status" | "review_note">): ListingStatus {
+/** Archived, hidden or paused by the host, live, taken down by us (with a note), or not finished. */
+export function listingStatusOf(
+  exp: Pick<GuideExperience, "status" | "review_note" | "hidden_at" | "paused_at" | "archived_at">,
+): ListingStatus {
+  if (exp.archived_at) return "Archived";
+  if (exp.hidden_at) return "Hidden";
+  if (exp.paused_at) return "Paused";
   if (exp.status === "ACTIVE") return "Live";
   if (exp.status === "DRAFT") return "Draft";
   return exp.review_note ? "Taken down" : "Incomplete";
@@ -42,7 +47,11 @@ export function missingLine(keys: string[]): string {
 /** Under the title: why it isn't live, or nothing. */
 function noteOf(exp: GuideExperience, status: ListingStatus): string | undefined {
   if (status === "Taken down") return `Taken down: ${exp.review_note}`;
-  if (status === "Incomplete" && exp.missing_for_publish?.length) return `Still needs ${missingLine(exp.missing_for_publish)}`;
+  if (status === "Incomplete") {
+    return exp.missing_for_publish?.length
+      ? `Still needs ${missingLine(exp.missing_for_publish)}`
+      : "Ready: publish it from the editor";
+  }
   return undefined;
 }
 
@@ -97,11 +106,21 @@ function youngestAge(exp: GuideExperience): string {
 
 const act = (label: string, action: DetailAction) => ({ label, action });
 
+/** The detail page's side actions for a listing in this state. */
+function detailActions(status: ListingStatus): { label: string; action: DetailAction }[] {
+  if (status === "Archived") return [act("Restore", "unarchive"), act("Duplicate", "duplicate"), act("Delete", "delete")];
+  const list = [act("Edit experience", "edit")];
+  if (status === "Live") list.push(act("Copy the link", "copy-link"), act("Pause new bookings", "pause"), act("Hide from search", "hide"));
+  if (status === "Paused") list.push(act("Resume bookings", "resume"));
+  if (status === "Hidden") list.push(act("Show in search", "show"));
+  list.push(act("Duplicate", "duplicate"), act("Archive", "archive"), act("Delete", "delete"));
+  return list;
+}
+
 /** The detail page for one of the guide's own listings. Dates, bookings and
  * reviews aren't connected yet, so those parts say so. */
 export function toListingDetail(exp: GuideExperience): ListingDetail {
   const status = listingStatusOf(exp);
-  const live = status === "Live";
   const min = exp.group_size_min;
   const max = exp.group_size_max;
   return {
@@ -130,11 +149,30 @@ export function toListingDetail(exp: GuideExperience): ListingDetail {
       (exp.fitness_level && FITNESS[exp.fitness_level]) || "Not set",
       exp.weather_dependent ? "We may move or cancel it" : "It goes ahead",
     ],
-    actions: live
-      ? [act("Edit experience", "edit"), act("Copy the link", "copy-link")]
-      : [act("Edit experience", "edit")],
+    actions: detailActions(status),
     banner:
-      status === "Taken down"
+      status === "Hidden"
+        ? {
+            kind: "hidden",
+            title: "Hidden from search",
+            body: "Travellers can't find or book it. Bookings you already have still go ahead.",
+            button: act("Show in search", "show"),
+          }
+        : status === "Paused"
+          ? {
+              kind: "paused",
+              title: "New bookings are paused",
+              body: "It's off search and nobody new can book. Bookings you already have still go ahead.",
+              button: act("Resume bookings", "resume"),
+            }
+          : status === "Archived"
+            ? {
+                kind: "archived",
+                title: "Archived",
+                body: "It's off search and kept for its bookings and reviews. Restore it to work on it again.",
+                button: act("Restore", "unarchive"),
+              }
+            : status === "Taken down"
         ? {
             kind: "rejected",
             title: "We took this experience down",

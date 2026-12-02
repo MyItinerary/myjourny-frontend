@@ -2,13 +2,24 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { apiErrorMessage } from "@/lib/api-error";
 
+import { missingLine } from "../model/guide-listings";
+import {
+  missingForPublish,
+  useDeleteGuideExperience,
+  useDuplicateGuideExperience,
+  useGuideListingAction,
+} from "../model/guide-listings-api";
+import type { GuideListingAction } from "../model/guide-listings.types";
 import { BANNER_TONE, capitalise, DETAIL_TABS, dateFill, payout, RULE_LABELS, stars } from "../model/listing-detail";
 import { useHostListingDetail } from "../model/listing-detail-data";
 import type { DetailAction, DetailTab, ListingDetail } from "../model/listing-detail.types";
 import type { HostListing } from "../model/listings.types";
+import { isSample } from "../model/listings-data";
 import { HOST_PORTAL_BASE } from "../model/nav";
 import type { HostPageHeader } from "./use-host-home-view-model";
+import { doneMessage } from "./use-host-listings-view-model";
 import { usePreviewMode } from "./use-preview-mode";
 
 export type HostListingDetailViewModel = {
@@ -36,6 +47,7 @@ export type HostListingDetailViewModel = {
 
 const NOT_CONNECTED = "This will work once your experiences are connected.";
 const BASE = HOST_PORTAL_BASE;
+const STATUS_ACTIONS: DetailAction[] = ["hide", "show", "pause", "resume", "archive", "unarchive"];
 
 export function useHostListingDetailViewModel(id: string): HostListingDetailViewModel {
   const router = useRouter();
@@ -44,6 +56,52 @@ export function useHostListingDetailViewModel(id: string): HostListingDetailView
   // The design's sample listings aren't in itin, so they open an empty builder.
   const editHref = preview === "full" ? `${BASE}/listings/new` : `${BASE}/listings/new?id=${id}`;
   const [tab, setTab] = useState<DetailTab>("About");
+  const change = useGuideListingAction();
+  const copy = useDuplicateGuideExperience();
+  const remove = useDeleteGuideExperience();
+  const title = listing?.title ?? "The experience";
+
+  const changeStatus = (action: GuideListingAction) =>
+    change.mutate(
+      { id, action },
+      {
+        onSuccess: () => toast.success(doneMessage(action, title)),
+        onError: (error) => {
+          const missing = missingForPublish(error);
+          if (missing) {
+            toast.error(`Add ${missingLine(missing)} before it goes live`, {
+              action: { label: "Fix it", onClick: () => router.push(editHref) },
+            });
+          } else toast.error(apiErrorMessage(error, "Couldn't change the experience. Please try again."));
+        },
+      },
+    );
+
+  const duplicate = () =>
+    copy.mutate(id, {
+      onSuccess: (created) => {
+        toast.success(`Copied ${title}. Edit the copy and publish it when it's ready`);
+        router.push(`${BASE}/listings/new?id=${created.id}`);
+      },
+      onError: (error) => toast.error(apiErrorMessage(error, "Couldn't copy the experience. Please try again.")),
+    });
+
+  // No dialog on this page: the toast asks first, and the delete waits for a yes.
+  const askToDelete = () =>
+    toast.warning(`Delete ${title} for good? Its reviews go with it.`, {
+      duration: 15000,
+      action: {
+        label: "Delete",
+        onClick: () =>
+          remove.mutate(id, {
+            onSuccess: () => {
+              toast.success(`${title} is deleted`);
+              router.push(`${BASE}/listings`);
+            },
+            onError: (error) => toast.error(apiErrorMessage(error, "Couldn't delete the experience. Please try again.")),
+          }),
+      },
+    });
 
   const run = (action: DetailAction) => {
     switch (action) {
@@ -66,7 +124,11 @@ export function useHostListingDetailViewModel(id: string): HostListingDetailView
           .catch(() => toast.error("Couldn't copy the link"));
         return;
       default:
-        toast.info(NOT_CONNECTED);
+        if (isSample(preview) || action === "withdraw") toast.info(NOT_CONNECTED);
+        else if (action === "duplicate") duplicate();
+        else if (action === "delete") askToDelete();
+        else if (STATUS_ACTIONS.includes(action)) changeStatus(action as GuideListingAction);
+        else toast.info(NOT_CONNECTED);
     }
   };
 

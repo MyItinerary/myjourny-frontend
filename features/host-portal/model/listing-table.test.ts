@@ -116,6 +116,21 @@ describe("rowActions", () => {
     expect(rowActions(hidden).map((a) => a.action)).toContain("show");
     expect(rowActions(hidden).map((a) => a.action)).not.toContain("hide");
   });
+
+  it("offers to resume a paused one and restore an archived one", () => {
+    const paused = SAMPLE_LISTINGS.find((l) => l.status === "Paused")!;
+    expect(rowActions(paused).map((a) => a.action)).toEqual(
+      expect.arrayContaining(["resume", "hide", "archive"]),
+    );
+    expect(rowActions(paused).map((a) => a.action)).not.toContain("pause");
+    const archived = SAMPLE_LISTINGS.find((l) => l.status === "Archived")!;
+    expect(rowActions(archived).map((a) => a.action)).toEqual(["details", "duplicate", "unarchive", "delete"]);
+  });
+
+  it("only offers hiding and pausing where itin allows them", () => {
+    const draft = SAMPLE_LISTINGS.find((l) => l.status === "Draft")!;
+    expect(rowActions(draft).map((a) => a.action)).toEqual(["details", "edit", "duplicate", "archive", "delete"]);
+  });
 });
 
 describe("reference data", () => {
