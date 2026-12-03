@@ -703,6 +703,24 @@ describe("saving for later", () => {
     expect(put).toMatchObject({ title: "Badagry heritage day", headline: "A day on the old slave route.", status: "INACTIVE" });
   });
 
+  it("saves changes to a listing itin keeps as a draft, and leaves it a draft", async () => {
+    const DRAFTED = { ...QUIET, id: "e4", status: "DRAFT", title: "Ikoyi supper club" };
+    nav.id = DRAFTED.id;
+    let put: Record<string, unknown> | null = null;
+    server.use(
+      ...editHandlers(DRAFTED),
+      http.put(apiUrl(`/experiences/${DRAFTED.id}`), async ({ request }) => {
+        put = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(DRAFTED);
+      }),
+    );
+    const { result } = render();
+    await waitFor(() => expect(result.current.draft.editingStatus).toBe("DRAFT"));
+    act(() => result.current.onSaveLater());
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Saved. Pick it up again from Experiences."));
+    expect(put).toMatchObject({ title: "Ikoyi supper club", status: "DRAFT" });
+  });
+
   it("never takes a live experience off: its changes stay on this computer", async () => {
     nav.id = LIVE.id;
     let put = false;

@@ -162,6 +162,10 @@ describe("toDraftPayload", () => {
     expect(payload).toEqual({ ...toExperiencePayload(draft(), TREE, "2026-11-10"), status: "INACTIVE" });
   });
 
+  it("keeps a draft a draft", () => {
+    expect(toDraftPayload(draft(), TREE, "2026-11-10", "DRAFT")).toMatchObject({ status: "DRAFT" });
+  });
+
   it("leaves out half a schedule, which itin would refuse", () => {
     const empty = {
       schedule_type: null, event_start_date: null, recurrence_type: null, recurrence_interval: null, recurrence_days: null,
