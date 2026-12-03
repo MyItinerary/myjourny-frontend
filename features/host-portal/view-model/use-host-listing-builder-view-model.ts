@@ -474,7 +474,7 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
       router.push(LISTINGS);
     };
     if (sample) return keepHere("Saved. Pick it up again from Experiences.");
-    if (draft.editingId && draft.editingStatus !== "INACTIVE")
+    if (draft.editingId && draft.editingStatus !== "INACTIVE" && draft.editingStatus !== "DRAFT")
       return keepHere("Your changes are kept on this computer. They go live when you publish them.");
     if (access !== "approved") return keepHere("Saved on this computer. You can publish once your guide application is approved.");
     if (!draft.title.trim()) {
@@ -484,7 +484,7 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     }
     if (!today || save.isPending) return;
     save.mutate(
-      { id: draft.editingId, payload: toDraftPayload(draft, tree, today), price: draftPrice(draft), privatePrice: privatePrice(draft) },
+      { id: draft.editingId, payload: toDraftPayload(draft, tree, today, draft.editingStatus === "DRAFT" ? "DRAFT" : "INACTIVE"), price: draftPrice(draft), privatePrice: privatePrice(draft) },
       {
         onSuccess: () => {
           clear();

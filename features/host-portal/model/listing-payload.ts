@@ -7,7 +7,7 @@ import type { ListingDraft } from "./listing-draft.types";
 /** What itin's `POST /experiences/` and `PUT /experiences/{id}` take from the builder. */
 export type ExperiencePayload = {
   title: string;
-  status: "ACTIVE" | "INACTIVE";
+  status: "ACTIVE" | "INACTIVE" | "DRAFT";
   headline: string | null;
   description: string | null;
   city: string | null;
@@ -162,10 +162,11 @@ export function toExperiencePayload(d: ListingDraft, tree: Category[], today: st
   };
 }
 
-/** The listing saved for later: not live, and a schedule only once it is whole, since itin
- * refuses half a schedule. Travellers don't see it until the host publishes it. */
-export function toDraftPayload(d: ListingDraft, tree: Category[], today: string): ExperiencePayload {
-  const payload: ExperiencePayload = { ...toExperiencePayload(d, tree, today), status: "INACTIVE" };
+/** The listing saved for later: not live (INACTIVE, or DRAFT for one itin already keeps as a
+ * draft), and a schedule only once it is whole, since itin refuses half a schedule. Travellers
+ * don't see it until the host publishes it. */
+export function toDraftPayload(d: ListingDraft, tree: Category[], today: string, status: "INACTIVE" | "DRAFT" = "INACTIVE"): ExperiencePayload {
+  const payload: ExperiencePayload = { ...toExperiencePayload(d, tree, today), status };
   const times = payload.start_times?.length ?? 0;
   const whole =
     payload.schedule_type === "one_off"
