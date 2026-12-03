@@ -4,7 +4,7 @@ import type { Category } from "@/lib/queries/categories";
 
 import { blankDraft } from "./listing-draft";
 import type { ListingDraft } from "./listing-draft.types";
-import { draftFromExperience, interestTags, namesFromTags, orderedPhotos, privatePrice, toExperiencePayload } from "./listing-payload";
+import { draftFromExperience, draftPrice, interestTags, namesFromTags, orderedPhotos, privatePrice, toDraftPayload, toExperiencePayload } from "./listing-payload";
 
 const cat = (id: number, slug: string, text: string, children: Category[] = []): Category => ({
   id, parent_id: null, slug, text, category_type: "interest", is_active: true, children,
@@ -153,6 +153,37 @@ describe("toExperiencePayload", () => {
     expect(payload.meeting_landmark).toHaveLength(120);
     expect(payload.whats_included).toHaveLength(10);
     expect(payload.whats_included[0]).toHaveLength(140);
+  });
+});
+
+describe("toDraftPayload", () => {
+  it("saves a whole schedule as it is, but not live", () => {
+    const payload = toDraftPayload(draft(), TREE, "2026-11-10");
+    expect(payload).toEqual({ ...toExperiencePayload(draft(), TREE, "2026-11-10"), status: "INACTIVE" });
+  });
+
+  it("leaves out half a schedule, which itin would refuse", () => {
+    const empty = {
+      schedule_type: null, event_start_date: null, recurrence_type: null, recurrence_interval: null, recurrence_days: null,
+      recurrence_start_date: null, recurrence_end_type: null, recurrence_end_date: null, start_times: null,
+    };
+    expect(toDraftPayload(draft({ whenType: "once", date: "", slots: ["16:00"] }), TREE, "2026-11-10")).toMatchObject(empty);
+    expect(toDraftPayload(draft({ whenType: "once", date: "2026-12-05", slots: [] }), TREE, "2026-11-10")).toMatchObject(empty);
+    expect(toDraftPayload(draft({ days: [] }), TREE, "2026-11-10")).toMatchObject(empty);
+    expect(toDraftPayload(draft({ whenType: "once", date: "2026-12-05", slots: ["16:00"] }), TREE, "2026-11-10")).toMatchObject({
+      schedule_type: "one_off",
+      event_start_date: "2026-12-05",
+      status: "INACTIVE",
+    });
+  });
+});
+
+describe("draftPrice", () => {
+  it("reads the price, or null before one is set", () => {
+    expect(draftPrice({ price: "15000" })).toBe(15000);
+    expect(draftPrice({ price: "0" })).toBe(0);
+    expect(draftPrice({ price: " " })).toBeNull();
+    expect(draftPrice({ price: "abc" })).toBeNull();
   });
 });
 
