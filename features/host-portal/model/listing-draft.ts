@@ -120,7 +120,7 @@ export const blankDraft = (): ListingDraft => ({
   agePolicy: "", ageMin: "", fitness: "", swim: "", diet: [], access: "", accessNote: "",
   // Our policy unless the host picks another on "How guests book": a full refund up to 24 hours before.
   refund: "full_refund_until", refundHours: "24",
-  weather: false, safetyAgreed: false, photoRightsAgreed: false, photos: [], cover: 0, quote: "", editingId: null,
+  weather: false, safetyAgreed: false, photoRightsAgreed: false, photos: [], cover: 0, quote: "", editingId: null, editingStatus: null,
 });
 
 const filled = (lines: string[]) => lines.filter((line) => line.trim());

@@ -66,6 +66,8 @@ export type ListingDraft = {
   quote: string;
   /** The itin listing being edited, or null for a new one. */
   editingId: string | null;
+  /** itin's status of the listing being edited (ACTIVE, INACTIVE or DRAFT), or null when not known. */
+  editingStatus: string | null;
 };
 
 /** The fields on the first step that have writing tips. */

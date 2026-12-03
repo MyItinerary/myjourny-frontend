@@ -7,7 +7,7 @@ import type { ListingDraft } from "./listing-draft.types";
 /** What itin's `POST /experiences/` and `PUT /experiences/{id}` take from the builder. */
 export type ExperiencePayload = {
   title: string;
-  status: "ACTIVE";
+  status: "ACTIVE" | "INACTIVE";
   headline: string | null;
   description: string | null;
   city: string | null;
@@ -162,6 +162,38 @@ export function toExperiencePayload(d: ListingDraft, tree: Category[], today: st
   };
 }
 
+/** The listing saved for later: not live, and a schedule only once it is whole, since itin
+ * refuses half a schedule. Travellers don't see it until the host publishes it. */
+export function toDraftPayload(d: ListingDraft, tree: Category[], today: string): ExperiencePayload {
+  const payload: ExperiencePayload = { ...toExperiencePayload(d, tree, today), status: "INACTIVE" };
+  const times = payload.start_times?.length ?? 0;
+  const whole =
+    payload.schedule_type === "one_off"
+      ? Boolean(payload.event_start_date) && times > 0
+      : payload.schedule_type === "recurring"
+        ? Boolean(payload.recurrence_days?.length) && times > 0 && !(payload.recurrence_end_type === "on_date" && !payload.recurrence_end_date)
+        : true;
+  if (whole) return payload;
+  return {
+    ...payload,
+    schedule_type: null,
+    event_start_date: null,
+    recurrence_type: null,
+    recurrence_interval: null,
+    recurrence_days: null,
+    recurrence_start_date: null,
+    recurrence_end_type: null,
+    recurrence_end_date: null,
+    start_times: null,
+  };
+}
+
+/** The adult ticket price, or null when the host hasn't set one yet. */
+export const draftPrice = (d: Pick<ListingDraft, "price">): number | null => {
+  const value = d.price.trim();
+  return value && Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null;
+};
+
 /** The private group price, or null when the host left it blank. */
 export const privatePrice = (d: Pick<ListingDraft, "priv">) => (Number(d.priv) > 0 ? Number(d.priv) : null);
 
@@ -177,6 +209,7 @@ export function draftFromExperience(exp: GuideExperience, tree: Category[], pric
   return {
     ...blankDraft(),
     editingId: exp.id,
+    editingStatus: exp.status,
     title: exp.title,
     hook: exp.headline ?? "",
     desc: exp.description ?? "",

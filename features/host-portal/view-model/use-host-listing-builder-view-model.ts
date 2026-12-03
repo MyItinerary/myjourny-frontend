@@ -66,7 +66,7 @@ import type {
   RefundPolicy,
   ToggleKey,
 } from "../model/listing-draft.types";
-import { draftFromExperience, orderedPhotos, privatePrice, toExperiencePayload } from "../model/listing-payload";
+import { draftFromExperience, draftPrice, orderedPhotos, privatePrice, toDraftPayload, toExperiencePayload } from "../model/listing-payload";
 import { draftFromTemplate, hasContent, templateById } from "../model/listing-templates";
 import { HOST_PORTAL_BASE } from "../model/nav";
 import { draftSummary, type SummaryRow } from "../model/listing-summary";
@@ -465,6 +465,37 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     );
   };
 
+  /** Keeps the listing in itin, not live, so it shows on Experiences and on any device. A live
+   * listing's changes stay on this computer instead: saving them would put them in front of
+   * travellers. So does anything before the guide is approved, or before it has a title. */
+  const saveLater = () => {
+    const keepHere = (message: string) => {
+      toast.success(message);
+      router.push(LISTINGS);
+    };
+    if (sample) return keepHere("Saved. Pick it up again from Experiences.");
+    if (draft.editingId && draft.editingStatus !== "INACTIVE")
+      return keepHere("Your changes are kept on this computer. They go live when you publish them.");
+    if (access !== "approved") return keepHere("Saved on this computer. You can publish once your guide application is approved.");
+    if (!draft.title.trim()) {
+      toast.error("Give your experience a title first, so you can find it on Experiences.");
+      go(1);
+      return;
+    }
+    if (!today || save.isPending) return;
+    save.mutate(
+      { id: draft.editingId, payload: toDraftPayload(draft, tree, today), price: draftPrice(draft), privatePrice: privatePrice(draft) },
+      {
+        onSuccess: () => {
+          clear();
+          toast.success("Saved. Pick it up again from Experiences.");
+          router.push(LISTINGS);
+        },
+        onError: (error) => toast.error(apiErrorMessage(error, "Couldn't save your experience. Please try again.")),
+      },
+    );
+  };
+
   const categories = tree.length ? tree.map((c) => c.text) : CATEGORIES;
   const editing = Boolean(draft.editingId);
   const missing = new Map(checklistFor(draft, subsAvailable).filter((c) => !c.ok).map((c) => [c.step, c.label]));
@@ -507,10 +538,7 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     onNext: () => go(step + 1),
     nextLabel: step === BOOKING_STEP ? "Review and publish" : "Continue",
     canContinue: step < furthest,
-    onSaveLater: () => {
-      toast.success("Saved. Pick it up again from Experiences.");
-      router.push(LISTINGS);
-    },
+    onSaveLater: saveLater,
     onPublish: publish,
     canPublish,
     publishing: save.isPending,
