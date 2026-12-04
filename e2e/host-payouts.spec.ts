@@ -38,7 +38,7 @@ test.describe("guide payout settings", () => {
         route.fulfill({ json: saved ? { connected: true, provider: "paystack", onboarding_completed: true } : { connected: false, provider: null, onboarding_completed: false } }),
     });
 
-    await expect(page.getByRole("heading", { name: "Payouts" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Payouts", exact: true })).toBeVisible();
     await page.getByLabel("Bank").selectOption("000");
     await page.getByLabel("Account number").fill("0123456789");
     await page.getByRole("button", { name: "Verify account" }).click();
