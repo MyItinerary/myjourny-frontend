@@ -10,6 +10,8 @@ export type HostBookingsData = {
   loading: boolean;
   hasMore: boolean;
   loadingMore: boolean;
+  /** The last "load more" failed; nothing should load more on its own until the host asks again. */
+  loadMoreFailed: boolean;
   onLoadMore: () => void;
 };
 
@@ -28,13 +30,14 @@ export function useHostBookings(preview: string | null, today: string | null): H
     if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
   };
 
-  if (sample) return { bookings: today ? sampleBookings(today) : [], loading: false, hasMore: false, loadingMore: false, onLoadMore };
-  if (!today) return { bookings: [], loading: true, hasMore: false, loadingMore: false, onLoadMore };
+  if (sample) return { bookings: today ? sampleBookings(today) : [], loading: false, hasMore: false, loadingMore: false, loadMoreFailed: false, onLoadMore };
+  if (!today) return { bookings: [], loading: true, hasMore: false, loadingMore: false, loadMoreFailed: false, onLoadMore };
   return {
     bookings: guideBookings.filter(isPaid).map((b) => toHostBooking(b, today)),
     loading: guide && query.isLoading,
     hasMore: guide && !!query.hasNextPage,
     loadingMore: guide && query.isFetchingNextPage,
+    loadMoreFailed: guide && query.isFetchNextPageError,
     onLoadMore,
   };
 }

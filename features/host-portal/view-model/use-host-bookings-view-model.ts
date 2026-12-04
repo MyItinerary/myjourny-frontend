@@ -69,7 +69,7 @@ const NOT_CONNECTED = "This will work once your bookings are connected.";
 export function useHostBookingsViewModel(): HostBookingsViewModel {
   const preview = usePreviewMode();
   const today = useToday();
-  const { bookings, loading, hasMore, loadingMore, onLoadMore } = useHostBookings(preview, today);
+  const { bookings, loading, hasMore, loadingMore, loadMoreFailed, onLoadMore } = useHostBookings(preview, today);
   const sample = isSample(preview);
   // Every real booking is instant, so there are no requests to filter by.
   const statusOptions = sample ? BOOKING_STATUS_OPTIONS : BOOKING_STATUS_OPTIONS.filter((o) => o !== "Requests");
@@ -78,14 +78,15 @@ export function useHostBookingsViewModel(): HostBookingsViewModel {
   // ?booking=<id> opens that booking (Home's "needs you" links land here).
   const [openId, setOpenId] = useState<string | null>(useSearchParams().get("booking"));
 
-  // Search and filters run on the bookings loaded so far, so load the rest while any is on.
-  const filtering = hasActiveBookingFilters(filters);
-  useEffect(() => {
-    if (filtering && hasMore && !loadingMore) onLoadMore();
-  }, [filtering, hasMore, loadingMore, onLoadMore]);
-
   const shown = filterBookings(bookings, filters);
   const open = bookings.find((b) => b.id === openId) ?? null;
+
+  // Search and filters run on the bookings loaded so far, and a ?booking= link can point past the
+  // first page, so keep loading until everything is in. Stop if a page fails to load.
+  const needsMore = hasActiveBookingFilters(filters) || (openId !== null && open === null);
+  useEffect(() => {
+    if (needsMore && hasMore && !loadingMore && !loadMoreFailed) onLoadMore();
+  }, [needsMore, hasMore, loadingMore, loadMoreFailed, onLoadMore]);
 
   const group = (
     key: string,
