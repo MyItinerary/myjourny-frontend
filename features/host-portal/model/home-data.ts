@@ -83,11 +83,15 @@ export function earningsByMonth(lines: GuideEarningLine[], now: Date): HostHomeD
   return {
     total: amountLabel(currency, String(total)),
     currency,
-    months: months.map((m) => {
-      const amountK = Math.round(m.amount / 1000);
-      return { month: m.month, amountK, label: `${currencySymbol(currency)}${amountK}k` };
-    }),
+    // amountK stays unrounded so a month under 1,000 still gets a bar.
+    months: months.map((m) => ({ month: m.month, amountK: m.amount / 1000, label: barLabel(currency, m.amount) })),
   };
+}
+
+function barLabel(currency: string, amount: number): string {
+  const symbol = currencySymbol(currency);
+  if (amount < 1000) return `${symbol}${Math.round(amount)}`;
+  return `${symbol}${(amount / 1000).toLocaleString("en-NG", { maximumFractionDigits: 1 })}k`;
 }
 
 function currencySymbol(currency: string): string {

@@ -206,4 +206,11 @@ describe("earningsByMonth", () => {
     expect(chart.months[5].label).toMatch(/2k$/);
     expect(chart.months[5].label).not.toContain("₦");
   });
+
+  it("still draws and labels months under 1,000", () => {
+    const chart = earningsByMonth([line("2026-11-10T09:00:00", "300.00", "USD"), line("2026-12-01T09:00:00", "1450.00", "USD")], now);
+    expect(chart.months[4].amountK).toBeGreaterThan(0);
+    expect(chart.months[4].label).toMatch(/\$300$/);
+    expect(chart.months[5].label).toMatch(/\$1\.5k$/);
+  });
 });
