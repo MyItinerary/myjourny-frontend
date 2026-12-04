@@ -8,13 +8,18 @@ export type PublicReview = {
   created_at: string;
   /** Not served yet: reviews are assumed to come from a verified booking. */
   verified?: boolean;
-  /** Not served yet: the host's public reply. */
+  /** The host's reply, as itin serves it. */
+  reply?: ReviewReply | null;
+  /** Sample reviews only: the host's reply with its author already named. */
   host_reply?: HostReply | null;
   /** Not served yet: how many guests found it helpful. */
   helpful_count?: number | null;
 };
 
 export type HostReply = { author: string; text: string };
+
+/** The host's one reply to a review. */
+export type ReviewReply = { text: string; replied_at: string };
 
 /** Avatar background for authors without a photo. */
 export type AvatarTone = "sand" | "blue" | "cream" | "amber";
@@ -45,6 +50,7 @@ export type MyReview = {
   editable_until: string;
   created_at: string;
   updated_at: string;
+  reply?: ReviewReply | null;
 };
 
 /** GET /bookings/{id}/review */

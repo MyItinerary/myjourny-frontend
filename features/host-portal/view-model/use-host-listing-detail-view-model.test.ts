@@ -1,5 +1,7 @@
-import { act, renderHook } from "@testing-library/react";
+import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { renderHookWithProviders } from "@/test/utils/render";
 
 import { useHostListingDetailViewModel } from "./use-host-listing-detail-view-model";
 
@@ -47,7 +49,7 @@ beforeEach(() => {
   [change, copy, remove].forEach((m) => m.mutate.mockReset());
 });
 
-const render = (id: string) => renderHook(() => useHostListingDetailViewModel(id)).result;
+const render = (id: string) => renderHookWithProviders(() => useHostListingDetailViewModel(id)).result;
 
 describe("a live experience", () => {
   it("has the header, no banner, four stats and the coming-up dates", () => {
@@ -67,7 +69,9 @@ describe("a live experience", () => {
     expect(result.current.tab).toBe("About");
     act(() => result.current.tabs[1].onSelect());
     expect(result.current.tab).toBe("Reviews");
-    expect(result.current.reviews[0]).toMatchObject({ name: "Ifeoma A.", stars: "★★★★★" });
+    expect(result.current.reviews.reviews.map((r) => r.author)).toEqual(["Ifeoma A.", "Kemi S."]);
+    // On the listing's own page, each review doesn't name the listing again.
+    expect(result.current.reviews.reviews[0]).toMatchObject({ rating: 5, listing: null });
     act(() => result.current.tabs[2].onSelect());
     expect(result.current.rules).toHaveLength(7);
     expect(result.current.rules[0].label).toBe("How people book");

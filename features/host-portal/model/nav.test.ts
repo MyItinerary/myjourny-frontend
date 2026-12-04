@@ -3,12 +3,13 @@ import { describe, expect, it } from "vitest";
 import { activeNavKey, countLabel, HOST_NAV_ITEMS } from "./nav";
 
 describe("HOST_NAV_ITEMS", () => {
-  it("lists the seven destinations in order", () => {
+  it("lists the eight destinations in order", () => {
     expect(HOST_NAV_ITEMS.map((i) => i.label)).toEqual([
       "Home",
       "Experiences",
       "Calendar",
       "Bookings",
+      "Reviews",
       "Earnings",
       "Profile",
       "Help",

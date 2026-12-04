@@ -117,8 +117,8 @@ function detailActions(status: ListingStatus): { label: string; action: DetailAc
   return list;
 }
 
-/** The detail page for one of the guide's own listings. Dates, bookings and
- * reviews aren't connected yet, so those parts say so. */
+/** The detail page for one of the guide's own listings. Dates and bookings
+ * aren't connected yet, so those parts say so; reviews load on their own tab. */
 export function toListingDetail(exp: GuideExperience): ListingDetail {
   const status = listingStatusOf(exp);
   const min = exp.group_size_min;
@@ -138,8 +138,6 @@ export function toListingDetail(exp: GuideExperience): ListingDetail {
     stats: [],
     dates: [],
     noDates: "Your upcoming dates will show here.",
-    reviews: [],
-    noReviews: exp.review_count ? `${exp.review_count} reviews so far.` : "No reviews yet.",
     rules: [
       "Instant book",
       min && max ? `${min} to ${max} guests` : max ? `Up to ${max} guests` : "Not set",
