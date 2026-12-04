@@ -66,6 +66,30 @@ describe("the table", () => {
 });
 
 describe("search and filters", () => {
+  it("loads every page while a search is on, so it finds bookings not loaded yet", async () => {
+    nav.preview = null;
+    vi.useRealTimers();
+    const booking = (id: string, name: string) => ({
+      id, status: "confirmed", payment_status: "paid", payout_status: "pending", experience_id: "exp-1",
+      experience_title: "Lagoon kayak", requested_datetime: "2099-03-07T07:30:00", party_size: 1, price_total: "10000.00",
+      guide_earnings_amount: "8500.00", line_items: [], guest: { name, avatar_url: null, phone: null }, created_at: "2026-11-01T10:00:00",
+    });
+    const requested: string[] = [];
+    server.use(http.get(apiUrl("/bookings/guide"), ({ request }) => {
+      const page = new URL(request.url).searchParams.get("page") ?? "1";
+      requested.push(page);
+      const item = page === "1" ? booking("ab12cd34-0000-4000-8000-000000000001", "Amaka Eze") : booking("ab12cd34-0000-4000-8000-000000000002", "Tobi Ade");
+      return HttpResponse.json({ items: [item], total: 2, limit: 1, page: Number(page), has_more: page === "1" });
+    }));
+    const result = render();
+    await waitFor(() => expect(names(result)).toEqual(["Amaka Eze"]));
+    expect(requested).toEqual(["1"]);
+
+    act(() => result.current.onQuery("Tobi"));
+    await waitFor(() => expect(names(result)).toEqual(["Tobi Ade"]));
+    expect(requested).toEqual(["1", "2"]);
+  });
+
   it("searches by guest or reference", () => {
     const result = render();
     act(() => result.current.onQuery("mj-4488"));

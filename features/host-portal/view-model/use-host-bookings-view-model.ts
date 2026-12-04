@@ -1,5 +1,5 @@
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -77,6 +77,12 @@ export function useHostBookingsViewModel(): HostBookingsViewModel {
   const [filters, setFilters] = useState<BookingFilters>(NO_BOOKING_FILTERS);
   // ?booking=<id> opens that booking (Home's "needs you" links land here).
   const [openId, setOpenId] = useState<string | null>(useSearchParams().get("booking"));
+
+  // Search and filters run on the bookings loaded so far, so load the rest while any is on.
+  const filtering = hasActiveBookingFilters(filters);
+  useEffect(() => {
+    if (filtering && hasMore && !loadingMore) onLoadMore();
+  }, [filtering, hasMore, loadingMore, onLoadMore]);
 
   const shown = filterBookings(bookings, filters);
   const open = bookings.find((b) => b.id === openId) ?? null;
