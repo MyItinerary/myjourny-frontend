@@ -38,6 +38,13 @@ describe("HostSidebarView, switching to travelling", () => {
     expect(screen.getByRole("link", { name: "Switch to travelling" })).toHaveAttribute("href", "/");
   });
 
+  it("puts the notifications bell it's given above the way back", () => {
+    renderWithProviders(<HostSidebarView {...vm()} notifications={<button type="button">Bell</button>} />);
+    const bell = screen.getByRole("button", { name: "Bell" });
+    const back = screen.getByRole("link", { name: /Switch to travelling/ });
+    expect(bell.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("keeps the link, by name, when the rail is collapsed", () => {
     renderWithProviders(<HostSidebarView {...vm({ open: false })} />);
 
