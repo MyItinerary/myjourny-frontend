@@ -213,6 +213,12 @@ describe("earningsByMonth", () => {
     expect(chart.months[5].label).not.toContain("₦");
   });
 
+  it("picks the currency from the six months on the chart", () => {
+    const chart = earningsByMonth([line("2025-10-01T09:00:00", "500000.00", "USD"), line("2026-11-10T09:00:00", "80000.00")], now);
+    expect(chart.currency).toBe("NGN");
+    expect(chart.months[4].amountK).toBe(80);
+  });
+
   it("still draws and labels months under 1,000", () => {
     const chart = earningsByMonth([line("2026-11-10T09:00:00", "300.00", "USD"), line("2026-12-01T09:00:00", "1450.00", "USD")], now);
     expect(chart.months[4].amountK).toBeGreaterThan(0);

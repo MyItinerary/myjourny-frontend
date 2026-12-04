@@ -65,14 +65,23 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 /** The six months up to `now`, with what the host earned from sessions in each,
  * in the currency they earned most in. */
 export function earningsByMonth(lines: GuideEarningLine[], now: Date): HostHomeData["earnings"] {
-  const byCurrency = new Map<string, number>();
-  for (const line of lines) byCurrency.set(line.currency, (byCurrency.get(line.currency) ?? 0) + Number(line.earned || 0));
-  const currency = [...byCurrency.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "NGN";
-
   const months = Array.from({ length: 6 }, (_, i) => {
     const date = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
     return { key: `${date.getFullYear()}-${date.getMonth()}`, month: MONTHS[date.getMonth()], amount: 0 };
   });
+  const inWindow = (line: GuideEarningLine) => {
+    if (!line.session_at) return false;
+    const at = backendDate(line.session_at);
+    return months.some((m) => m.key === `${at.getFullYear()}-${at.getMonth()}`);
+  };
+  // Pick the currency from the months on the chart, so old earnings in another currency don't empty it.
+  const mainCurrency = (from: GuideEarningLine[]) => {
+    const byCurrency = new Map<string, number>();
+    for (const line of from) byCurrency.set(line.currency, (byCurrency.get(line.currency) ?? 0) + Number(line.earned || 0));
+    return [...byCurrency.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  };
+  const currency = mainCurrency(lines.filter(inWindow)) ?? mainCurrency(lines) ?? "NGN";
+
   for (const line of lines) {
     if (line.currency !== currency || !line.session_at) continue;
     const at = backendDate(line.session_at);
