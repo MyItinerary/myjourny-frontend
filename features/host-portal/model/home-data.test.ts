@@ -143,6 +143,16 @@ describe("useHostHome", () => {
     expect(result.current.state.kind).toBe("full");
   });
 
+  it("ignores the preview in production and loads the host's real Home", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    serveDashboard();
+    const { result } = renderHookWithProviders(() => useHostHome("full"));
+    expect(result.current.state.kind).toBe("loading");
+    await waitFor(() => expect(result.current.state.kind).toBe("full"));
+    if (result.current.state.kind !== "full") throw new Error("Expected populated dashboard");
+    expect(result.current.state.data.listings[0].title).toBe("Lagos with Tunde");
+  });
+
   it("has an error state when the dashboard request fails", async () => {
     server.use(
       http.get(apiUrl("/guide/dashboard"), () => HttpResponse.json({ detail: "Unavailable" }, { status: 500 })),
