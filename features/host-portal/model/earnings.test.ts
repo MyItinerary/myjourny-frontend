@@ -34,6 +34,11 @@ describe("sessionDate", () => {
 
   it("handles missing and invalid session times", () => {
     expect(sessionDate(null)).toBe("Not scheduled");
+  });
+
+  it("dates a late-evening session by the host's day, not UTC's", () => {
+    // 23:30 UTC on 29 Nov is 00:30 on 30 Nov in Lagos.
+    expect(sessionDate("2026-11-29T23:30:00", "Africa/Lagos")).toBe("30 Nov 2026");
     expect(sessionDate("not-a-date")).toBe("Not scheduled");
   });
 });
