@@ -6,7 +6,7 @@ import { apiUrl } from "@/test/msw/handlers";
 import { server } from "@/test/msw/server";
 import { renderHookWithProviders } from "@/test/utils/render";
 
-import { earningsByMonth, useHostHome } from "./home-data";
+import { earningsByMonth, toHostHomeData, useHostHome } from "./home-data";
 import type { GuideDashboard } from "./guide-dashboard.types";
 
 const dashboard: GuideDashboard = {
@@ -158,6 +158,13 @@ describe("useHostHome", () => {
     const { result } = renderHookWithProviders(() => useHostHome(null));
     expect(result.current.firstName).toBeNull();
     await waitFor(() => expect(result.current.state.kind).toBe("full"));
+  });
+});
+
+describe("toHostHomeData", () => {
+  it("counts earnings dated by the session's end time towards the next session's payout", () => {
+    const data = toHostHomeData(dashboard, experiences as never, [line("2026-12-01T14:09:00", "12000.00")]);
+    expect(data.next?.payout).toMatch(/12,000/);
   });
 });
 

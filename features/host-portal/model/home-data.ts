@@ -101,8 +101,11 @@ function currencySymbol(currency: string): string {
 
 /** What the host earns from the bookings on one session. */
 function sessionPayout(session: GuideDashboardSession, lines: GuideEarningLine[]): string | null {
-  const start = backendDate(session.starts_at).getTime();
-  const here = lines.filter((l) => l.session_at && backendDate(l.session_at).getTime() === start && l.experience_title === session.title);
+  // /guide/earnings dates a booking by its end time when it has one, and by its start otherwise.
+  const times = [session.starts_at, session.ends_at].filter((t): t is string => !!t).map((t) => backendDate(t).getTime());
+  const here = lines.filter(
+    (l) => l.session_at && times.includes(backendDate(l.session_at).getTime()) && l.experience_title === session.title,
+  );
   if (!here.length) return null;
   return amountLabel(here[0].currency, String(here.reduce((sum, l) => sum + Number(l.earned || 0), 0)));
 }
