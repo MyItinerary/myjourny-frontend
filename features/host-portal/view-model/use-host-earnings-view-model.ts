@@ -5,7 +5,11 @@ import { apiErrorMessage } from "@/lib/api-error";
 import { formatAmount, payoutStatusLabel, sessionDate, statementCsv } from "../model/earnings";
 import { useHostEarnings } from "../model/earnings-data";
 import type { EarningsRow, EarningsStat } from "../model/earnings.types";
+import { isSample } from "../model/listings-data";
+import { sampleEarnings } from "../model/sample-earnings";
 import type { HostPageHeader } from "./use-host-home-view-model";
+import { usePreviewMode } from "./use-preview-mode";
+import { useToday } from "./use-today";
 
 export type HostEarningsViewModel = {
   loading: boolean;
@@ -19,7 +23,13 @@ export type HostEarningsViewModel = {
 };
 
 export function useHostEarningsViewModel(): HostEarningsViewModel {
-  const earnings = useHostEarnings();
+  // `?preview=full` shows the design's sample ledger, as the other host pages do.
+  const sample = isSample(usePreviewMode());
+  const today = useToday();
+  const real = useHostEarnings(!sample);
+  const earnings = sample
+    ? { data: today ? sampleEarnings(today) : undefined, isPending: !today, isError: false, error: null }
+    : real;
   const bookings = earnings.data?.bookings ?? [];
   const totals = earnings.data?.totals ?? [];
 
