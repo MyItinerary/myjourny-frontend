@@ -35,8 +35,6 @@ export type ListingDetail = {
   stats: { label: string; value: string; note: string }[];
   dates: { date: string; when: string; taken: number; cap: number }[];
   noDates?: string;
-  reviews: { name: string; stars: number; when: string; text: string }[];
-  noReviews?: string;
   /** Seven values, one for each of RULE_LABELS. */
   rules: string[];
   actions: { label: string; action: DetailAction }[];

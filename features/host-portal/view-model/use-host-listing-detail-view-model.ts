@@ -12,14 +12,16 @@ import {
   useGuideListingAction,
 } from "../model/guide-listings-api";
 import type { GuideListingAction } from "../model/guide-listings.types";
-import { BANNER_TONE, capitalise, DETAIL_TABS, dateFill, payout, RULE_LABELS, stars } from "../model/listing-detail";
+import { BANNER_TONE, capitalise, DETAIL_TABS, dateFill, payout, RULE_LABELS } from "../model/listing-detail";
 import { useHostListingDetail } from "../model/listing-detail-data";
 import type { DetailAction, DetailTab, ListingDetail } from "../model/listing-detail.types";
 import type { HostListing } from "../model/listings.types";
 import { isSample } from "../model/listings-data";
+import { SAMPLE_REVIEWS } from "../model/sample-reviews";
 import { HOST_PORTAL_BASE } from "../model/nav";
 import type { HostPageHeader } from "./use-host-home-view-model";
 import { doneMessage } from "./use-host-listings-view-model";
+import { type HostReviewList, useHostReviewList } from "./use-host-review-list";
 import { usePreviewMode } from "./use-preview-mode";
 
 export type HostListingDetailViewModel = {
@@ -37,7 +39,8 @@ export type HostListingDetailViewModel = {
   dates: { date: string; when: string; seats: string; percent: number; full: boolean; onGuests: () => void }[];
   tabs: { tab: DetailTab; active: boolean; onSelect: () => void }[];
   tab: DetailTab;
-  reviews: { name: string; stars: string; when: string; text: string }[];
+  /** The Reviews tab: this listing's reviews, with a reply under each. */
+  reviews: HostReviewList;
   rules: { label: string; value: string }[];
   next: { title: string; meta: string; cue: string; onGuests: () => void } | null;
   pay: ReturnType<typeof payout>;
@@ -60,6 +63,13 @@ export function useHostListingDetailViewModel(id: string): HostListingDetailView
   const copy = useDuplicateGuideExperience();
   const remove = useDeleteGuideExperience();
   const title = listing?.title ?? "The experience";
+  const sample = isSample(preview);
+  // Loaded once the host opens the tab.
+  const reviews = useHostReviewList({
+    experienceId: id,
+    sample: sample ? SAMPLE_REVIEWS.filter((r) => r.experience_id === id) : null,
+    enabled: tab === "Reviews" && !!listing,
+  });
 
   const changeStatus = (action: GuideListingAction) =>
     change.mutate(
@@ -161,7 +171,7 @@ export function useHostListingDetailViewModel(id: string): HostListingDetailView
     dates: (detail?.dates ?? []).map((d) => ({ date: d.date, when: d.when, ...dateFill(d.taken, d.cap), onGuests: toGuests })),
     tabs: DETAIL_TABS.map((t) => ({ tab: t, active: t === tab, onSelect: () => setTab(t) })),
     tab,
-    reviews: (detail?.reviews ?? []).map((r) => ({ ...r, stars: stars(r.stars) })),
+    reviews,
     rules: detail ? RULE_LABELS.map((label, i) => ({ label, value: detail.rules[i] ?? "" })) : [],
     next: detail && first ? { title: first.date, meta: `${first.when} · ${first.taken} of ${first.cap} booked`, cue: detail.cue, onGuests: toGuests } : null,
     pay: detail ? payout(detail) : payout({ guests: 0, price: 0 }),
