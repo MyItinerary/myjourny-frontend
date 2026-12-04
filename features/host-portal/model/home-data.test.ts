@@ -166,6 +166,18 @@ describe("toHostHomeData", () => {
     const data = toHostHomeData(dashboard, experiences as never, [line("2026-12-01T14:09:00", "12000.00")]);
     expect(data.next?.payout).toMatch(/12,000/);
   });
+
+  it("gives two sessions of the same listing starting soon different ids", () => {
+    const soon = (starts_at: string): GuideDashboard["needs_you"][number] => ({
+      type: "session_starting_soon", title: "Session starting soon", message: null, experience_id: "exp-1",
+      experience_title: "Lagos with Tunde", starts_at, missing_details: [],
+    });
+    const data = toHostHomeData(
+      { ...dashboard, needs_you: [soon("2026-12-01T09:00:00"), soon("2026-12-01T15:00:00")] },
+      experiences as never,
+    );
+    expect(new Set(data.attention.map((a) => a.id)).size).toBe(2);
+  });
 });
 
 describe("earningsByMonth", () => {

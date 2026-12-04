@@ -119,7 +119,8 @@ function toAttention(action: GuideDashboardAction) {
   const session = action.type === "session_starting_soon";
   const listingTakenDown = action.type === "listing_taken_down";
   return {
-    id: `${action.type}-${action.experience_id ?? action.starts_at ?? action.title}`,
+    // One listing can have several sessions starting soon, so the time is part of the id.
+    id: [action.type, action.experience_id, action.starts_at].filter(Boolean).join("-") || `${action.type}-${action.title}`,
     title: action.experience_title ? `${action.experience_title}: ${action.title}` : action.title,
     sub: actionSubtitle(action),
     timer: session ? "Within 24 hours" : listingTakenDown ? "Fix now" : "Complete listing",
