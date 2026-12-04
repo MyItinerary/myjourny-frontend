@@ -28,7 +28,8 @@ export type GuideEarningLine = {
 export function useGuideEarningLines(enabled = true) {
   return useQuery({
     queryKey: ["guide", "earnings"] as const,
-    // Same cache entry as the Earnings page, which reads the whole response.
+    // Caches the raw /guide/earnings response. A future Earnings page that shares this key must
+    // cache the same raw shape, or `select` here will read the wrong thing.
     queryFn: async () => (await apiClient.get<{ bookings: GuideEarningLine[] }>("/guide/earnings")).data,
     select: (data) => data.bookings,
     enabled,
