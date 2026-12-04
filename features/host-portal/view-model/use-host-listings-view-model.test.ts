@@ -2,14 +2,14 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SAMPLE_LISTINGS } from "../model/sample-listings";
-import { useHostListingsViewModel } from "./use-host-listings-view-model";
+import { bulkMessage, doneMessage, useHostListingsViewModel } from "./use-host-listings-view-model";
 
 const nav = vi.hoisted(() => ({ push: vi.fn(), preview: "full" as string | null }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: nav.push }),
   useSearchParams: () => new URLSearchParams(nav.preview ? `preview=${nav.preview}` : ""),
 }));
-const toast = vi.hoisted(() => ({ info: vi.fn(), success: vi.fn(), error: vi.fn() }));
+const toast = vi.hoisted(() => ({ info: vi.fn(), success: vi.fn(), error: vi.fn(), warning: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 const data = vi.hoisted(() => ({ loading: false, real: null as unknown[] | null }));
 vi.mock("../model/listings-data", () => ({
@@ -20,13 +20,22 @@ vi.mock("../model/listings-data", () => ({
   }),
 }));
 const remove = vi.hoisted(() => ({ mutate: vi.fn() }));
-vi.mock("../model/guide-listings-api", () => ({ useDeleteGuideExperience: () => remove }));
+const change = vi.hoisted(() => ({ mutate: vi.fn() }));
+const bulk = vi.hoisted(() => ({ mutate: vi.fn() }));
+const copy = vi.hoisted(() => ({ mutate: vi.fn() }));
+vi.mock("../model/guide-listings-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../model/guide-listings-api")>()),
+  useDeleteGuideExperience: () => remove,
+  useGuideListingAction: () => change,
+  useGuideBulkListingAction: () => bulk,
+  useDuplicateGuideExperience: () => copy,
+}));
 
 beforeEach(() => {
   nav.preview = "full";
   data.loading = false;
   data.real = null;
-  remove.mutate.mockReset();
+  [remove, change, bulk, copy].forEach((m) => m.mutate.mockReset());
   nav.push.mockReset();
   Object.values(toast).forEach((fn) => fn.mockReset());
 });
@@ -260,12 +269,80 @@ describe("a guide's real experiences", () => {
     expect(current.header.subtitle).toBe("");
   });
 
-  it("archiving instead isn't connected yet, and deletes nothing", () => {
+  it("archives instead when asked, and deletes nothing", () => {
     const result = render();
     act(() => result.current.onRowAction(kayak, "delete"));
     act(() => result.current.onDialogConfirm());
     expect(remove.mutate).not.toHaveBeenCalled();
-    expect(toast.info).toHaveBeenCalled();
+    expect(change.mutate).toHaveBeenCalledWith({ id: "e1", action: "archive" }, expect.any(Object));
+    expect(result.current.dialog).toBeNull();
+  });
+
+  it("hides one with bookings to come instead of deleting it", () => {
+    data.real = [{ ...kayak, future: 2 }];
+    const result = render();
+    act(() => result.current.onRowAction({ ...kayak, future: 2 }, "delete"));
+    act(() => result.current.onDialogConfirm());
+    expect(change.mutate).toHaveBeenCalledWith({ id: "e1", action: "hide" }, expect.any(Object));
+  });
+
+  it.each(["hide", "show", "pause", "resume", "archive", "unarchive"] as const)("%s changes it in itin and says so", (action) => {
+    const result = render();
+    act(() => result.current.onRowAction(kayak, action));
+
+    expect(change.mutate).toHaveBeenCalledWith({ id: "e1", action }, expect.any(Object));
+    change.mutate.mock.calls[0][1].onSuccess();
+    expect(toast.success).toHaveBeenCalledWith(doneMessage(action, "Lagoon kayak"));
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
+  it("says what's missing when resuming would put an incomplete one live, and offers to fix it", () => {
+    const result = render();
+    act(() => result.current.onRowAction(kayak, "resume"));
+
+    change.mutate.mock.calls[0][1].onError({
+      response: { status: 422, data: { detail: { message: "Add the missing details", missing: ["photo", "pin"] } } },
+    });
+    expect(toast.error).toHaveBeenCalledWith("Add a photo and a map pin before it goes live", expect.any(Object));
+    toast.error.mock.calls[0][1].action.onClick();
+    expect(nav.push).toHaveBeenCalledWith("/host/dashboard/listings/new?id=e1");
+  });
+
+  it("passes on itin's reason when an action is refused", () => {
+    const result = render();
+    act(() => result.current.onRowAction(kayak, "hide"));
+    change.mutate.mock.calls[0][1].onError({
+      response: { status: 409, data: { detail: { message: "Only a live listing can be hidden or paused" } } },
+    });
+    expect(toast.error).toHaveBeenCalledWith("Only a live listing can be hidden or paused");
+  });
+
+  it("duplicates it and opens the copy in the builder", () => {
+    const result = render();
+    act(() => result.current.onRowAction(kayak, "duplicate"));
+
+    expect(copy.mutate).toHaveBeenCalledWith("e1", expect.any(Object));
+    copy.mutate.mock.calls[0][1].onSuccess({ id: "e2" });
+    expect(nav.push).toHaveBeenCalledWith("/host/dashboard/listings/new?id=e2");
+    expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Copied Lagoon kayak/));
+  });
+
+  it("changes the selected ones together and says which were skipped", () => {
+    const result = render();
+    act(() => result.current.selection.onToggleRow("e1"));
+    act(() => result.current.selection.onBulk("pause"));
+
+    expect(bulk.mutate).toHaveBeenCalledWith({ ids: ["e1"], action: "pause" }, expect.any(Object));
+    expect(result.current.selection.count).toBe(0);
+    bulk.mutate.mock.calls[0][1].onSuccess({ updated: ["e1"], skipped: [] });
+    expect(toast.success).toHaveBeenCalledWith("1 experience paused");
+    bulk.mutate.mock.calls[0][1].onSuccess({
+      updated: [],
+      skipped: [{ id: "e1", reason: "Only a live listing can be hidden or paused" }],
+    });
+    expect(toast.warning).toHaveBeenCalledWith("Nothing changed", {
+      description: "1 experience skipped: Only a live listing can be hidden or paused.",
+    });
   });
 
   it("edits a real experience in the builder", () => {
@@ -292,5 +369,23 @@ describe("a guide's real experiences", () => {
 
     remove.mutate.mock.calls[0][1].onError({ response: { data: { detail: "This experience has bookings, so it can't be deleted." } } });
     expect(toast.error).toHaveBeenCalledWith("This experience has bookings, so it can't be deleted.");
+  });
+});
+
+describe("messages", () => {
+  it("puts several skip reasons together once each", () => {
+    expect(
+      bulkMessage("archive", {
+        updated: ["a", "b"],
+        skipped: [
+          { id: "c", reason: "Experience not found" },
+          { id: "d", reason: "Experience not found" },
+        ],
+      }),
+    ).toEqual({ title: "2 experiences archived", description: "2 experiences skipped: Experience not found." });
+  });
+
+  it("tells the host a restored one still needs publishing", () => {
+    expect(doneMessage("unarchive", "Lagoon kayak")).toBe("Lagoon kayak is restored. Publish it from the editor when you're ready");
   });
 });
