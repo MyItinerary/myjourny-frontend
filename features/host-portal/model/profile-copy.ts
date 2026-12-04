@@ -28,7 +28,6 @@ export const NOTIFICATION_CHANNELS = ["WhatsApp", "SMS", "Email", "Push"] as con
 export const NOTIFICATION_NOTE =
   "Booking requests always go to WhatsApp. That one cannot be turned off, since a missed request costs you the booking.";
 
-export const SETUP_NOTE = "You cannot be paid until these three are done.";
 
 /** What the "Close your account" card says, given what's still in the way. */
 export function closingCopy({ upcoming, guests }: { upcoming: number; guests: number }): string {

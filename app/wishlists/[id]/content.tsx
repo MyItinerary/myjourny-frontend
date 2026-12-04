@@ -17,6 +17,7 @@ import {
 } from "@/lib/queries/wishlists";
 import { formatUpdated } from "@/lib/wishlist-format";
 import { NameWishlistDialog, DeleteWishlistDialog } from "@/components/wishlists/wishlist-dialogs";
+import { EmptyStateView } from "@/features/empty-state";
 
 const FALLBACK_IMAGE = "/images/home/experiences/kayaking.jpg";
 const PAGE_SIZE = 8;
@@ -116,18 +117,14 @@ export function WishlistDetailContent({ id }: { id: string }) {
               </button>
             </div>
           ) : experiences.length === 0 ? (
-            <div className="flex flex-col items-center gap-4 px-4 py-20 text-center">
-              <h2 className="font-heading text-2xl font-bold text-[#130404]">This wishlist is empty</h2>
-              <p className="max-w-sm text-base text-[#6F6B72]">
-                Tap the heart on any experience to save it to {collectionName}.
-              </p>
-              <Link
-                href="/"
-                className="mt-2 inline-flex items-center justify-center rounded-full bg-[#F5032D] px-4 py-3 text-base font-medium text-white transition-colors hover:bg-[#d90227]"
-              >
-                Browse experiences
-              </Link>
-            </div>
+            // The same empty state as the wishlists page (Figma 2781:10573), with this wishlist's words.
+            <EmptyStateView
+              imageSrc="/images/wishlists/empty-wishlist-heart-box.png"
+              title="This wishlist is empty"
+              body={`Tap the heart on any experience to save it to ${collectionName}.`}
+              ctaLabel="Browse experiences"
+              href="/"
+            />
           ) : (
             <>
               <div className="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">

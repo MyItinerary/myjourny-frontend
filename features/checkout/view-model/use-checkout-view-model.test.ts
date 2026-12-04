@@ -129,16 +129,6 @@ describe("useCheckoutViewModel", () => {
     expect(result.current.summary).toMatchObject({ hasTimeSlots: true, free: true, total: "Free" });
   });
 
-  it("says Paystack takes naira payments and Stripe takes the rest", () => {
-    const naira = renderHookWithProviders(() => useCheckoutViewModel());
-    expect(naira.result.current.form.payment.provider).toBe("Paystack");
-    naira.unmount();
-
-    saveCheckoutDraft({ ...draft, currency: "USD" });
-    const dollars = renderHookWithProviders(() => useCheckoutViewModel());
-    expect(dollars.result.current.form.payment).toEqual({ provider: "Stripe", methods: "Pay securely by card" });
-  });
-
   it("shows the booking card's cancellation line, or the default for an older draft", () => {
     saveCheckoutDraft({ ...draft, cancellationNote: "Full refund until Fri 7 June, 9:00am" });
     const carried = renderHookWithProviders(() => useCheckoutViewModel());

@@ -1,79 +1,62 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Image from "next/image";
-import {
-  Coins,
-  Compass,
-  Heart,
-  Lightbulb,
-  MapPin,
-  PartyPopper,
-  Scale,
-  Search,
-  Smile,
-  Sparkles,
-  Sunset,
-  Umbrella,
-  User,
-  Users,
-  UsersRound,
-  X,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
+import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Row, SavedBanner } from "@/components/account-settings/section-ui";
+import { type ProfileUpdatePayload, type UserProfile, useGetProfile, useUpdateProfile } from "@/lib/queries/profile";
 
 interface PickOption {
   label: string;
   meta: string;
-  icon: LucideIcon;
+  /** The option's illustration. */
+  icon: string;
 }
 
 const INTERESTS: PickOption[] = [
-  { label: "Local food & drinks", meta: "Street eats, cafés, and hidden spots", icon: MapPin },
-  { label: "Culture & history", meta: "Museums, heritage, and local stories", icon: Lightbulb },
-  { label: "Nature & outdoors", meta: "Fresh air, trails, and open spaces", icon: Sunset },
-  { label: "Art & creativity", meta: "Galleries, murals, and creative spaces", icon: Sparkles },
-  { label: "Wellness & calm", meta: "Spas, quiet spots, and slow moments", icon: Smile },
-  { label: "Street life", meta: "Markets, corners, and everyday buzz", icon: Users },
-  { label: "Events & live shows", meta: "Concerts, festivals, and live energy", icon: PartyPopper },
+  { label: "Local food & drinks", meta: "Street eats, cafés, and hidden spots", icon: "/images/discovery/categories/local-food-drinks.png" },
+  { label: "Culture & history", meta: "Museums, heritage, and local stories", icon: "/images/discovery/categories/culture-history.png" },
+  { label: "Nature & outdoors", meta: "Fresh air, trails, and open spaces", icon: "/images/discovery/categories/nature-outdoors.png" },
+  { label: "Art & creativity", meta: "Galleries, murals, and creative spaces", icon: "/images/discovery/categories/art-creativity.png" },
+  { label: "Wellness & calm", meta: "Spas, quiet spots, and slow moments", icon: "/images/discovery/categories/wellness-calm.png" },
+  { label: "Street life", meta: "Markets, corners, and everyday buzz", icon: "/images/discovery/categories/street-life.png" },
+  { label: "Events & live shows", meta: "Concerts, festivals, and live energy", icon: "/images/discovery/categories/events-live-shows.png" },
 ];
 
 const PACE_OPTIONS: PickOption[] = [
-  { label: "Relaxed", meta: "Slow starts, easy plans", icon: Umbrella },
-  { label: "Balanced mix", meta: "A mix of downtime and doing things", icon: Scale },
-  { label: "Exploratory", meta: "Discovering new spots as you go", icon: Compass },
-  { label: "Packed and energetic", meta: "High energy, back-to-back plans", icon: Zap },
+  { label: "Relaxed", meta: "Slow starts, easy plans", icon: "/images/onboarding/pace/chill.png" },
+  { label: "Balanced mix", meta: "A mix of downtime and doing things", icon: "/images/onboarding/pace/balanced.png" },
+  { label: "Exploratory", meta: "Discovering new spots as you go", icon: "/images/onboarding/pace/exploratory.png" },
+  { label: "Packed and energetic", meta: "High energy, back-to-back plans", icon: "/images/onboarding/pace/high.png" },
 ];
 
 const VIBE_OPTIONS: PickOption[] = [
-  { label: "Escape & reset", meta: "Simple, but still feels meaningful", icon: Smile },
-  { label: "Learn something new", meta: "Happy to pay more for real quality", icon: Lightbulb },
-  { label: "Adventure & novelty", meta: "New, exciting, and a little wild", icon: Sparkles },
-  { label: "Romance & connection", meta: "To deepen or spark a connection", icon: Heart },
-  { label: "Celebrate something", meta: "To celebrate milestones and wins", icon: PartyPopper },
-  { label: "Explore the local scene", meta: "To see how locals live, eat, play", icon: Search },
+  { label: "Escape & reset", meta: "Slow down, breathe, and switch off.", icon: "/images/onboarding/vibe/escape.png" },
+  { label: "Learn something new", meta: "Pick up a skill or a new story.", icon: "/images/onboarding/vibe/learn.png" },
+  { label: "Adventure & novelty", meta: "New, exciting, and a little wild", icon: "/images/onboarding/vibe/adventure.png" },
+  { label: "Romance & connection", meta: "To deepen or spark a connection", icon: "/images/onboarding/vibe/romance.png" },
+  { label: "Celebrate something", meta: "To celebrate milestones and wins", icon: "/images/onboarding/vibe/celebrate.png" },
+  { label: "Explore the local scene", meta: "To see how locals live, eat, play", icon: "/images/onboarding/vibe/local-scene.png" },
 ];
 
 const SOCIAL_OPTIONS: PickOption[] = [
-  { label: "Solo, at my own pace", meta: "Just me, moving how I want", icon: User },
-  { label: "With a partner", meta: "Sharing the moment, just us two", icon: Users },
-  { label: "Small group (2–4 people)", meta: "A tight crew, easy and close", icon: UsersRound },
-  { label: "Big group energy", meta: "The more the merrier", icon: UsersRound },
-  { label: "Low-interaction, minimal crowds", meta: "Depends on how good it is", icon: User },
+  { label: "Solo, at my own pace", meta: "Just me, moving how I want", icon: "/images/onboarding/who-with/solo.png" },
+  { label: "With a partner", meta: "Sharing the moment, just us two", icon: "/images/onboarding/who-with/couple.png" },
+  { label: "Small group (3–4 people)", meta: "A tight crew, easy and close", icon: "/images/onboarding/who-with/group.png" },
+  { label: "Big group energy", meta: "The more the merrier", icon: "/images/onboarding/who-with/open.png" },
+  { label: "Low-interaction, minimal crowds", meta: "Depends on how good it is", icon: "/images/onboarding/who-with/low_interaction.png" },
 ];
 
 const BUDGET_OPTIONS: PickOption[] = [
-  { label: "Budget", meta: "Simple, but still feels meaningful", icon: Coins },
-  { label: "Mid-range", meta: "Happy to pay more for real quality", icon: Coins },
+  { label: "Budget", meta: "Simple, but still feels meaningful", icon: "/images/onboarding/budget/low.png" },
+  { label: "Mid-range", meta: "Happy to pay more for real quality", icon: "/images/onboarding/budget/medium.png" },
   {
     label: "Premium",
     meta: "I want curated, special experiences and don’t mind paying more",
-    icon: Coins,
+    icon: "/images/onboarding/budget/high.png",
   },
-  { label: "Flexible", meta: "It really depends on how good the experience is", icon: Coins },
+  { label: "Flexible", meta: "It really depends on how good the experience is", icon: "/images/onboarding/budget/flexible.png" },
 ];
 
 const CATEGORIES = INTERESTS.map((i) => i.label);
@@ -86,12 +69,50 @@ interface PreferenceValues {
   vibe: string;
 }
 
-const INITIAL_VALUES: PreferenceValues = {
-  interests: ["Art & creativity", "Street life", "Local food & drinks"],
-  budget: "Mid-range",
-  social: "Small group (2–4 people)",
-  vibe: "Explore the local scene",
-};
+// What the profile stores for each option, in the same order as the lists above (the taste
+// quiz saves these ids).
+const INTEREST_IDS = ["food", "culture", "nature", "art", "wellness", "street-life", "events"];
+const PACE_IDS = ["chill", "balanced", "exploratory", "high"];
+const VIBE_IDS = ["escape", "learn", "adventure", "romance", "celebrate", "local-scene"];
+const SOCIAL_IDS = ["solo", "couple", "group", "open", "low_interaction"];
+const BUDGET_IDS = ["low", "medium", "high", "flexible"];
+
+const labelFor = (options: PickOption[], ids: string[], id: string | null | undefined) =>
+  options[ids.indexOf(id ?? "")]?.label ?? "";
+const idFor = (options: PickOption[], ids: string[], label: string) =>
+  ids[options.findIndex((o) => o.label === label)];
+
+/** The saved profile's answers, as the labels this section shows. Blank until it loads. */
+function fromProfile(profile: UserProfile | undefined): { values: PreferenceValues; pace: string } {
+  return {
+    values: {
+      interests: (profile?.interests ?? []).map((id) => labelFor(INTERESTS, INTEREST_IDS, id)).filter(Boolean),
+      budget: labelFor(BUDGET_OPTIONS, BUDGET_IDS, profile?.budget_range),
+      social: labelFor(SOCIAL_OPTIONS, SOCIAL_IDS, profile?.social_style),
+      vibe: labelFor(VIBE_OPTIONS, VIBE_IDS, profile?.trip_intent?.[0]),
+    },
+    pace: labelFor(PACE_OPTIONS, PACE_IDS, profile?.energy_level),
+  };
+}
+
+/**
+ * The answers as the profile stores them. Interests saved elsewhere that this page has no
+ * option for (`savedInterests` ids outside INTEREST_IDS) are kept, so a save never drops them.
+ */
+function toPayload(values: PreferenceValues, savedInterests: string[] = []): ProfileUpdatePayload {
+  const pick = (options: PickOption[], ids: string[], label: string) => idFor(options, ids, label) ?? undefined;
+  const vibe = pick(VIBE_OPTIONS, VIBE_IDS, values.vibe);
+  const unmapped = savedInterests.filter((id) => !INTEREST_IDS.includes(id));
+  return {
+    interests: [
+      ...unmapped,
+      ...values.interests.map((l) => idFor(INTERESTS, INTEREST_IDS, l)).filter((id): id is string => Boolean(id)),
+    ],
+    budget_range: pick(BUDGET_OPTIONS, BUDGET_IDS, values.budget),
+    social_style: pick(SOCIAL_OPTIONS, SOCIAL_IDS, values.social),
+    ...(vibe ? { trip_intent: [vibe] } : {}),
+  };
+}
 
 const STEPS = ["interests", "budget", "pace", "social", "vibe"] as const;
 type Screen = "settings" | (typeof STEPS)[number];
@@ -160,7 +181,6 @@ function OptionCard({
   onClick: () => void;
   alignTop?: boolean;
 }) {
-  const Icon = option.icon;
   return (
     <button
       type="button"
@@ -179,7 +199,7 @@ function OptionCard({
           alignTop && "self-stretch",
         )}
       >
-        <Icon size={24} />
+        <Image src={option.icon} alt="" width={32} height={32} className="size-8 object-contain" />
       </div>
       <div className="min-w-0 flex-1">
         <div className="text-base font-medium text-foreground">{option.label}</div>
@@ -245,9 +265,39 @@ function PickerScreen({
 }
 
 export function PreferencesSection() {
-  const [quizTaken, setQuizTaken] = useState(true);
-  const [values, setValues] = useState<PreferenceValues>(INITIAL_VALUES);
-  const [pace, setPace] = useState("Balanced mix");
+  // The answers come from the saved profile, and every save goes back to it.
+  const { data: profile } = useGetProfile();
+  const updateProfile = useUpdateProfile();
+  const saved = useMemo(() => fromProfile(profile), [profile]);
+  const [quizTakenHere, setQuizTaken] = useState(false);
+  const quizTaken = quizTakenHere || Boolean(profile?.completed || profile?.interests?.length);
+  const [editedValues, setEditedValues] = useState<PreferenceValues | null>(null);
+  const [editedPace, setEditedPace] = useState<string | null>(null);
+  const values = editedValues ?? saved.values;
+  const pace = editedPace ?? saved.pace;
+  // Until the profile loads, `values` is blank, so saving then would write blanks over it.
+  const loaded = Boolean(profile);
+  /** One PUT per save. The success message shows only once the server has it. */
+  const persist = (change: ProfileUpdatePayload, successMessage: string) => {
+    if (!loaded) return false;
+    updateProfile.mutate(change, {
+      onSuccess: () => setSavedMessage(successMessage),
+      onError: () => setSavedMessage("That didn't save. Check your connection and try again."),
+    });
+    return true;
+  };
+  const payloadFor = (value: PreferenceValues) => toPayload(value, profile?.interests ?? []);
+  const setValues = (
+    next: PreferenceValues | ((current: PreferenceValues) => PreferenceValues),
+    successMessage: string,
+  ) => {
+    const value = typeof next === "function" ? next(values) : next;
+    if (persist(payloadFor(value), successMessage)) setEditedValues(value);
+  };
+  const setPace = (label: string, successMessage: string) => {
+    const id = idFor(PACE_OPTIONS, PACE_IDS, label);
+    if (id && persist({ energy_level: id }, successMessage)) setEditedPace(label);
+  };
   const [screen, setScreen] = useState<Screen>("settings");
   const [quizStep, setQuizStep] = useState<number | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
@@ -312,17 +362,19 @@ export function PreferencesSection() {
       setScreen(STEPS[step + 1]);
       return;
     }
-    setValues({
-      interests: interestDraft,
-      budget: budgetDraft,
-      social: socialDraft,
-      vibe: vibeDraft,
-    });
-    setPace(paceDraft);
+    // All five answers in one save, so a failure always shows its error.
+    const value = { interests: interestDraft, budget: budgetDraft, social: socialDraft, vibe: vibeDraft };
+    const energy = idFor(PACE_OPTIONS, PACE_IDS, paceDraft);
+    const sent = persist(
+      { ...payloadFor(value), ...(energy ? { energy_level: energy } : {}) },
+      "Saved. All five answers are updated and your feed has already changed.",
+    );
+    if (!sent) return;
+    setEditedValues(value);
+    setEditedPace(paceDraft);
     setQuizTaken(true);
     setQuizStep(null);
     setScreen("settings");
-    setSavedMessage("Saved. All five answers are updated and your feed has already changed.");
   }
 
   function saveStandaloneInterests() {
@@ -330,42 +382,45 @@ export function PreferencesSection() {
       interestDraft.length === values.interests.length &&
       interestDraft.every((v) => values.interests.includes(v));
     if (same || interestDraft.length !== 3) return;
-    setValues((v) => ({ ...v, interests: interestDraft }));
+    setValues(
+      (v) => ({ ...v, interests: interestDraft }),
+      `Saved. Your feed now leads with ${interestDraft.join(", ").toLowerCase()}.`,
+    );
     setScreen("settings");
-    setSavedMessage(`Saved. Your feed now leads with ${interestDraft.join(", ").toLowerCase()}.`);
   }
 
   function saveStandaloneBudget() {
     if (budgetDraft === values.budget) return;
-    setValues((v) => ({ ...v, budget: budgetDraft }));
+    setValues(
+      (v) => ({ ...v, budget: budgetDraft }),
+      `Saved. Your budget is now ${budgetDraft}. Your feed has already changed.`,
+    );
     setScreen("settings");
-    setSavedMessage(`Saved. Your budget is now ${budgetDraft}. Your feed has already changed.`);
   }
 
   function saveStandalonePace() {
     if (paceDraft === pace) return;
-    setPace(paceDraft);
-    setScreen("settings");
     const meta = metaFor(PACE_OPTIONS, paceDraft);
-    setSavedMessage(
-      `Saved. Your pace is now ${paceDraft} · ${meta}. Your feed has already changed.`,
-    );
+    setPace(paceDraft, `Saved. Your pace is now ${paceDraft} · ${meta}. Your feed has already changed.`);
+    setScreen("settings");
   }
 
   function saveStandaloneSocial() {
     if (socialDraft === values.social) return;
-    setValues((v) => ({ ...v, social: socialDraft }));
-    setScreen("settings");
-    setSavedMessage(
+    setValues(
+      (v) => ({ ...v, social: socialDraft }),
       `Saved. Your social style is now ${socialDraft}. Your feed has already changed.`,
     );
+    setScreen("settings");
   }
 
   function saveStandaloneVibe() {
     if (vibeDraft === values.vibe) return;
-    setValues((v) => ({ ...v, vibe: vibeDraft }));
+    setValues(
+      (v) => ({ ...v, vibe: vibeDraft }),
+      `Saved. Your vibe is now ${vibeDraft}. Your feed has already changed.`,
+    );
     setScreen("settings");
-    setSavedMessage(`Saved. Your vibe is now ${vibeDraft}. Your feed has already changed.`);
   }
 
   if (screen === "interests") {
@@ -386,7 +441,7 @@ export function PreferencesSection() {
         subtitle="We’ll focus on these first. You can select up to 3"
         stepLabel={stepLabel}
         ctaLabel={inQuiz ? "Continue" : "Save changes"}
-        ctaEnabled={ctaEnabled}
+        ctaEnabled={loaded && ctaEnabled}
       />
     );
   }
@@ -403,7 +458,7 @@ export function PreferencesSection() {
         subtitle="An amount you're comfortable spending per experience"
         stepLabel={stepLabel}
         ctaLabel={inQuiz ? "Continue" : "Save changes"}
-        ctaEnabled={inQuiz ? !!budgetDraft : budgetDraft !== values.budget}
+        ctaEnabled={loaded && (inQuiz ? !!budgetDraft : budgetDraft !== values.budget)}
       />
     );
   }
@@ -420,7 +475,7 @@ export function PreferencesSection() {
         subtitle="This helps us match experiences to your vibe."
         stepLabel={stepLabel}
         ctaLabel={inQuiz ? "Continue" : "Save changes"}
-        ctaEnabled={inQuiz ? !!paceDraft : paceDraft !== pace}
+        ctaEnabled={loaded && (inQuiz ? !!paceDraft : paceDraft !== pace)}
         alignTop
       />
     );
@@ -438,7 +493,7 @@ export function PreferencesSection() {
         subtitle="We'll focus on these first. You can select up to 3"
         stepLabel={stepLabel}
         ctaLabel={inQuiz ? "Continue" : "Save changes"}
-        ctaEnabled={inQuiz ? !!socialDraft : socialDraft !== values.social}
+        ctaEnabled={loaded && (inQuiz ? !!socialDraft : socialDraft !== values.social)}
       />
     );
   }
@@ -455,7 +510,7 @@ export function PreferencesSection() {
         subtitle="Everyone shows up for different reasons. This helps us recommend better."
         stepLabel={inQuiz ? `Step ${quizStep! + 1} of ${STEPS.length}` : undefined}
         ctaLabel={inQuiz ? "Finish" : "Save changes"}
-        ctaEnabled={inQuiz ? !!vibeDraft : vibeDraft !== values.vibe}
+        ctaEnabled={loaded && (inQuiz ? !!vibeDraft : vibeDraft !== values.vibe)}
       />
     );
   }

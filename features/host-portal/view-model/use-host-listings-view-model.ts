@@ -3,7 +3,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { apiErrorMessage } from "@/lib/api-error";
-import { openExperiencePreview } from "@/lib/experience-preview";
 
 import {
   CATEGORY_TREE,
@@ -19,7 +18,15 @@ import {
   sortListings,
   STATUS_OPTIONS,
 } from "../model/listing-table";
-import { fetchGuidePreviewToken, useDeleteGuideExperience } from "../model/guide-listings-api";
+import { missingLine } from "../model/guide-listings";
+import {
+  missingForPublish,
+  useDeleteGuideExperience,
+  useDuplicateGuideExperience,
+  useGuideBulkListingAction,
+  useGuideListingAction,
+} from "../model/guide-listings-api";
+import type { GuideBulkResult, GuideListingAction } from "../model/guide-listings.types";
 import { isSample, useHostListings } from "../model/listings-data";
 import type { FilterGroup } from "../model/filter-group.types";
 import type {
@@ -87,7 +94,7 @@ export type HostListingsViewModel = {
 };
 
 const COLUMNS: { key: ListingSortKey; label: string }[] = [
-  { key: "title", label: "Listing" },
+  { key: "title", label: "Experience" },
   { key: "cat", label: "Category" },
   { key: "status", label: "Status" },
   { key: "price", label: "Price" },
@@ -96,16 +103,56 @@ const COLUMNS: { key: ListingSortKey; label: string }[] = [
   { key: "rating", label: "Rating" },
 ];
 
-// Nothing is saved to itin from here yet: these stay as the design draws them
-// (the menu closes, the selection clears) and say so.
-const NOT_CONNECTED = "This will work once your listings are connected.";
-const PREVIEW_FAILED = "Couldn't open the preview. Try again.";
+// The design's sample listings aren't in itin, so changing them only says so.
+const NOT_CONNECTED = "This will work once your experiences are connected.";
+
+/** What the toast says once an action has worked on one listing. */
+export function doneMessage(action: GuideListingAction, title: string): string {
+  switch (action) {
+    case "hide":
+      return `${title} is hidden from search`;
+    case "show":
+      return `${title} is back in search`;
+    case "pause":
+      return `New bookings for ${title} are paused`;
+    case "resume":
+      return `${title} is taking bookings again`;
+    case "archive":
+      return `${title} is archived`;
+    case "unarchive":
+      return `${title} is restored. Publish it from the editor when you're ready`;
+  }
+}
+
+const BULK_DONE: Record<GuideListingAction, string> = {
+  hide: "hidden from search",
+  show: "back in search",
+  pause: "paused",
+  resume: "taking bookings again",
+  archive: "archived",
+  unarchive: "restored",
+};
+
+const experiences = (n: number) => `${n} ${n === 1 ? "experience" : "experiences"}`;
+
+/** "3 experiences paused" and, when some couldn't be, why. */
+export function bulkMessage(action: GuideListingAction, result: GuideBulkResult): { title: string; description?: string } {
+  const title = result.updated.length
+    ? `${experiences(result.updated.length)} ${BULK_DONE[action]}`
+    : "Nothing changed";
+  if (!result.skipped.length) return { title };
+  const reasons = [...new Set(result.skipped.map((s) => s.reason))].join(". ");
+  return { title, description: `${experiences(result.skipped.length)} skipped: ${reasons}.` };
+}
 
 export function useHostListingsViewModel(): HostListingsViewModel {
   const router = useRouter();
   const preview = usePreviewMode();
   const { listings, loading } = useHostListings(preview);
   const remove = useDeleteGuideExperience();
+  const change = useGuideListingAction();
+  const bulk = useGuideBulkListingAction();
+  const copy = useDuplicateGuideExperience();
 
   const [filters, setFilters] = useState<ListingFilters>(NO_FILTERS);
   const [sortKey, setSortKey] = useState<ListingSortKey>("next");
@@ -119,7 +166,7 @@ export function useHostListingsViewModel(): HostListingsViewModel {
   const allSelected = shown.length > 0 && visibleSelected.length === shown.length;
 
   // Changing what's shown starts a fresh selection.
-  const change = (next: Partial<ListingFilters>) => {
+  const refilter = (next: Partial<ListingFilters>) => {
     setFilters((current) => ({ ...current, ...next }));
     setSelected([]);
   };
@@ -160,9 +207,46 @@ export function useHostListingsViewModel(): HostListingsViewModel {
   ];
 
   const onPick = (key: string, value: string, subcategory?: string) => {
-    if (key === "status") change({ status: value as ListingFilters["status"] });
-    else if (key === "rating") change({ rating: value as ListingFilters["rating"] });
-    else change({ category: value, subcategory: subcategory ?? "All" });
+    if (key === "status") refilter({ status: value as ListingFilters["status"] });
+    else if (key === "rating") refilter({ rating: value as ListingFilters["rating"] });
+    else refilter({ category: value, subcategory: subcategory ?? "All" });
+  };
+
+  const editHref = (id: string) => `${newListingHref}?id=${id}`;
+
+  const runAction = (listing: Pick<HostListing, "id" | "title">, action: GuideListingAction) => {
+    if (isSample(preview)) {
+      toast.info(NOT_CONNECTED);
+      return;
+    }
+    change.mutate(
+      { id: listing.id, action },
+      {
+        onSuccess: () => toast.success(doneMessage(action, listing.title)),
+        onError: (error) => {
+          const missing = missingForPublish(error);
+          if (missing) {
+            toast.error(`Add ${missingLine(missing)} before it goes live`, {
+              action: { label: "Fix it", onClick: () => router.push(editHref(listing.id)) },
+            });
+          } else toast.error(apiErrorMessage(error, "Couldn't change the experience. Please try again."));
+        },
+      },
+    );
+  };
+
+  const duplicate = (listing: HostListing) => {
+    if (isSample(preview)) {
+      toast.info(NOT_CONNECTED);
+      return;
+    }
+    copy.mutate(listing.id, {
+      onSuccess: (created) => {
+        toast.success(`Copied ${listing.title}. Edit the copy and publish it when it's ready`);
+        router.push(editHref(created.id));
+      },
+      onError: (error) => toast.error(apiErrorMessage(error, "Couldn't copy the experience. Please try again.")),
+    });
   };
 
   const onRowAction = (listing: HostListing, action: ListingRowAction) => {
@@ -172,12 +256,7 @@ export function useHostListingsViewModel(): HostListingsViewModel {
         return;
       case "edit":
         // The design's sample listings aren't in itin, so they open an empty builder.
-        router.push(isSample(preview) ? newListingHref : `${newListingHref}?id=${listing.id}`);
-        return;
-      case "preview":
-        // The design's sample listings aren't in itin, so there's nothing to get a token for.
-        if (isSample(preview)) window.open(`/experiences/${listing.id}`, "_blank", "noopener");
-        else void openExperiencePreview(listing.id, fetchGuidePreviewToken).catch(() => toast.error(PREVIEW_FAILED));
+        router.push(isSample(preview) ? newListingHref : editHref(listing.id));
         return;
       case "copy-link":
         void navigator.clipboard
@@ -192,25 +271,28 @@ export function useHostListingsViewModel(): HostListingsViewModel {
             : { kind: "ok", id: listing.id, title: listing.title, rating: listing.rating === "-" ? null : listing.rating },
         );
         return;
+      case "duplicate":
+        duplicate(listing);
+        return;
       default:
-        toast.info(NOT_CONNECTED);
+        runAction(listing, action);
     }
   };
 
   return {
     header: {
-      title: "Your listings",
+      title: "Your experiences",
       subtitle: loading ? "" : listingsSummary(listings),
-      actions: [{ label: "Start a new listing", href: newListingHref, primary: true }],
+      actions: [{ label: "Start a new experience", href: newListingHref, primary: true }],
     },
     loading,
     isEmpty: !loading && listings.length === 0,
     newListingHref,
     query: filters.q,
-    onQuery: (q) => change({ q }),
+    onQuery: (q) => refilter({ q }),
     resultLine: resultLine(shown.length, listings.length),
     hasFilters: hasActiveFilters(filters),
-    onClearFilters: () => change(NO_FILTERS),
+    onClearFilters: () => refilter(NO_FILTERS),
     groups,
     onPick,
     columns: COLUMNS.map((c) => ({ ...c, direction: sortKey === c.key ? (sortDir === 1 ? "asc" : "desc") : null })),
@@ -226,16 +308,29 @@ export function useHostListingsViewModel(): HostListingsViewModel {
       href: listingHref(listing, HOST_PORTAL_BASE),
     })),
     noMatches: listings.length > 0 && shown.length === 0,
-    onShowEverything: () => change(NO_FILTERS),
+    onShowEverything: () => refilter(NO_FILTERS),
     selection: {
       count: visibleSelected.length,
-      label: `${visibleSelected.length} ${visibleSelected.length === 1 ? "listing" : "listings"} selected`,
+      label: `${visibleSelected.length} ${visibleSelected.length === 1 ? "experience" : "experiences"} selected`,
       allSelected,
       onToggleAll: () => setSelected(allSelected ? [] : shown.map((l) => l.id)),
       onToggleRow: (id) => setSelected((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id])),
       onClear: () => setSelected([]),
-      onBulk: () => {
-        toast.info(NOT_CONNECTED);
+      onBulk: (action) => {
+        if (isSample(preview)) toast.info(NOT_CONNECTED);
+        else {
+          bulk.mutate(
+            { ids: visibleSelected, action },
+            {
+              onSuccess: (result) => {
+                const { title, description } = bulkMessage(action, result);
+                if (result.skipped.length) toast.warning(title, { description });
+                else toast.success(title);
+              },
+              onError: (error) => toast.error(apiErrorMessage(error, "Couldn't change those experiences. Please try again.")),
+            },
+          );
+        }
         setSelected([]);
       },
     },
@@ -243,7 +338,7 @@ export function useHostListingsViewModel(): HostListingsViewModel {
     dialog,
     onCloseDialog: () => setDialog(null),
     onDialogConfirm: () => {
-      toast.info(NOT_CONNECTED);
+      if (dialog) runAction(dialog, dialog.kind === "blocked" ? "hide" : "archive");
       setDialog(null);
     },
     onDialogDelete: () => {
@@ -253,7 +348,7 @@ export function useHostListingsViewModel(): HostListingsViewModel {
         const { title } = dialog;
         remove.mutate(dialog.id, {
           onSuccess: () => toast.success(`${title} is deleted`),
-          onError: (error) => toast.error(apiErrorMessage(error, "Couldn't delete the listing. Please try again.")),
+          onError: (error) => toast.error(apiErrorMessage(error, "Couldn't delete the experience. Please try again.")),
         });
       }
       setDialog(null);

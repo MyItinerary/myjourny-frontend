@@ -42,12 +42,13 @@ export type ListingRowAction =
   | "details"
   | "edit"
   | "duplicate"
-  | "preview"
   | "copy-link"
   | "hide"
   | "show"
   | "pause"
+  | "resume"
   | "archive"
+  | "unarchive"
   | "delete";
 
 export type BulkAction = "hide" | "pause" | "archive";

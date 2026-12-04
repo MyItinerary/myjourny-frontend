@@ -57,7 +57,7 @@ function StatusGlyph({ kind }: { kind: HostStatus["glyph"] }) {
 }
 
 // Figma / handoff "Sidebar Nav": the host portal's left rail. 240px, or 72px
-// collapsed, with the seven destinations, and the way back to travelling above
+// collapsed, with the eight destinations, and the way back to travelling above
 // the host card pinned to the bottom.
 export function HostSidebarView({ open, onToggle, items, host }: HostSidebarViewModel) {
   const dotOnAvatar = !open && host.status?.dotOnAvatar ? TONE[host.status.tone].dot : null;
@@ -72,7 +72,7 @@ export function HostSidebarView({ open, onToggle, items, host }: HostSidebarView
       <div className="flex min-h-6 items-center gap-2 px-1.5 pb-[22px]">
         {open && (
           <>
-            <Image src="/images/host-portal/mark-red.svg" alt="Myjourny" width={22} height={22} className="size-[22px] shrink-0" />
+            <Image src="/images/host-portal/mark-red.svg" alt="Myjourny" width={32} height={32} className="size-8 shrink-0" />
             <span className="font-heading text-base font-extrabold tracking-[-0.2px] text-[#333134]">myjourny</span>
           </>
         )}

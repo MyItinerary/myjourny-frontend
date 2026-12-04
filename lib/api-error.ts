@@ -8,6 +8,11 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
 
   if (typeof detail === "string") return detail;
 
+  // Our own errors that carry extra data send `{ message, ... }`.
+  if (detail && typeof detail === "object" && "message" in detail && typeof detail.message === "string") {
+    return detail.message;
+  }
+
   if (Array.isArray(detail)) {
     const messages = detail
       .map((item) => (item && typeof item === "object" && "msg" in item ? String(item.msg) : null))

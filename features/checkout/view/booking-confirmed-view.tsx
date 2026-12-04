@@ -66,18 +66,21 @@ const CONFIRMED = {
   body: "We hope you have a great time! We’ve sent you a confirmation mail for this booking",
 };
 
-// Figma "Desktop - 11" / "Desktop - 12": shown once the payment is confirmed,
-// and, with its own words, while it is still being confirmed. The design's empty
-// white square above the heading is a placeholder with no artwork, so it isn't
-// drawn. On a phone the booking sits in a bar at the bottom.
+// Figma "Desktop - 11" (2188:4888) / "Desktop - 12": shown once the payment is confirmed,
+// and, with its own words, while it is still being confirmed. A confirmed booking gets the
+// check illustration (2781:42726) above the heading. On a phone (2188:2839) the words sit
+// centred and the booking sits in a bar at the bottom.
 export function BookingConfirmedView({
   confirmation,
   heading = CONFIRMED.heading,
   body = CONFIRMED.body,
   confirmed = true,
+  bookingHref,
 }: {
   /** Null when the booking couldn't be loaded: the words alone, with a way home. */
   confirmation: BookingConfirmation | null;
+  /** With no booking loaded, still offer View booking here (it asks them to sign in if they need to). */
+  bookingHref?: string;
   heading?: string;
   body?: string;
   /** False while the payment is still being confirmed: no calendar link yet. */
@@ -99,14 +102,19 @@ export function BookingConfirmedView({
           />
         )}
 
-        <div className="flex flex-col gap-6 lg:w-[428px] lg:pt-0">
-          <h1 className="font-sans text-[40px] font-extrabold leading-[1.2] text-[#333134] lg:text-5xl">
-            {heading}
-          </h1>
-          <p className="-mt-2 font-sans text-xl leading-[30px] text-[#6F6B72]">
-            {body}
-          </p>
-          <div className="flex gap-4">
+        <div className="flex flex-col items-center gap-6 text-center lg:w-[428px] lg:items-start lg:pt-0 lg:text-left">
+          {confirmed && (
+            <Image src="/images/checkout/booking-confirmed.png" alt="" width={78} height={78} className="size-[78px]" priority />
+          )}
+          <div className="flex flex-col gap-4">
+            <h1 className="font-sans text-[32px] font-extrabold leading-[1.2] text-[#333134] lg:text-5xl">
+              {heading}
+            </h1>
+            <p className="font-sans text-base leading-6 text-[#6F6B72] lg:text-xl lg:leading-[30px]">
+              {body}
+            </p>
+          </div>
+          <div className="flex w-full gap-4">
             {confirmation ? (
               <Button
                 size="cta"
@@ -115,12 +123,16 @@ export function BookingConfirmedView({
               >
                 View booking
               </Button>
+            ) : bookingHref ? (
+              <Button size="cta" className="flex-1" render={<Link href={bookingHref} />}>
+                View booking
+              </Button>
             ) : (
               <Button size="cta" className="flex-1" render={<Link href="/" />}>
                 Back to home
               </Button>
             )}
-            {confirmation && !confirmed && (
+            {(confirmation ? !confirmed : !!bookingHref) && (
               <Button
                 size="cta"
                 variant="outline"
@@ -164,29 +176,32 @@ export function BookingConfirmedView({
             {open && (
               <Card confirmation={confirmation} className="m-4 border-0 p-0" />
             )}
-            <div className="flex items-center gap-3 p-4">
-              <div className="relative size-[60px] shrink-0 overflow-hidden rounded-lg bg-muted">
+            <div className="flex items-center gap-4 p-4">
+              <div className="relative size-[89px] shrink-0 overflow-hidden rounded-[13px] bg-muted">
                 {confirmation.imageUrl && (
                   <Image
                     src={confirmation.imageUrl}
                     alt=""
                     fill
-                    sizes="60px"
+                    sizes="89px"
                     unoptimized
                     className="object-cover"
                   />
                 )}
               </div>
               <div className="min-w-0 flex-1 font-sans">
-                <p className="text-sm text-[#333134]">
+                <p className="text-sm font-medium leading-[21px] text-[#00100C]">
                   {confirmation.guestsLabel}
                 </p>
                 {confirmation.totalLabel && (
-                  <p className="text-2xl font-medium leading-8 text-[#333134]">
+                  <p className="text-2xl font-medium leading-9 text-[#333134]">
                     {confirmation.totalLabel}
+                    {confirmation.totalLabel !== "Free" && (
+                      <span className="ml-1.5 text-sm font-normal leading-[22px] text-[#6F6B72]">total</span>
+                    )}
                   </p>
                 )}
-                <p className="text-sm text-[#6F6B72]">
+                <p className="text-sm leading-[22px] text-[#6F6B72]">
                   {confirmation.dateLabel}
                 </p>
               </div>
