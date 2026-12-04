@@ -167,6 +167,12 @@ describe("toHostHomeData", () => {
     expect(data.next?.payout).toMatch(/12,000/);
   });
 
+  it("leaves archived listings off Home", () => {
+    const archived = { ...experiences[0], id: "exp-0", title: "Old walk", archived_at: "2026-11-01T09:00:00" };
+    const data = toHostHomeData(dashboard, [archived, ...experiences] as never);
+    expect(data.listings.map((l) => l.id)).toEqual(["exp-1"]);
+  });
+
   it("gives two sessions of the same listing starting soon different ids", () => {
     const soon = (starts_at: string): GuideDashboard["needs_you"][number] => ({
       type: "session_starting_soon", title: "Session starting soon", message: null, experience_id: "exp-1",

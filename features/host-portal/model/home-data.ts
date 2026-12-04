@@ -202,7 +202,8 @@ export function toHostHomeData(
       },
     ],
     attention: dashboard.needs_you.map(toAttention),
-    listings: experiences.slice(0, 3).map(toHomeListing),
+    // Archived listings are not counted on the dashboard, so they stay off Home too.
+    listings: experiences.filter((e) => !e.archived_at).slice(0, 3).map(toHomeListing),
     earnings: earningsByMonth(lines, now),
     next: nextSession
       ? {
