@@ -29,7 +29,7 @@ vi.mock("../model/payouts-data", () => ({
   useSavePaystackRecipient: () => ({ isPending: false, mutate: payoutMocks.save }),
   useCreateStripeOnboarding: () => ({ isPending: false, mutate: payoutMocks.stripe }),
 }));
-const toast = vi.hoisted(() => ({ info: vi.fn() }));
+const toast = vi.hoisted(() => ({ info: vi.fn(), error: vi.fn(), success: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
 beforeEach(() => {
@@ -42,6 +42,7 @@ beforeEach(() => {
   payoutMocks.refetch.mockClear();
   payoutMocks.refetchBanks.mockClear();
   toast.info.mockReset();
+  toast.error.mockReset();
 });
 
 const render = () => renderHook(() => useHostProfileViewModel()).result;
@@ -135,6 +136,20 @@ describe("a host who has finished setting up", () => {
     expect(payoutMocks.save).toHaveBeenCalledWith({
       name: "Ada Okafor", account_number: "0123456789", bank_code: "000", currency: "NGN", target_id: "guide-1", account_type: "guide",
     }, expect.any(Object));
+  });
+});
+
+describe("Stripe onboarding", () => {
+  it("doesn't follow an onboarding link that isn't Stripe's", () => {
+    const before = window.location.href;
+    payoutMocks.stripe.mockImplementationOnce((_id: string, options: { onSuccess: (v: { account_url: string }) => void }) =>
+      options.onSuccess({ account_url: "javascript:alert(1)" }));
+    const result = render();
+    act(() => result.current.onPane("payouts"));
+    act(() => result.current.payouts!.onStripeSetup());
+    expect(payoutMocks.stripe).toHaveBeenCalledWith("guide-1", expect.any(Object));
+    expect(toast.error).toHaveBeenCalledWith("We couldn't start Stripe onboarding. Please try again.");
+    expect(window.location.href).toBe(before);
   });
 });
 

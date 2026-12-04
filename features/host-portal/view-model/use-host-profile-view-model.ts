@@ -158,6 +158,15 @@ export function useHostProfileViewModel(): HostProfileViewModel {
     });
   };
 
+  const isStripeUrl = (value: string) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && (url.hostname === "stripe.com" || url.hostname.endsWith(".stripe.com"));
+    } catch {
+      return false;
+    }
+  };
+
   const onStripeSetup = () => {
     if (!user?.id) {
       toast.error("Sign in again before connecting a payout account.");
@@ -165,6 +174,11 @@ export function useHostProfileViewModel(): HostProfileViewModel {
     }
     createStripeOnboarding.mutate(user.id, {
       onSuccess: ({ account_url }) => {
+        // Only ever leave for Stripe's own onboarding pages.
+        if (!isStripeUrl(account_url)) {
+          toast.error("We couldn't start Stripe onboarding. Please try again.");
+          return;
+        }
         window.location.href = account_url;
       },
       onError: (error) => toast.error(apiErrorMessage(error, "We couldn't start Stripe onboarding. Please try again.")),
