@@ -73,6 +73,8 @@ describe("useHostEarningsViewModel", () => {
     expect(render().current).toMatchObject({ loading: true, header: { subtitle: "Loading your earnings" } });
 
     query.isPending = false;
+    // A failed first load has no ledger to show.
+    query.response = { totals: [], bookings: [] };
     query.isError = true;
     query.error = { response: { data: { detail: "Session expired" } } };
     expect(render().current).toMatchObject({

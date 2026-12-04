@@ -21,7 +21,7 @@ const vm = (over: Partial<HostEarningsViewModel> = {}): HostEarningsViewModel =>
     },
     {
       id: "booking-2", booking: "booking-2", experience: "Lagos art tour", date: "3 Dec 2026", currency: "USD",
-      earned: "$120", pending: "$120", paidOut: "$0", status: "partial", statusLabel: "Partial",
+      earned: "$120", pending: "$60", paidOut: "$0", status: "partial", statusLabel: "Partial",
     },
   ],
   none: false,

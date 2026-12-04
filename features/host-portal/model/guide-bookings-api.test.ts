@@ -28,7 +28,7 @@ describe("useGuideBookings", () => {
 
     await act(() => result.current.fetchNextPage());
 
-    expect(result.current.data?.pages.map((page) => page.items[0].id)).toEqual(["b1", "b2"]);
+    await waitFor(() => expect(result.current.data?.pages.map((page) => page.items[0].id)).toEqual(["b1", "b2"]));
     expect(result.current.hasNextPage).toBe(false);
     expect(requestedPages).toEqual(["1", "2"]);
   });

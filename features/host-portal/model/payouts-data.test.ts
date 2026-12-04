@@ -96,6 +96,6 @@ describe("payout queries", () => {
 
     await act(() => result.current.mutateAsync("guide-1"));
     expect(body).toEqual({ account_type: "guide", target_id: "guide-1" });
-    expect(result.current.data?.account_url).toBe("https://connect.stripe.com/onboarding");
+    await waitFor(() => expect(result.current.data?.account_url).toBe("https://connect.stripe.com/onboarding"));
   });
 });
