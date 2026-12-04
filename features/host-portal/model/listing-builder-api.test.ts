@@ -127,6 +127,24 @@ describe("saving", () => {
     expect(calls).toEqual(["put", "put", "patch"]);
   });
 
+  it("saves for later without tickets when no price is set yet", async () => {
+    let created: Record<string, unknown> | null = null;
+    let priced = false;
+    server.use(
+      http.post(apiUrl("/experiences/"), async ({ request }) => {
+        created = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ id: "e1", status: "INACTIVE", title: "Lagoon kayak" }, { status: 201 });
+      }),
+      http.put(apiUrl("/experiences/e1"), () => HttpResponse.json({ id: "e1", status: "INACTIVE", title: "Lagoon kayak" })),
+      http.get(apiUrl("/experiences/e1/pricing"), () => ((priced = true), HttpResponse.json({ prices: [] }))),
+    );
+    const { result } = renderHookWithProviders(() => useSaveListing());
+    await act(() => result.current.mutateAsync({ id: null, payload, price: null, privatePrice: null }));
+    expect(created).toMatchObject({ prices: [] });
+    await act(() => result.current.mutateAsync({ id: "e1", payload, price: null, privatePrice: null }));
+    expect(priced).toBe(false);
+  });
+
   it("adds a ticket to an experience that has none", async () => {
     let created: unknown = null;
     server.use(

@@ -63,6 +63,28 @@ async function openBuilder(page: Page, overrides: Handlers) {
   await page.goto(`/host/dashboard/listings/new?id=${ID}`);
 }
 
+test.describe("saving for later", () => {
+  test("a guide saves a new experience half-written and finds it on Experiences", async ({ page }) => {
+    let created: Record<string, unknown> | null = null;
+    const draft = { ...KAYAK, id: "55555555-5555-4555-8555-555555555555", title: "Epe fish market at dawn", review_note: null, images: [], missing_for_publish: ["photos"] };
+    await openBuilder(page, {
+      "POST /experiences": async (r) => {
+        created = r.request().postDataJSON() as Record<string, unknown>;
+        return r.fulfill({ status: 201, json: draft });
+      },
+      "GET /guide/experiences": (r) => r.fulfill({ json: created ? [draft] : [] }),
+    });
+    await page.goto("/host/dashboard/listings/new");
+
+    await page.getByPlaceholder("Lagos Island Photowalk").fill("Epe fish market at dawn");
+    await page.getByRole("button", { name: "Save and exit" }).click();
+
+    await expect(page).toHaveURL(/\/host\/dashboard\/listings$/);
+    await expect(page.getByText("Epe fish market at dawn").first()).toBeVisible();
+    expect(created).toMatchObject({ title: "Epe fish market at dawn", status: "INACTIVE", schedule_type: null, prices: [] });
+  });
+});
+
 test.describe("the experience builder", () => {
   test("a guide fixes an experience we took down and publishes it again", async ({ page }) => {
     let saved: Record<string, unknown> | null = null;

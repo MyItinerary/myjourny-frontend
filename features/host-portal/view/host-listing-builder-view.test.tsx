@@ -1,7 +1,9 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { apiUrl } from "@/test/msw/handlers";
 import { builderHandlers } from "@/test/msw/host-builder";
 import { server } from "@/test/msw/server";
 import { renderWithProviders } from "@/test/utils/render";
@@ -128,12 +130,14 @@ describe("the experience builder", () => {
     expect(screen.getByRole("heading", { name: "Location" })).toBeInTheDocument();
   });
 
-  it("saves and leaves", async () => {
+  it("saves to Experiences and leaves", async () => {
+    server.use(http.post(apiUrl("/experiences/"), () => HttpResponse.json({ id: "e1", status: "INACTIVE", title: "Island Walk" }, { status: 201 })));
     renderWithProviders(<Builder />);
+    await userEvent.type(screen.getByLabelText(/^Title/), "Island Walk");
     const save = screen.getByRole("button", { name: "Save and exit" });
     expect(save).toHaveClass("shadow-[inset_0_0_0_1px_#E7E7E7]");
     await userEvent.click(save);
-    expect(nav.push).toHaveBeenCalledWith("/host/dashboard/listings");
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith("/host/dashboard/listings"));
   });
 });
 

@@ -324,12 +324,6 @@ describe("moving through the sections", () => {
     expect(result.current.header.actions).toEqual([]);
   });
 
-  it("saves and leaves for Experiences", () => {
-    const { result } = render();
-    act(() => result.current.onSaveLater());
-    expect(toast.success).toHaveBeenCalled();
-    expect(nav.push).toHaveBeenCalledWith("/host/dashboard/listings");
-  });
 });
 
 describe("filling it in", () => {
@@ -630,6 +624,113 @@ describe("editing an experience", () => {
     const { result } = render();
     await waitFor(() => expect(result.current.editing).toBe(false));
     expect(result.current.draft.title).toBe("");
+  });
+});
+
+describe("saving for later", () => {
+  const LIVE = { id: "e2", status: "ACTIVE", title: "Lekki market walk", city: "Lagos" };
+  const QUIET = { id: "e3", status: "INACTIVE", title: "Badagry heritage day", city: "Lagos" };
+  const editHandlers = (listing: { id: string }) => [
+    http.get(apiUrl(`/guide/experiences/${listing.id}`), () => HttpResponse.json(listing)),
+    http.get(apiUrl(`/experiences/${listing.id}/pricing`), () => HttpResponse.json({ prices: [] })),
+  ];
+
+  it("keeps a new experience in itin, not live, with no half-set schedule or tickets", async () => {
+    let sent: Record<string, unknown> | null = null;
+    server.use(
+      http.post(apiUrl("/experiences/"), async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ id: "e9", status: "INACTIVE", title: "Lagoon kayak" }, { status: 201 });
+      }),
+    );
+    const { result } = render();
+    act(() => writeBasics(result.current));
+    act(() => result.current.onField("whenType", "once"));
+    act(() => result.current.onSaveLater());
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Saved. Pick it up again from Experiences."));
+    expect(sent).toMatchObject({ title: "Lagoon kayak", status: "INACTIVE", schedule_type: null, event_start_date: null, prices: [] });
+    expect(nav.push).toHaveBeenCalledWith("/host/dashboard/listings");
+    expect(result.current.draft.title).toBe("");
+  });
+
+  it("asks for a title first and sends nothing", () => {
+    let posted = false;
+    server.use(http.post(apiUrl("/experiences/"), () => ((posted = true), HttpResponse.json({}, { status: 201 }))));
+    const { result } = render();
+    act(() => result.current.onSaveLater());
+    expect(toast.error).toHaveBeenCalledWith("Give your experience a title first, so you can find it on Experiences.");
+    expect(result.current.step).toBe(1);
+    expect(nav.push).not.toHaveBeenCalled();
+    expect(posted).toBe(false);
+  });
+
+  it("keeps the draft and stays when itin refuses it", async () => {
+    server.use(http.post(apiUrl("/experiences/"), () => HttpResponse.json({ detail: "Something went wrong" }, { status: 500 })));
+    const { result } = render();
+    act(() => writeBasics(result.current));
+    act(() => result.current.onSaveLater());
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(nav.push).not.toHaveBeenCalled();
+    expect(result.current.draft.title).toBe("Lagoon kayak");
+  });
+
+  it("keeps a guide who isn't approved yet on this computer", () => {
+    access.current = "pending";
+    const { result } = render();
+    act(() => writeBasics(result.current));
+    act(() => result.current.onSaveLater());
+    expect(toast.success).toHaveBeenCalledWith("Saved on this computer. You can publish once your guide application is approved.");
+    expect(nav.push).toHaveBeenCalledWith("/host/dashboard/listings");
+    expect(result.current.draft.title).toBe("Lagoon kayak");
+  });
+
+  it("saves changes to an experience that isn't live, and leaves it off", async () => {
+    nav.id = QUIET.id;
+    let put: Record<string, unknown> | null = null;
+    server.use(
+      ...editHandlers(QUIET),
+      http.put(apiUrl(`/experiences/${QUIET.id}`), async ({ request }) => {
+        put = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(QUIET);
+      }),
+    );
+    const { result } = render();
+    await waitFor(() => expect(result.current.draft.editingStatus).toBe("INACTIVE"));
+    act(() => result.current.onField("hook", "A day on the old slave route."));
+    act(() => result.current.onSaveLater());
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Saved. Pick it up again from Experiences."));
+    expect(put).toMatchObject({ title: "Badagry heritage day", headline: "A day on the old slave route.", status: "INACTIVE" });
+  });
+
+  it("saves changes to a listing itin keeps as a draft, and leaves it a draft", async () => {
+    const DRAFTED = { ...QUIET, id: "e4", status: "DRAFT", title: "Ikoyi supper club" };
+    nav.id = DRAFTED.id;
+    let put: Record<string, unknown> | null = null;
+    server.use(
+      ...editHandlers(DRAFTED),
+      http.put(apiUrl(`/experiences/${DRAFTED.id}`), async ({ request }) => {
+        put = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(DRAFTED);
+      }),
+    );
+    const { result } = render();
+    await waitFor(() => expect(result.current.draft.editingStatus).toBe("DRAFT"));
+    act(() => result.current.onSaveLater());
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Saved. Pick it up again from Experiences."));
+    expect(put).toMatchObject({ title: "Ikoyi supper club", status: "DRAFT" });
+  });
+
+  it("never takes a live experience off: its changes stay on this computer", async () => {
+    nav.id = LIVE.id;
+    let put = false;
+    server.use(...editHandlers(LIVE), http.put(apiUrl(`/experiences/${LIVE.id}`), () => ((put = true), HttpResponse.json(LIVE))));
+    const { result } = render();
+    await waitFor(() => expect(result.current.draft.editingStatus).toBe("ACTIVE"));
+    act(() => result.current.onSaveLater());
+    expect(toast.success).toHaveBeenCalledWith("Your changes are kept on this computer. They go live when you publish them.");
+    expect(put).toBe(false);
+    expect(result.current.draft.title).toBe("Lekki market walk");
   });
 });
 
