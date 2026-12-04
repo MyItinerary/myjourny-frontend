@@ -109,6 +109,10 @@ describe("useSessionChoice", () => {
   });
 
   it("books unscheduled experiences by date, from tomorrow or the event date", () => {
+    // Midday UTC, so the browser's day (which day() uses) and Lagos's day agree.
+    // Between 23:00 and 00:00 UTC they differ and this test used to fail.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2030-06-01T12:00:00Z"));
     const unscheduled = { timezone: "Africa/Lagos", scheduled: false, sessions: [] };
     const plain = renderHookWithProviders(() => useSessionChoice(unscheduled)).result.current;
     const event = renderHookWithProviders(() => useSessionChoice(unscheduled, parseDateKey(day(9)))).result.current;
