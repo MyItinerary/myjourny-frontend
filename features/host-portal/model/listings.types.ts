@@ -46,7 +46,9 @@ export type ListingRowAction =
   | "hide"
   | "show"
   | "pause"
+  | "resume"
   | "archive"
+  | "unarchive"
   | "delete";
 
 export type BulkAction = "hide" | "pause" | "archive";

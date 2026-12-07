@@ -20,7 +20,7 @@ import {
   MOCK_REVIEW_TOTAL,
   MOCK_REVIEWS,
 } from "../model/reviews-mock";
-import type { AvatarTone, HostReply, ReviewSort } from "../model/reviews.types";
+import type { AvatarTone, HostReply, PublicReview, ReviewSort } from "../model/reviews.types";
 
 export type ReviewCard = {
   id: string;
@@ -93,6 +93,14 @@ export type ExperienceReviewsViewModel = {
   onRetry: () => void;
 };
 
+/** The host's reply under a review: "Tunde, host", or "Your host" when the name isn't known. */
+function replyOf(review: PublicReview, hostFirstName: string | null): ReviewCard["hostReply"] {
+  const reply: HostReply | null =
+    review.host_reply ?? (review.reply ? { author: hostFirstName ? `${hostFirstName}, host` : "Your host", text: review.reply.text } : null);
+  // "Tunde, host" is shown in full, but its initials come from the name: "T".
+  return reply ? { ...reply, initials: reviewInitials(reply.author.split(",")[0]) } : null;
+}
+
 function toggle(ids: string[], id: string): string[] {
   return ids.includes(id) ? ids.filter((current) => current !== id) : [...ids, id];
 }
@@ -104,7 +112,7 @@ function toggle(ids: string[], id: string): string[] {
  * redesigned section can be seen before the API serves everything it needs. */
 export function useExperienceReviewsViewModel(
   experienceId: string,
-  experience?: { rating?: number | null; review_count?: number | null } | null,
+  experience?: { rating?: number | null; review_count?: number | null; host?: { display_name?: string | null } | null } | null,
   options: { preview?: boolean } = {},
 ): ExperienceReviewsViewModel {
   const query = useExperienceReviews(experienceId);
@@ -124,6 +132,7 @@ export function useExperienceReviewsViewModel(
   const total = usePreview ? MOCK_REVIEW_TOTAL : (pages[0]?.total ?? experience?.review_count ?? 0);
   const average = usePreview ? MOCK_REVIEW_RATING : (pages[0]?.rating ?? experience?.rating ?? null);
 
+  const hostFirstName = experience?.host?.display_name?.trim().split(/\s+/)[0] || null;
   const visible = sortReviews(filterReviews(items, search, ratingFilter), sort);
 
   const reviews: ReviewCard[] = visible.map((review) => ({
@@ -138,10 +147,7 @@ export function useExperienceReviewsViewModel(
     // itin only takes reviews of completed bookings (itin#107), so every review
     // it returns is from a verified booking even before it sends the flag.
     verified: review.verified ?? true,
-    // "Tunde, host" is shown in full, but its initials come from the name: "T".
-    hostReply: review.host_reply
-      ? { ...review.host_reply, initials: reviewInitials(review.host_reply.author.split(",")[0]) }
-      : null,
+    hostReply: replyOf(review, hostFirstName),
     long: isLongReview(review.comment),
     clamped: isLongReview(review.comment) && !expanded.includes(review.id),
     helpfulCount: (review.helpful_count ?? 0) + (voted.includes(review.id) ? 1 : 0),

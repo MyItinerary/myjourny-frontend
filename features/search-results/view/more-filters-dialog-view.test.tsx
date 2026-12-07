@@ -46,7 +46,8 @@ describe("MoreFiltersDialogView", () => {
   it("keeps icons on the category chips in the panel", () => {
     renderWithProviders(<MoreFiltersDialogView {...open()} />);
 
-    expect(screen.getByRole("button", { name: "Local food & drinks" }).querySelector("svg")).not.toBeNull();
+    const icon = screen.getByRole("button", { name: "Local food & drinks" }).querySelector("img");
+    expect(decodeURIComponent(icon?.getAttribute("src") ?? "")).toContain("/images/discovery/categories/local-food-drinks.png");
   });
 
   it("shows the Experiences filters once Experiences is chosen", async () => {

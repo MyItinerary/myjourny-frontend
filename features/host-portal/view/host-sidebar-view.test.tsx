@@ -11,6 +11,7 @@ const NAV = [
   ["listings", "Experiences", "list", "/host/dashboard/listings"],
   ["calendar", "Calendar", "cal", "/host/dashboard/calendar"],
   ["bookings", "Bookings", "book", "/host/dashboard/bookings"],
+  ["reviews", "Reviews", "star", "/host/dashboard/reviews"],
   ["earnings", "Earnings", "earn", "/host/dashboard/earnings"],
   ["profile", "Profile", "prof", "/host/dashboard/profile"],
   ["help", "Help", "help", "/host/dashboard/help"],
@@ -37,6 +38,13 @@ describe("HostSidebarView, switching to travelling", () => {
     expect(screen.getByRole("link", { name: "Switch to travelling" })).toHaveAttribute("href", "/");
   });
 
+  it("puts the notifications bell it's given above the way back", () => {
+    renderWithProviders(<HostSidebarView {...vm()} notifications={<button type="button">Bell</button>} />);
+    const bell = screen.getByRole("button", { name: "Bell" });
+    const back = screen.getByRole("link", { name: /Switch to travelling/ });
+    expect(bell.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("keeps the link, by name, when the rail is collapsed", () => {
     renderWithProviders(<HostSidebarView {...vm({ open: false })} />);
 
@@ -46,14 +54,14 @@ describe("HostSidebarView, switching to travelling", () => {
 });
 
 describe("HostSidebarView, expanded", () => {
-  it("shows the logo, the seven items and the host card", () => {
+  it("shows the logo, the eight items and the host card", () => {
     renderWithProviders(<HostSidebarView {...vm()} />);
 
     expect(screen.getByAltText("Myjourny")).toBeInTheDocument();
     expect(screen.getByText("myjourny")).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Host portal" });
     expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual([
-      "Home", "Experiences", "Calendar", "Bookings", "Earnings", "Profile", "Help",
+      "Home", "Experiences", "Calendar", "Bookings", "Reviews", "Earnings", "Profile", "Help",
     ]);
     expect(screen.getByText("Tunde Bakare")).toBeInTheDocument();
     expect(screen.getByText("Verified host")).toBeInTheDocument();
@@ -71,7 +79,7 @@ describe("HostSidebarView, expanded", () => {
     const { container } = renderWithProviders(<HostSidebarView {...vm()} />);
     const paths = container.querySelectorAll("nav svg path");
 
-    expect(paths).toHaveLength(7);
+    expect(paths).toHaveLength(8);
     paths.forEach((path) => {
       expect(path).toHaveAttribute("fill", "currentColor");
       expect(path).toHaveAttribute("transform");

@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -57,9 +58,18 @@ function StatusGlyph({ kind }: { kind: HostStatus["glyph"] }) {
 }
 
 // Figma / handoff "Sidebar Nav": the host portal's left rail. 240px, or 72px
-// collapsed, with the seven destinations, and the way back to travelling above
+// collapsed, with the eight destinations, and the way back to travelling above
 // the host card pinned to the bottom.
-export function HostSidebarView({ open, onToggle, items, host }: HostSidebarViewModel) {
+export function HostSidebarView({
+  open,
+  onToggle,
+  items,
+  host,
+  notifications,
+}: HostSidebarViewModel & {
+  /** The notifications bell, drawn above "Switch to travelling". */
+  notifications?: ReactNode;
+}) {
   const dotOnAvatar = !open && host.status?.dotOnAvatar ? TONE[host.status.tone].dot : null;
 
   return (
@@ -152,12 +162,15 @@ export function HostSidebarView({ open, onToggle, items, host }: HostSidebarView
         ))}
       </nav>
 
+      {notifications}
+
       <Link
         href="/"
         aria-label={open ? undefined : "Switch to travelling"}
         title={open ? undefined : "Switch to travelling"}
         className={cn(
-          "mt-auto mb-2 flex h-[38px] items-center gap-2.5 rounded-full text-[13.5px] font-medium text-[#333134] transition-colors duration-[120ms] hover:bg-[#F4F2EE] active:bg-[#EEECE7]",
+          !notifications && "mt-auto",
+          "mb-2 flex h-[38px] items-center gap-2.5 rounded-full text-[13.5px] font-medium text-[#333134] transition-colors duration-[120ms] hover:bg-[#F4F2EE] active:bg-[#EEECE7]",
           FOCUS_RING,
           open ? "w-full justify-start px-2.5" : "w-[44px] justify-center self-center px-0",
         )}

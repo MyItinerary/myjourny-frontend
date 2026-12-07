@@ -1,3 +1,4 @@
+import { categoryArt, EVENT_ART } from "@/lib/category-art";
 import { toIsoDay } from "@/lib/dates";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
@@ -56,7 +57,7 @@ export const DEFAULT_DESTINATIONS: DestinationSuggestion[] = [
   { id: "owerri", city: "Owerri, Nigeria", description: "For lively nightlife and hospitality" },
 ];
 
-export const DEFAULT_ACTIVITIES: ActivitySuggestion[] = [
+const ACTIVITIES: Omit<ActivitySuggestion, "icon">[] = [
   { id: "local-food-drinks", label: "Local food & drinks", subtitle: "Street eats, cafés, and culinary tours" },
   { id: "street-food-markets", label: "Street food & markets", subtitle: "Local delicacies and bustling night markets" },
   { id: "cafes-coffee-culture", label: "Cafés & coffee culture", subtitle: "Artisan coffee, cozy spots, and pastry shops" },
@@ -74,6 +75,18 @@ export const DEFAULT_ACTIVITIES: ActivitySuggestion[] = [
   { id: "street-life", label: "Street life", subtitle: "Markets, corners, and everyday city buzz" },
   { id: "events-live-shows", label: "Events & live shows", subtitle: "Concerts, festivals, and live music" },
 ];
+
+/** The category illustration for each activity: the same art as the "Discover by categories" pills. */
+export const DEFAULT_ACTIVITIES: ActivitySuggestion[] = ACTIVITIES.map((act) => ({
+  ...act,
+  icon: categoryArt(act.id, act.label),
+}));
+
+/** Events show the nav's Events illustration. */
+export const EVENT_ICON = EVENT_ART;
+
+/** Experiences show the nav's Experiences illustration. */
+export const EXPERIENCE_ICON = "/icons/nav/experiences.png";
 
 // HARDCODED until the backend has an events search. Replace with a query hook returning the same shape.
 export const DEFAULT_EVENTS: EventSuggestion[] = [

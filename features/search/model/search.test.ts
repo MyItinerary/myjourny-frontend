@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
 import { waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -13,6 +16,7 @@ import {
   withGuests,
   DEFAULT_ACTIVITIES,
   DEFAULT_DESTINATIONS,
+  EVENT_ICON,
   FALLBACK_IMAGE,
   formatExperienceSubtitle,
   searchExperiencesQueryKey,
@@ -131,5 +135,15 @@ describe("useSearchExperiences", () => {
 
     expect(result.current.fetchStatus).toBe("idle");
     expect(result.current.data).toBeUndefined();
+  });
+});
+
+describe("DEFAULT_ACTIVITIES icons", () => {
+  it("gives every activity its category illustration, and each one is on disk", () => {
+    for (const act of DEFAULT_ACTIVITIES) {
+      expect(act.icon, act.label).toBe(`/images/discovery/categories/${act.id}.png`);
+      expect(existsSync(join(process.cwd(), "public", act.icon!)), act.icon).toBe(true);
+    }
+    expect(existsSync(join(process.cwd(), "public", EVENT_ICON))).toBe(true);
   });
 });

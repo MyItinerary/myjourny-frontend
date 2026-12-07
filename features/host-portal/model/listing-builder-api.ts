@@ -114,7 +114,8 @@ async function savePrices(id: string, price: number, privatePrice: number | null
   else if (!privatePrice && group) await apiClient.patch(`/experiences/${id}/prices/${group.id}`, { is_active: false });
 }
 
-export type SaveListing = { id: string | null; payload: ExperiencePayload; price: number; privatePrice: number | null };
+/** `price` null: no tickets yet (a listing saved for later), so none are made or changed. */
+export type SaveListing = { id: string | null; payload: ExperiencePayload; price: number | null; privatePrice: number | null };
 
 /** Publishes a new listing, or saves changes to one already in itin. */
 export function useSaveListing() {
@@ -122,11 +123,11 @@ export function useSaveListing() {
   return useMutation({
     mutationFn: async ({ id, payload, price, privatePrice }: SaveListing): Promise<GuideExperience> => {
       if (!id) {
-        const prices = newTickets(price, privatePrice);
+        const prices = price === null ? [] : newTickets(price, privatePrice);
         return (await apiClient.post<GuideExperience>("/experiences/", { ...payload, prices })).data;
       }
       const { data } = await apiClient.put<GuideExperience>(`/experiences/${id}`, payload);
-      await savePrices(id, price, privatePrice);
+      if (price !== null) await savePrices(id, price, privatePrice);
       return data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["guide", "experiences"] }),

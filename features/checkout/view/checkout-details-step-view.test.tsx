@@ -34,7 +34,6 @@ const form = (overrides: Partial<CheckoutViewModel["form"]> = {}): CheckoutViewM
   onContinue: vi.fn(),
   canPay: false,
   free: false,
-  payment: { provider: "Paystack", methods: "Payment methods like card, bank transfer, USSD and Pay with Zap all available" },
   pending: false,
   onConfirm: vi.fn(),
   onGoogleCredential: vi.fn(),
@@ -119,26 +118,18 @@ describe("CheckoutDetailsStepView", () => {
     expect(props.onConfirm).toHaveBeenCalled();
   });
 
-  it("says payment is secured by Paystack before Confirm and pay, and asks for no note itin can't store", () => {
+  it("goes straight to Confirm and pay with no payment-provider banner, and asks for no note itin can't store", () => {
     const props = form({ step: "pay", emailLocked: true, email: "juliet@example.com", canPay: true });
     renderWithProviders(<CheckoutDetailsStepView form={props} />);
 
     expect(screen.queryByRole("textbox", { name: "Leave a note for the guide" })).not.toBeInTheDocument();
-    expect(screen.getByText("Payment secured by Paystack")).toBeInTheDocument();
-    expect(screen.getByText(/card, bank transfer, USSD/)).toBeInTheDocument();
-  });
-
-  it("names the provider it is given, so a Stripe payment doesn't say Paystack", () => {
-    const payment = { provider: "Stripe", methods: "Pay securely by card" };
-    renderWithProviders(<CheckoutDetailsStepView form={form({ step: "pay", canPay: true, payment })} />);
-    expect(screen.getByText("Payment secured by Stripe")).toBeInTheDocument();
-    expect(screen.getByText("Pay securely by card")).toBeInTheDocument();
-    expect(screen.queryByText(/Paystack/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Payment secured by/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Paystack|Stripe/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm and pay" })).toBeInTheDocument();
   });
 
   it("books without a payment page when it's free", () => {
     renderWithProviders(<CheckoutDetailsStepView form={form({ step: "pay", free: true, canPay: true })} />);
-    expect(screen.queryByText("Payment secured by Paystack")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Confirm and book" })).toBeInTheDocument();
   });
 
