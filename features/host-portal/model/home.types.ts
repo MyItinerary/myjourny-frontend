@@ -59,5 +59,6 @@ export type HostHomeData = {
   reviews: HomeReview[];
 };
 
-/** "empty" is a host who is approved but hasn't listed anything yet. */
-export type HostHomeState = { kind: "empty" } | { kind: "full"; data: HostHomeData };
+/** "empty" is a host who hasn't listed anything yet; "loading" is still finding out, so an existing host never
+ * flashes the new-host Home. */
+export type HostHomeState = { kind: "loading"; failed?: boolean } | { kind: "empty" } | { kind: "full"; data: HostHomeData };

@@ -20,6 +20,7 @@ import { HOST_PORTAL_BASE } from "../model/nav";
 import { useHostProfile } from "../model/profile-data";
 import type { SetupTask } from "../model/profile.types";
 import { usePreviewMode } from "./use-preview-mode";
+import { useToday } from "./use-today";
 
 export type HostPageHeader = {
   title: string;
@@ -53,7 +54,7 @@ export type HostHomeViewModel = {
   pitch: EmptyPitch;
   templates: { heading: string; items: (ExampleListing & { href: string })[] };
   sellPoints: SellPoint[];
-} & ({ kind: "empty" } | { kind: "full"; data: HostHomeData });
+} & ({ kind: "loading"; failed?: boolean } | { kind: "empty" } | { kind: "full"; data: HostHomeData });
 
 const subscribe = () => () => {};
 const hourNow = () => Math.floor(Date.now() / 3_600_000);
@@ -79,7 +80,8 @@ function setupCard(tasks: SetupTask[] | null): HostSetupCard | null {
 
 export function useHostHomeViewModel(): HostHomeViewModel {
   const preview = usePreviewMode();
-  const { state, firstName } = useHostHome(preview);
+  const today = useToday();
+  const { state, firstName } = useHostHome(preview, today);
   const { user } = useSession();
   const profile = useHostProfile(preview, user);
   const now = useNow();
@@ -88,14 +90,14 @@ export function useHostHomeViewModel(): HostHomeViewModel {
   const greeting = now ? greetingFor(now) : "Welcome back";
   const title = firstName ? `${greeting}, ${firstName}` : greeting;
   const subtitle =
-    state.kind === "empty" ? EMPTY_SUBTITLE : now ? fullSubtitle(now, state.data.attention.length) : "";
+    state.kind === "empty" ? EMPTY_SUBTITLE : state.kind === "full" && now ? fullSubtitle(now, state.data.attention.length) : "";
 
   return {
     header: {
       title,
       subtitle,
       // A new host has one way in, the "Create your first experience" card.
-      actions: state.kind === "empty" ? [] : [{ label: "Start a new experience", href: newListingHref, primary: true }],
+      actions: state.kind !== "full" ? [] : [{ label: "Start a new experience", href: newListingHref, primary: true }],
     },
     newListingHref,
     listingsHref: `${HOST_PORTAL_BASE}/listings`,

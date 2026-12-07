@@ -97,7 +97,11 @@ function FullHome({ vm, data }: { vm: HostHomeViewModel; data: HostHomeData }) {
                   className={cn(CARD, "overflow-hidden text-left transition-shadow hover:shadow-[inset_0_0_0_1px_#E0DFDD,0_1px_2px_rgba(16,24,40,0.05)]")}
                 >
                   <div className="relative h-24 w-full">
-                    <Image src={listing.imageUrl} alt="" fill sizes="240px" className="object-cover" />
+                    {listing.imageUrl ? (
+                      <Image src={listing.imageUrl} alt="" fill sizes="240px" className="object-cover" />
+                    ) : (
+                      <div aria-hidden className="size-full bg-[#F4F2EE]" />
+                    )}
                   </div>
                   <div className="px-[13px] py-3">
                     <StatusChip status={listing.status} />
@@ -148,7 +152,7 @@ function FullHome({ vm, data }: { vm: HostHomeViewModel; data: HostHomeData }) {
                   <p className="mt-[3px] text-[15px] font-medium">{data.next.payout}</p>
                 </div>
               </div>
-              <p className="mt-4 text-[12.5px] leading-normal text-white/80">{data.next.meeting}</p>
+              {data.next.meeting && <p className="mt-4 text-[12.5px] leading-normal text-white/80">{data.next.meeting}</p>}
               <Link
                 href={data.next.href}
                 className="mt-3.5 flex h-10 w-full items-center justify-center rounded-full bg-white text-[13px] font-medium text-[#2C0101]"
@@ -158,6 +162,7 @@ function FullHome({ vm, data }: { vm: HostHomeViewModel; data: HostHomeData }) {
             </section>
           )}
 
+          {data.reviews.length > 0 && (
           <section className={cn(CARD, "p-[18px]")}>
             <h2 className="mb-3.5 text-sm font-medium text-[#333134]">Recent reviews</h2>
             <div className="flex flex-col gap-3.5">
@@ -175,6 +180,7 @@ function FullHome({ vm, data }: { vm: HostHomeViewModel; data: HostHomeData }) {
               ))}
             </div>
           </section>
+          )}
 
           <section className="rounded-2xl bg-[#F4F2EE] p-[18px]">
             <h2 className="mb-3 text-sm font-medium text-[#333134]">Quick actions</h2>
@@ -215,8 +221,8 @@ function EmptyHome({ vm }: { vm: HostHomeViewModel }) {
               {vm.pitch.cta}
             </Link>
           </div>
-          <div className="relative h-[190px] w-full shrink-0 overflow-hidden rounded-2xl md:w-[260px]">
-            <Image src="/images/home/cities/lagos.jpg" alt="" fill sizes="260px" className="object-cover" />
+          <div className="relative h-[190px] w-full shrink-0 md:w-[260px]">
+            <Image src="/images/host-portal/home-wallet.png" alt="" fill sizes="260px" className="object-contain" />
           </div>
         </section>
         {vm.setup && <HostSetupCardView setup={vm.setup} className="mb-[34px]" />}
@@ -245,5 +251,12 @@ function EmptyHome({ vm }: { vm: HostHomeViewModel }) {
 // Figma / handoff "Listing Builder" prototype, Home: the populated dashboard,
 // and the screen a new host sees before they have listed anything.
 export function HostHomeView(vm: HostHomeViewModel) {
+  if (vm.kind === "loading") {
+    return (
+      <div role="status" className="flex-1 bg-[#FCFCFC] px-7 pt-6 text-sm text-[#6F6B72]">
+        {vm.failed ? "We couldn't load your Home. Refresh to try again." : "Loading your Home…"}
+      </div>
+    );
+  }
   return vm.kind === "full" ? <FullHome vm={vm} data={vm.data} /> : <EmptyHome vm={vm} />;
 }
