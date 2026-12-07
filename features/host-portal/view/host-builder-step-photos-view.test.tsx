@@ -29,14 +29,14 @@ const tiles = () => within(screen.getByRole("list", { name: "Your photos" })).qu
 const transfer = (types: string[], files: File[] = []) => ({ types, files, effectAllowed: "" });
 
 describe("photos", () => {
-  it("is required, with no photo count, and shows four empty slots with the main one marked", () => {
+  it("is required, with no photo count, and shows five empty slots with the main one marked", () => {
     renderWithProviders(<Photos />);
     expect(screen.getByRole("heading", { name: "Photos" })).toBeInTheDocument();
     expect(screen.getByText("Required")).toBeInTheDocument();
     expect(screen.queryByText(/People decide here/)).not.toBeInTheDocument();
     expect(screen.queryByText("No photos yet")).not.toBeInTheDocument();
-    expect(screen.getByText("JPG or PNG · Up to 10 MB each · At least 4 photos")).toBeInTheDocument();
-    expect(screen.getAllByText("Add a photo")).toHaveLength(4);
+    expect(screen.getByText("JPG or PNG · Up to 10 MB each · At least 5 photos")).toBeInTheDocument();
+    expect(screen.getAllByText("Add a photo")).toHaveLength(5);
     expect(screen.getByText("Main photo")).toBeInTheDocument();
   });
 
@@ -45,7 +45,7 @@ describe("photos", () => {
     await userEvent.upload(screen.getByLabelText("Upload photos"), [jpg("a.jpg"), jpg("b.jpg")]);
     await screen.findByAltText("Main photo");
     expect(tiles().map((t) => t.getAttribute("src"))).toEqual([`${CLOUDINARY}photo-1.jpg`, `${CLOUDINARY}photo-2.jpg`]);
-    expect(screen.getAllByText("Add a photo")).toHaveLength(2);
+    expect(screen.getAllByText("Add a photo")).toHaveLength(3);
     expect(screen.queryByText(/2 photos/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Move photo/ })).not.toBeInTheDocument();
 

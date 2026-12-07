@@ -161,4 +161,12 @@ describe("where you meet", () => {
     expect(screen.queryByLabelText(/^Area/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Stand where the guest will stand/)).not.toBeInTheDocument();
   });
+
+  it("asks whether pickup is available, off to begin with, and keeps the choice", async () => {
+    renderWithProviders(<Harness which="where" />);
+    const pickup = screen.getByRole("switch", { name: "Pickup available" });
+    expect(pickup).toHaveAttribute("aria-checked", "false");
+    await userEvent.click(pickup);
+    expect(screen.getByRole("switch", { name: "Pickup available" })).toHaveAttribute("aria-checked", "true");
+  });
 });

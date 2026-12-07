@@ -3,7 +3,7 @@ export type DraftLocation = { name: string; lat: number | null; lng: number | nu
 
 export type WhenType = "once" | "recurring" | "request";
 export type ListKey = "inc" | "exc" | "bring" | "wear" | "slots";
-export type ToggleKey = "tags" | "days" | "diet" | "subs";
+export type ToggleKey = "tags" | "days" | "diet" | "subs" | "languages";
 /** itin's values for fit and refunds. */
 export type FitnessLevel = "easy" | "moderate" | "high" | "very_high" | "not_applicable";
 export type AgePolicy = "all_ages" | "minimum_age" | "adult_required_under" | "adults_only";
@@ -56,6 +56,10 @@ export type ListingDraft = {
   /** Hours before the start a guest can still cancel for a full refund. */
   refundHours: string;
   weather: boolean;
+  /** Language codes the host leads the experience in ("en", "yo", "pcm"). */
+  languages: string[];
+  /** The host can collect guests from where they are staying. */
+  pickup: boolean;
   /** The host has ticked that they've read the safety rules and what they wrote is true. Asked again each time; itin doesn't keep it. */
   safetyAgreed: boolean;
   /** The host has ticked that they own the photos and the people in them agreed. Asked again each time; itin doesn't keep it. */
