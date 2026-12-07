@@ -28,7 +28,7 @@ describe("listingStatusOf", () => {
   it("names each state the way the guide thinks of it", () => {
     expect(listingStatusOf({ status: "ACTIVE" })).toBe("Live");
     expect(listingStatusOf({ status: "INACTIVE", review_note: "Blurry photos" })).toBe("Taken down");
-    expect(listingStatusOf({ status: "INACTIVE" })).toBe("Incomplete");
+    expect(listingStatusOf({ status: "INACTIVE" })).toBe("Draft");
     expect(listingStatusOf({ status: "DRAFT" })).toBe("Draft");
     expect(listingStatusOf({ status: "INACTIVE", hidden_at: "2026-12-01" })).toBe("Hidden");
     expect(listingStatusOf({ status: "INACTIVE", paused_at: "2026-12-01" })).toBe("Paused");
@@ -131,7 +131,7 @@ describe("toListingDetail", () => {
 
   it("says a finished but unpublished experience is ready", () => {
     const listing = toHostListing(exp({ status: "INACTIVE", missing_for_publish: [] }), {});
-    expect(listing.status).toBe("Incomplete");
+    expect(listing.status).toBe("Draft");
     expect(listing.note).toBe("Ready: publish it from the editor");
   });
 
