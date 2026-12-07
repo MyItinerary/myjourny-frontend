@@ -1,8 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { mergeTaxonomy } from "./category-taxonomy";
+import { SUBCATEGORIES } from "./filter-catalog";
 import { buildPanel } from "./search-panel";
 import {
   activeType,
+  buildFocusHeading,
+  changeCategory,
+  subcategoriesUnlocked,
   buildResultsHeading,
   buildRowChips,
   countActiveFilters,
@@ -94,17 +99,7 @@ describe("buildRowChips", () => {
   it("after the quiz, shows the subcategories as the only filters to pick from, not the categories", () => {
     const chips = buildRowChips(EMPTY_FILTERS, { tookQuiz: true });
     expect(chips.filter((c) => c.kind === "category")).toEqual([]);
-    expect(chips.filter((c) => c.kind === "subcategory").map((c) => c.label)).toEqual([
-      "Street food & markets",
-      "Bars & nightlife drinks",
-      "Cafés & coffee culture",
-      "Museums & heritage sites",
-      "Historic neighborhoods",
-      "Local traditions & festivals",
-      "Hiking & trails",
-      "Beaches & waterfronts",
-      "Parks & green spaces",
-    ]);
+    expect(chips.filter((c) => c.kind === "subcategory").map((c) => c.label)).toEqual(SUBCATEGORIES.map((s) => s.label));
   });
 
   it("puts a selected subcategory first, on its own and dark, without needing its category", () => {
@@ -120,7 +115,8 @@ describe("buildRowChips", () => {
   });
 
   it("without the quiz, only categories: never subcategories", () => {
-    const f = withFilters({ categories: ["local-food-drinks"], subcategories: ["cafes-coffee-culture"] });
+    // Two categories keep the general row (one experience category on its own narrows it; see below).
+    const f = withFilters({ categories: ["local-food-drinks", "culture-history"], subcategories: ["cafes-coffee-culture"] });
     const chips = buildRowChips(f, { tookQuiz: false });
     expect(chips.some((c) => c.kind === "subcategory")).toBe(false);
     expect(chips.filter((c) => c.kind === "category").length).toBeGreaterThan(5);
@@ -279,7 +275,7 @@ describe("buildPanel", () => {
     expect(panel.showQuizPrompt).toBe(false);
     expect(panel.featured[0].label).toBe("Picked for your taste");
     expect(panel.categoryGroups).toEqual([]);
-    expect(panel.subcategories).toHaveLength(9);
+    expect(panel.subcategories).toHaveLength(SUBCATEGORIES.length);
     expect(panel.subcategories?.find((s) => s.label === "Cafés & coffee culture")?.selected).toBe(true);
     expect(panel.subcategories?.find((s) => s.label === "Hiking & trails")?.selected).toBe(false);
   });
@@ -361,5 +357,129 @@ describe("while events are off", () => {
   it("counts Picked for your taste as on with only its experience categories", () => {
     const panel = buildPanel(withFilters({ categories: ["local-food-drinks", "culture-history", "art-creativity"] }), { tookQuiz: true });
     expect(panel.featured[0]).toMatchObject({ id: "pickedForYou", selected: true });
+  });
+});
+
+describe("with one experience category picked", () => {
+  const food = withFilters({ categories: ["local-food-drinks"] });
+
+  it("shows that category, its own subcategories, then Dates, Time of day and Price: no other category", () => {
+    expect(labels(food, true)).toEqual([
+      "Local food & drinks",
+      "Street food & markets",
+      "Cafés & coffee culture",
+      "Bars & nightlife drinks",
+      "Dates",
+      "Time of day",
+      "Price",
+    ]);
+    expect(buildRowChips(food, { tookQuiz: true })[0]).toMatchObject({ kind: "category", selected: true });
+  });
+
+  it("moves a picked subcategory next to the category, newest first", () => {
+    const f = withFilters({ categories: ["local-food-drinks"], subcategories: ["bars-nightlife-drinks", "street-food-markets"] });
+    const chips = buildRowChips(f, { tookQuiz: true });
+    expect(chips.slice(0, 4)).toMatchObject([
+      { kind: "category", slug: "local-food-drinks" },
+      { kind: "subcategory", slug: "bars-nightlife-drinks", selected: true },
+      { kind: "subcategory", slug: "street-food-markets", selected: true },
+      { kind: "subcategory", slug: "cafes-coffee-culture", selected: false },
+    ]);
+  });
+
+  it("before the quiz leaves subcategories out of the row, with no quiz chip either", () => {
+    expect(labels(food, false)).toEqual(["Local food & drinks", "Dates", "Time of day", "Price"]);
+    expect(subcategoriesUnlocked(false)).toBe(false);
+    expect(subcategoriesUnlocked(true)).toBe(true);
+  });
+
+  it("shows the values of Dates, Time of day and Price once set, dark", () => {
+    const f = withFilters({
+      categories: ["local-food-drinks"],
+      dateRange: { start: new Date(2030, 10, 12), end: new Date(2030, 10, 12) },
+      timeOfDay: "evening",
+      free: true,
+    });
+    expect(buildRowChips(f, { tookQuiz: false }).slice(1)).toMatchObject([
+      { id: "dates", label: "12 Nov", active: true },
+      { id: "timeOfDay", label: "Evening", active: true },
+      { id: "price", label: "Free", active: true },
+    ]);
+  });
+
+  it("reads the subcategories from the taxonomy it's given", () => {
+    const taxonomy = mergeTaxonomy([
+      { slug: "local-food-drinks", text: "Local food & drinks", children: [{ slug: "supper-clubs", text: "Supper clubs" }] },
+    ]);
+    expect(labels(food, true)).not.toContain("Supper clubs");
+    const chips = buildRowChips(food, { tookQuiz: true, taxonomy });
+    expect(chips.map((c) => c.label)).toContain("Supper clubs");
+  });
+
+  it("keeps the general row for an event category or several categories", () => {
+    expect(labels(withFilters({ categories: ["music-live-shows"] })).length).toBeGreaterThan(10);
+    expect(labels(withFilters({ categories: ["local-food-drinks", "art-creativity"] })).length).toBeGreaterThan(10);
+  });
+
+  it("titles the page with the category and the city", () => {
+    expect(buildFocusHeading("Local food & drinks")).toBe("Local food & drinks in Lagos");
+    expect(buildFocusHeading("Nature & outdoors", "Abuja")).toBe("Nature & outdoors in Abuja");
+  });
+
+  it("in the panel, swaps Type and Category for this category's subcategories, with Experiences' filters on", () => {
+    const panel = buildPanel(withFilters({ categories: ["culture-history"], subcategories: ["museums-heritage-sites"] }), { tookQuiz: true });
+    expect(panel.focus?.label).toBe("Culture & history");
+    expect(panel.focus?.subcategories?.map((s) => s.label)).toEqual([
+      "Museums & heritage sites",
+      "Local traditions & festivals",
+      "Historic neighbourhoods & landmarks",
+    ]);
+    expect(panel.focus?.subcategories?.[0].selected).toBe(true);
+    expect(panel.focus?.otherCategories.some((c) => c.slug === "culture-history")).toBe(false);
+    expect(panel.focus?.otherCategories).toHaveLength(13);
+    expect(panel.typeSection?.title).toBe("Experiences");
+    expect(panel.featured.map((f) => f.id)).not.toContain("pickedForYou");
+  });
+
+  it("in the panel, locks the subcategories behind the quiz", () => {
+    expect(buildPanel(food, { tookQuiz: false }).focus?.subcategories).toBeNull();
+    expect(buildPanel(EMPTY_FILTERS, { tookQuiz: true }).focus).toBeNull();
+  });
+});
+
+describe("changeCategory", () => {
+  it("keeps price, area, time of day and dates, and clears the old category's subcategories", () => {
+    const day = new Date(2030, 5, 1);
+    const f = withFilters({
+      categories: ["local-food-drinks"],
+      subcategories: ["cafes-coffee-culture", "street-food-markets"],
+      price: { min: null, max: 15000 },
+      timeOfDay: "morning",
+      dateRange: { start: day, end: day },
+      groups: { area: ["Lekki"] },
+    });
+    const { filters, cleared } = changeCategory(f, "nature-outdoors");
+    expect(filters.categories).toEqual(["nature-outdoors"]);
+    expect(filters.subcategories).toEqual([]);
+    expect(filters.price).toEqual({ min: null, max: 15000 });
+    expect(filters.timeOfDay).toBe("morning");
+    expect(filters.dateRange.start).toEqual(day);
+    expect(filters.groups.area).toEqual(["Lekki"]);
+    expect(cleared).toBe(2);
+  });
+
+  it("clears the other type's filters too", () => {
+    const f = withFilters({ categories: ["local-food-drinks"], groups: { seating: ["seated"] } });
+    const { filters, cleared } = changeCategory(f, "art-creativity");
+    expect(filters.groups.seating).toBeUndefined();
+    expect(cleared).toBe(1);
+  });
+});
+
+describe("normalizeFilters with the taxonomy", () => {
+  it("keeps subcategories the API knows even when the catalogue doesn't", () => {
+    const f = withFilters({ subcategories: ["supper-clubs"] });
+    expect(normalizeFilters(f).subcategories).toEqual([]);
+    expect(normalizeFilters(f, new Set(["supper-clubs"])).subcategories).toEqual(["supper-clubs"]);
   });
 });

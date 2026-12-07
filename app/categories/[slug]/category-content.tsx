@@ -23,7 +23,11 @@ export function CategoryPageContent({ slug, label }: { slug: string; label: stri
     until: searchParams.get("until") ?? undefined,
     guests: searchParams.get("guests") ?? undefined,
     children: searchParams.get("children") === "true",
+    categoryParams: searchParams.getAll("category"),
+    subcategoryParams: searchParams.getAll("subcategory"),
   });
 
-  return <CategoryContent label={resolvedLabel} items={results.items} results={results} />;
+  // After "Change category" the page shows another category than its link's own.
+  const shownLabel = results.focus && results.focus.slug !== results.pageCategory ? results.focus.label : resolvedLabel;
+  return <CategoryContent label={shownLabel} items={results.items} results={results} />;
 }

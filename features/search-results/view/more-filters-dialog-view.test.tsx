@@ -87,7 +87,7 @@ describe("MoreFiltersDialogView", () => {
   });
 
   it("without the quiz asks to take it; after the quiz nests subcategories under the selected category", () => {
-    const filters = withFilters({ categories: ["local-food-drinks"] });
+    const filters = withFilters({});
     const { rerender } = renderWithProviders(<MoreFiltersDialogView {...open({ filters })} />);
 
     expect(screen.getByText(/Take the taste quiz and we'll show more filters/)).toBeInTheDocument();
@@ -101,6 +101,67 @@ describe("MoreFiltersDialogView", () => {
     expect(screen.queryByRole("button", { name: "Culture & history" })).not.toBeInTheDocument();
     expect(screen.queryByText("For you")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Picked for your taste" })).toBeInTheDocument();
+  });
+
+  it("with a category picked, leads with Subcategory, Price and Time of day, and drops Type", () => {
+    const filters = withFilters({ categories: ["local-food-drinks"] });
+    renderWithProviders(<MoreFiltersDialogView {...open({ filters, tookQuiz: true })} />);
+
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      "Subcategory",
+      "Price",
+      "Time of day",
+      "Featured",
+      "Collections",
+      "Place",
+      "Who it suits",
+      "Experiences",
+    ]);
+    expect(screen.queryByText("Choose one to see more filters.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Want more filters\? Choose/)).not.toBeInTheDocument();
+    // Only this category's subcategories.
+    expect(screen.getByRole("button", { name: "Cafés & coffee culture" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Hiking & trails" })).not.toBeInTheDocument();
+    // The experience filters show straight away.
+    expect(screen.getByRole("button", { name: "Instant book" })).toBeInTheDocument();
+  });
+
+  it("keeps the panel's subcategories in step with the row", async () => {
+    const toggleSubcategory = vi.fn();
+    const filters = withFilters({ categories: ["local-food-drinks"], subcategories: ["street-food-markets"] });
+    const { user } = renderWithProviders(<MoreFiltersDialogView {...open({ filters, tookQuiz: true, toggleSubcategory })} />);
+
+    expect(screen.getByRole("button", { name: "Street food & markets", pressed: true })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cafés & coffee culture" }));
+    expect(toggleSubcategory).toHaveBeenCalledWith("cafes-coffee-culture");
+  });
+
+  it("with a category picked but no quiz, offers the quiz in the Subcategory section and remembers the page", async () => {
+    const rememberForQuiz = vi.fn();
+    const filters = withFilters({ categories: ["local-food-drinks"] });
+    const { user } = renderWithProviders(<MoreFiltersDialogView {...open({ filters, rememberForQuiz })} />);
+
+    expect(screen.getByText("Take the taste quiz to filter by subcategory")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cafés & coffee culture" })).not.toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Take the quiz" });
+    expect(link).toHaveAttribute("href", "/onboarding");
+    link.addEventListener("click", (e) => e.preventDefault());
+    await user.click(link);
+    expect(rememberForQuiz).toHaveBeenCalled();
+  });
+
+  it("changes category from the Subcategory section and says what it cleared", async () => {
+    const changeCategory = vi.fn();
+    const filters = withFilters({ categories: ["local-food-drinks"] });
+    const { user, rerender } = renderWithProviders(<MoreFiltersDialogView {...open({ filters, tookQuiz: true, changeCategory })} />);
+
+    await user.click(screen.getByRole("button", { name: "Change category" }));
+    expect(screen.queryByRole("button", { name: "Local food & drinks" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Nature & outdoors" }));
+    expect(changeCategory).toHaveBeenCalledWith("nature-outdoors");
+
+    rerender(<MoreFiltersDialogView {...open({ filters: withFilters({ categories: ["nature-outdoors"] }), tookQuiz: true, clearedNote: 2 })} />);
+    expect(screen.getByText("Cleared 2 filters that don't apply.")).toBeInTheDocument();
   });
 
   it("points at the types when none is chosen, and says what a type change cleared", async () => {

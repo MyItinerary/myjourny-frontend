@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { InterstitialScreen } from "@/components/onboarding/interstitial-screen";
+import { takeQuizReturn } from "@/features/taste-quiz-cta";
 import { clearPreferences, getPreferences } from "@/lib/onboarding/preferences-store";
 import { useUpdateProfile } from "@/lib/queries/profile";
 
@@ -17,11 +18,15 @@ export function CuratingContent() {
   const router = useRouter();
   const updateProfile = useUpdateProfile();
   const hasFlushed = useRef(false);
+  // A results page that sent them to the quiz gets them back; otherwise home.
+  const [destination, setDestination] = useState("/");
 
   useEffect(() => {
     // StrictMode/fast-refresh can mount this twice — only flush once.
     if (hasFlushed.current) return;
     hasFlushed.current = true;
+    const next = takeQuizReturn() ?? "/";
+    setDestination(next);
 
     // Keep "Hang tight while we do our thing" true even on a fast
     // connection — wait for whichever is longer, the save or this floor —
@@ -42,13 +47,13 @@ export function CuratingContent() {
       {
         onSuccess: () => {
           clearPreferences();
-          minVisibleTime.then(() => router.replace("/"));
+          minVisibleTime.then(() => router.replace(next));
         },
         // The interstitial still lets the user continue into the app even
         // if this save failed — it's a background sync, not a form gate.
         onError: () => {
           toast.error("Couldn't save your preferences. You can update them later.");
-          minVisibleTime.then(() => router.replace("/"));
+          minVisibleTime.then(() => router.replace(next));
         },
       }
     );
@@ -62,7 +67,7 @@ export function CuratingContent() {
       heading="We're curating your experiences..."
       subtitle="Hang tight while we do our thing"
       primaryLabel="Continue"
-      primaryHref="/"
+      primaryHref={destination}
       illustration={
         <div
           aria-hidden

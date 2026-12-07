@@ -119,12 +119,62 @@ describe("ResultsFilterRowView", () => {
   });
 
   it("without the quiz, shows categories and never subcategories", () => {
-    const filters = withFilters({ categories: ["local-food-drinks"] });
+    // Two categories keep the general row; one experience category on its own narrows it (below).
+    const filters = withFilters({ categories: ["local-food-drinks", "art-creativity"] });
     renderWithProviders(<ResultsFilterRowView {...buildResultsVm({ filters })} />);
 
     expect(screen.getByRole("button", { name: "Culture & history" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Cafés & coffee culture" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^All / })).not.toBeInTheDocument();
+  });
+
+  it("with a category picked, shows only it and its subcategories, then Dates, Time of day and Price", async () => {
+    const toggleSubcategory = vi.fn();
+    const toggleDropdown = vi.fn();
+    const filters = withFilters({ categories: ["local-food-drinks"] });
+    const { user } = renderWithProviders(
+      <ResultsFilterRowView {...buildResultsVm({ filters, tookQuiz: true, toggleSubcategory, toggleDropdown })} />,
+    );
+
+    const chips = screen.getAllByRole("button").filter((b) => !/^(More filters|Remove |Scroll )/.test(b.getAttribute("aria-label") ?? b.textContent ?? ""));
+    expect(chips.map((b) => b.textContent)).toEqual([
+      "Local food & drinks",
+      "Street food & markets",
+      "Cafés & coffee culture",
+      "Bars & nightlife drinks",
+      "Dates",
+      "Time of day",
+      "Price",
+    ]);
+    expect(screen.queryByRole("button", { name: "Culture & history" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Bars & nightlife drinks" }));
+    expect(toggleSubcategory).toHaveBeenCalledWith("bars-nightlife-drinks");
+    await user.click(screen.getByRole("button", { name: "Time of day" }));
+    expect(toggleDropdown).toHaveBeenCalledWith("timeOfDay");
+    await user.click(screen.getByRole("button", { name: "Price" }));
+    expect(toggleDropdown).toHaveBeenCalledWith("price");
+  });
+
+  it("with a category picked but no quiz, leaves subcategories and any quiz prompt out of the row", () => {
+    const filters = withFilters({ categories: ["local-food-drinks"] });
+    renderWithProviders(<ResultsFilterRowView {...buildResultsVm({ filters, tookQuiz: false })} />);
+
+    expect(screen.queryByRole("button", { name: "Street food & markets" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/taste quiz/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Price" })).toBeInTheDocument();
+  });
+
+  it("removes the picked category from its X, which brings the full row back", async () => {
+    const toggleCategory = vi.fn();
+    const filters = withFilters({ categories: ["local-food-drinks"] });
+    const { user, rerender } = renderWithProviders(<ResultsFilterRowView {...buildResultsVm({ filters, toggleCategory })} />);
+
+    await user.click(screen.getByRole("button", { name: "Remove Local food & drinks" }));
+    expect(toggleCategory).toHaveBeenCalledWith("local-food-drinks");
+
+    rerender(<ResultsFilterRowView {...buildResultsVm({ toggleCategory })} />);
+    expect(screen.getByRole("button", { name: "Culture & history" })).toBeInTheDocument();
   });
 
   it("is the nav's glass on mobile from the start, so it's never see-through over the results", () => {
