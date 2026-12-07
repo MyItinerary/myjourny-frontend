@@ -8,9 +8,12 @@ const state = vi.hoisted(() => ({
   pathname: "/host/dashboard" as string | null,
   open: true,
   toggle: vi.fn(),
+  push: vi.fn(),
+  logout: vi.fn(),
   data: null as unknown,
 }));
-vi.mock("next/navigation", () => ({ usePathname: () => state.pathname }));
+vi.mock("next/navigation", () => ({ usePathname: () => state.pathname, useRouter: () => ({ push: state.push }) }));
+vi.mock("@/lib/queries/auth", () => ({ useLogout: () => ({ mutate: state.logout, isPending: false }) }));
 vi.mock("../model/rail-store", () => ({ useRailOpen: () => [state.open, state.toggle] }));
 vi.mock("../model/host-sidebar-data", () => ({ useHostSidebarData: () => state.data }));
 
@@ -84,5 +87,14 @@ describe("useHostSidebarViewModel", () => {
 
     state.data = data({ name: "   " });
     expect(renderHook(() => useHostSidebarViewModel()).result.current.host.initials).toBe("H");
+  });
+
+  it("logs out and then goes to the login page", () => {
+    state.data = data();
+    const { result } = renderHook(() => useHostSidebarViewModel());
+    result.current.onLogout();
+    const [, options] = state.logout.mock.calls[0];
+    options.onSuccess();
+    expect(state.push).toHaveBeenCalledWith("/login");
   });
 });

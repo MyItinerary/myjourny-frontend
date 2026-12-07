@@ -63,11 +63,13 @@ function StatusGlyph({ kind }: { kind: HostStatus["glyph"] }) {
 export function HostSidebarView({
   open,
   onToggle,
+  onLogout,
+  loggingOut,
   items,
   host,
   notifications,
 }: HostSidebarViewModel & {
-  /** The notifications bell, drawn above "Switch to travelling". */
+  /** The notifications bell, drawn just under the nav links. */
   notifications?: ReactNode;
 }) {
   const dotOnAvatar = !open && host.status?.dotOnAvatar ? TONE[host.status.tone].dot : null;
@@ -75,7 +77,7 @@ export function HostSidebarView({
   return (
     <aside
       className={cn(
-        "sticky top-0 flex h-dvh shrink-0 flex-col bg-[#FAF9F7] px-[14px] pt-[22px] pb-[14px] shadow-[inset_-1px_0_0_#E7E7E7] transition-[width] duration-200 ease-[cubic-bezier(.4,0,.2,1)]",
+        "sticky top-0 z-30 flex h-dvh shrink-0 flex-col bg-[#FAF9F7] px-[14px] pt-[22px] pb-[14px] shadow-[inset_-1px_0_0_#E7E7E7] transition-[width] duration-200 ease-[cubic-bezier(.4,0,.2,1)]",
         open ? "w-[240px]" : "w-[72px]",
       )}
     >
@@ -166,10 +168,10 @@ export function HostSidebarView({
 
       <Link
         href="/"
-        aria-label={open ? undefined : "Switch to travelling"}
-        title={open ? undefined : "Switch to travelling"}
+        aria-label={open ? undefined : "Switch to guest"}
+        title={open ? undefined : "Switch to guest"}
         className={cn(
-          !notifications && "mt-auto",
+          "mt-auto",
           "mb-2 flex h-[38px] items-center gap-2.5 rounded-full text-[13.5px] font-medium text-[#333134] transition-colors duration-[120ms] hover:bg-[#F4F2EE] active:bg-[#EEECE7]",
           FOCUS_RING,
           open ? "w-full justify-start px-2.5" : "w-[44px] justify-center self-center px-0",
@@ -189,8 +191,26 @@ export function HostSidebarView({
         >
           <path d="M7 7h11l-3-3M17 17H6l3 3" />
         </svg>
-        {open && <span className="whitespace-nowrap">Switch to travelling</span>}
+        {open && <span className="whitespace-nowrap">Switch to guest</span>}
       </Link>
+
+      <button
+        type="button"
+        onClick={onLogout}
+        disabled={loggingOut}
+        aria-label={open ? undefined : "Log out"}
+        title={open ? undefined : "Log out"}
+        className={cn(
+          "mb-2 flex h-[38px] cursor-pointer items-center gap-2.5 rounded-full text-[13.5px] text-[#6F6B72] transition-colors duration-[120ms] hover:bg-[#F4F2EE] active:bg-[#EEECE7] disabled:cursor-default disabled:opacity-60",
+          FOCUS_RING,
+          open ? "w-full justify-start px-2.5" : "w-[44px] justify-center self-center px-0",
+        )}
+      >
+        <svg aria-hidden width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+          <path d="M10 4H6.5A1.5 1.5 0 0 0 5 5.5v13A1.5 1.5 0 0 0 6.5 20H10M15 8l4 4-4 4M19 12H9.5" />
+        </svg>
+        {open && <span className="whitespace-nowrap">{loggingOut ? "Logging out…" : "Log out"}</span>}
+      </button>
 
       <div
         className={cn(

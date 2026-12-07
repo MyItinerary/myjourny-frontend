@@ -93,7 +93,7 @@ test.describe("host dashboard access", () => {
     await mockApi(page, { "GET /auth/me": me("both", "approved") });
     await page.goto("/host/dashboard");
     await expect(page).toHaveURL(/\/host\/dashboard$/);
-    await expect(page.getByRole("link", { name: "Switch to travelling" })).toHaveAttribute("href", "/");
+    await expect(page.getByRole("link", { name: "Switch to guest" })).toHaveAttribute("href", "/");
   });
 
   test("lets a guide in review look around, with no in-review banner before they've sent verification details", async ({ page }) => {

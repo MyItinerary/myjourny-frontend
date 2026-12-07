@@ -102,23 +102,20 @@ describe("a host who has finished setting up", () => {
     expect(render().current.pane).toBe("personal");
   });
 
-  it("toggles notifications, except booking requests on WhatsApp", () => {
+  it("shows email only, and toggles it", () => {
     const result = render();
     act(() => result.current.onPane("notify"));
-    const cell = (r: number, c: number) => result.current.notifications!.rows[r].cells[c];
+    const cell = (r: number) => result.current.notifications!.rows[r].cells[0];
     expect(result.current.rows).toEqual([]);
-    expect(result.current.notifications!.channels).toEqual(["WhatsApp", "SMS", "Email", "Push"]);
-    expect(cell(0, 0)).toEqual({ on: true, locked: true });
-    expect(cell(3, 0)).toEqual({ on: false, locked: false });
-
-    act(() => result.current.notifications!.onToggle(0, 0));
-    expect(cell(0, 0).on).toBe(true);
+    expect(result.current.notifications!.channels).toEqual(["Email"]);
+    expect(result.current.notifications!.rows[0].cells).toHaveLength(1);
+    expect(cell(0)).toEqual({ on: true, locked: false });
+    expect(cell(3)).toEqual({ on: true, locked: false });
 
     act(() => result.current.notifications!.onToggle(3, 0));
-    expect(cell(3, 0).on).toBe(true);
+    expect(cell(3).on).toBe(false);
     act(() => result.current.notifications!.onToggle(3, 0));
-    expect(cell(3, 0).on).toBe(false);
-    expect(cell(3, 2).on).toBe(true);
+    expect(cell(3).on).toBe(true);
   });
 
   it("verifies the Paystack account before saving it", () => {

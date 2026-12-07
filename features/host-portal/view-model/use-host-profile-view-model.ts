@@ -12,6 +12,7 @@ import {
   closingCopy,
   NOTIFICATION_CHANNELS,
   NOTIFICATION_NOTE,
+  SHOWN_NOTIFICATION_CHANNELS,
   PANE_COPY,
   PROFILE_PANES,
 } from "../model/profile-copy";
@@ -211,18 +212,17 @@ export function useHostProfileViewModel(): HostProfileViewModel {
     notifications:
       pane === "notify"
         ? {
-            channels: NOTIFICATION_CHANNELS,
-            rows: notifications.map((n, r) => ({
+            channels: SHOWN_NOTIFICATION_CHANNELS.map((i) => NOTIFICATION_CHANNELS[i]),
+            rows: notifications.map((n) => ({
               label: n.label,
-              // Booking requests always reach WhatsApp.
-              cells: n.channels.map((on, c) => ({ on, locked: r === 0 && c === 0 })),
+              cells: SHOWN_NOTIFICATION_CHANNELS.map((i) => ({ on: n.channels[i], locked: false })),
             })),
             note: NOTIFICATION_NOTE,
             onToggle: (r, c) => {
-              if (r === 0 && c === 0) return;
+              const channel = SHOWN_NOTIFICATION_CHANNELS[c];
               setNotif(
                 notifications.map((n, i) =>
-                  i === r ? { ...n, channels: n.channels.map((on, j) => (j === c ? !on : on)) as typeof n.channels } : n,
+                  i === r ? { ...n, channels: n.channels.map((on, j) => (j === channel ? !on : on)) as typeof n.channels } : n,
                 ),
               );
             },

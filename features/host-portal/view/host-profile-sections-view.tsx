@@ -110,7 +110,7 @@ export function NotificationsTable({ notifications }: { notifications: NonNullab
           </div>
         ))}
       </div>
-      <p className="text-[12.5px] leading-[1.6] text-[#A09DA3]">{notifications.note}</p>
+      {notifications.note && <p className="text-[12.5px] leading-[1.6] text-[#A09DA3]">{notifications.note}</p>}
     </div>
   );
 }

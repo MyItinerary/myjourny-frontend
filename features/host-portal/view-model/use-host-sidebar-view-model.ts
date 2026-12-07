@@ -1,4 +1,6 @@
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+
+import { useLogout } from "@/lib/queries/auth";
 
 import type { HostNavKey, HostVerification } from "../model/host-portal.types";
 import { useHostSidebarData } from "../model/host-sidebar-data";
@@ -31,6 +33,9 @@ export type HostSidebarItem = HostNavItem & {
 export type HostSidebarViewModel = {
   open: boolean;
   onToggle: () => void;
+  /** Signs the host out and goes to the login page. */
+  onLogout: () => void;
+  loggingOut: boolean;
   items: HostSidebarItem[];
   host: {
     name: string;
@@ -51,6 +56,8 @@ const initialsOf = (name: string) =>
 
 export function useHostSidebarViewModel(): HostSidebarViewModel {
   const pathname = usePathname();
+  const router = useRouter();
+  const logout = useLogout();
   const [open, onToggle] = useRailOpen();
   const { counts, host } = useHostSidebarData();
 
@@ -63,6 +70,8 @@ export function useHostSidebarViewModel(): HostSidebarViewModel {
   return {
     open,
     onToggle,
+    onLogout: () => logout.mutate(undefined, { onSuccess: () => router.push("/login") }),
+    loggingOut: logout.isPending,
     items: HOST_NAV_ITEMS.map((item) => ({ ...item, active: item.key === active, badge: badges[item.key] ?? null })),
     host: {
       name: host.name,
