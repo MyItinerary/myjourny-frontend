@@ -6,6 +6,7 @@ import { useSession } from "@/lib/auth/session-store";
 import { useGuideDashboard } from "./guide-dashboard";
 import type { GuideVerification } from "./guide-dashboard.types";
 import type { HostSidebarData, HostVerification } from "./host-portal.types";
+import { isSample } from "./listings-data";
 
 const VERIFICATION_KEY = ["guide", "verification"] as const;
 
@@ -31,10 +32,13 @@ function useGuideVerification(enabled: boolean) {
   });
 }
 
-export function useHostSidebarData(): HostSidebarData {
+/** The rail's counts and host badge. In the design preview (`?preview=full`)
+ * it asks itin for nothing, so a signed-out reviewer doesn't see it loading forever. */
+export function useHostSidebarData(preview: string | null): HostSidebarData {
   const { user, hydrated } = useSession();
-  const dashboard = useGuideDashboard(hydrated);
-  const verification = useGuideVerification(hydrated);
+  const live = hydrated && !isSample(preview);
+  const dashboard = useGuideDashboard(live);
+  const verification = useGuideVerification(live);
 
   return {
     counts: {
@@ -45,7 +49,7 @@ export function useHostSidebarData(): HostSidebarData {
       name: user?.fullName?.trim() || user?.email || "Your account",
       photoUrl: user?.avatarUrl ?? null,
       verification: hostVerificationOf(verification.data),
-      loading: !hydrated || dashboard.isPending || verification.isPending,
+      loading: !hydrated || (live && (dashboard.isPending || verification.isPending)),
     },
   };
 }

@@ -51,7 +51,7 @@ describe("useHostSidebarData", () => {
     session.value = { user: { fullName: " Tunde Bakare ", email: "t@example.com", avatarUrl: "/t.jpg" }, hydrated: true };
     serveDashboard();
     serveVerification("approved");
-    const { result } = renderHookWithProviders(() => useHostSidebarData());
+    const { result } = renderHookWithProviders(() => useHostSidebarData(null));
 
     await waitFor(() => expect(result.current.host.loading).toBe(false));
     expect(result.current.host).toEqual({ name: "Tunde Bakare", photoUrl: "/t.jpg", verification: "verified", loading: false });
@@ -61,7 +61,7 @@ describe("useHostSidebarData", () => {
   it("uses the registered business badge for approved business applicants", async () => {
     serveDashboard();
     serveVerification("approved", "business");
-    const { result } = renderHookWithProviders(() => useHostSidebarData());
+    const { result } = renderHookWithProviders(() => useHostSidebarData(null));
     await waitFor(() => expect(result.current.host.verification).toBe("business"));
   });
 
@@ -71,7 +71,7 @@ describe("useHostSidebarData", () => {
   ] as const)("maps %s verification to the %s badge", async (status, expected) => {
     serveDashboard();
     serveVerification(status);
-    const { result } = renderHookWithProviders(() => useHostSidebarData());
+    const { result } = renderHookWithProviders(() => useHostSidebarData(null));
     await waitFor(() => expect(result.current.host.verification).toBe(expected));
   });
 
@@ -79,7 +79,7 @@ describe("useHostSidebarData", () => {
     serveDashboard();
     serveVerification("approved");
     session.value = { user: { fullName: null, email: "t@example.com", avatarUrl: null }, hydrated: true };
-    const { result, rerender } = renderHookWithProviders(() => useHostSidebarData());
+    const { result, rerender } = renderHookWithProviders(() => useHostSidebarData(null));
     expect(result.current.host.name).toBe("t@example.com");
 
     session.value = { user: null, hydrated: true };
@@ -87,9 +87,24 @@ describe("useHostSidebarData", () => {
     expect(result.current.host.name).toBe("Your account");
   });
 
+  it("asks itin for nothing in the design preview, and doesn't sit loading", async () => {
+    const requests: string[] = [];
+    server.events.on("request:start", ({ request }) => {
+      requests.push(new URL(request.url).pathname);
+    });
+    serveDashboard();
+    serveVerification("approved");
+    const { result } = renderHookWithProviders(() => useHostSidebarData("full"));
+
+    expect(result.current.host.loading).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(requests.filter((path) => path.includes("/guide/"))).toEqual([]);
+    server.events.removeAllListeners();
+  });
+
   it("stays loading until the session has been read", () => {
     session.value = { user: null, hydrated: false };
-    const { result } = renderHookWithProviders(() => useHostSidebarData());
+    const { result } = renderHookWithProviders(() => useHostSidebarData(null));
     expect(result.current.host.loading).toBe(true);
   });
 });
