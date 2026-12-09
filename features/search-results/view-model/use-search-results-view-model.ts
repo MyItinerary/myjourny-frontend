@@ -1,15 +1,19 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 
-import { useTasteQuizAudience, useTasteQuizCtaViewModel } from "@/features/taste-quiz-cta";
+import { rememberQuizReturn, useTasteQuizAudience, useTasteQuizCtaViewModel } from "@/features/taste-quiz-cta";
 import { apiErrorMessage } from "@/lib/api-error";
 import { experienceListItemToCardProps } from "@/lib/queries/experiences";
 
+import { allSubcategories, focusCategory, useCategoryTaxonomy } from "../model/category-taxonomy";
 import { ALL_CATEGORIES, FOR_YOU_CATEGORY_SLUGS, isTypeShown, PRICE_QUICK_RANGES } from "../model/filter-catalog";
 import { buildDropdownGroups, buildPanel, isTonight, isWeekend } from "../model/search-panel";
 import {
   activeType,
   buildResultsHeading,
+  buildFocusHeading,
   buildRowChips,
+  changeCategory as changeCategoryIn,
   countActiveFilters,
   dateRangeFromLink,
   EMPTY_FILTERS,
@@ -21,6 +25,7 @@ import {
   UNDER_15K,
   useResultsListing,
 } from "../model/search-results";
+import { linkParamsFor, sameSelection, selectionFromLink } from "../model/results-link";
 import type {
   ActiveChipId,
   DateRange,
@@ -51,6 +56,10 @@ export interface UseSearchResultsViewModelOptions {
   guests?: string;
   /** Whether children are coming, from the results link. */
   children?: boolean;
+  /** The categories in the results link (`category`), which take over from the page's own. */
+  categoryParams?: string[];
+  /** The subcategories in the results link (`subcategory`). */
+  subcategoryParams?: string[];
 }
 
 /** The group size a results link asks for: 1 (no filter) unless it names more. */
@@ -79,12 +88,29 @@ export function useSearchResultsViewModel({
   until,
   guests,
   children,
+  categoryParams,
+  subcategoryParams,
 }: UseSearchResultsViewModelOptions) {
-  const [filters, setFilters] = useState<ResultsFilters>(() => ({
-    ...EMPTY_FILTERS,
-    dateRange: dateRangeFromLink(date, until),
-    groupSize: groupSizeFromLink(guests),
-  }));
+  const router = useRouter();
+  const pathname = usePathname();
+  const taxonomy = useCategoryTaxonomy();
+  const known = useMemo(() => new Set(allSubcategories(taxonomy).map((s) => s.slug)), [taxonomy]);
+  // A category page opens on its category (or a subcategory page on its parent, with it picked) unless the
+  // link names others.
+  const link = selectionFromLink({ pageSlug: interest, categoryParams, subcategoryParams, taxonomy });
+
+  const [filters, setFilters] = useState<ResultsFilters>(() =>
+    normalizeFilters(
+      {
+        ...EMPTY_FILTERS,
+        categories: link.categories,
+        subcategories: link.subcategories,
+        dateRange: dateRangeFromLink(date, until),
+        groupSize: groupSizeFromLink(guests),
+      },
+      known,
+    ),
+  );
   // Set when choosing or clearing a type removed filters that no longer apply.
   const [clearedNote, setClearedNote] = useState<number | null>(null);
   const [openDropdown, setOpenDropdown] = useState<DropdownFilterId | null>(null);
@@ -110,18 +136,65 @@ export function useSearchResultsViewModel({
   );
   const total = listing.data?.pages[0]?.total;
 
-  const update = useCallback((change: (f: ResultsFilters) => ResultsFilters) => {
-    setFilters((prev) => normalizeFilters(change(prev)));
-    setClearedNote(null);
-  }, []);
+  const update = useCallback(
+    (change: (f: ResultsFilters) => ResultsFilters) => {
+      setFilters((prev) => normalizeFilters(change(prev), known));
+      setClearedNote(null);
+    },
+    [known],
+  );
+
+  const focus = focusCategory(filters.categories);
+  const pageCategory = link.pageCategory;
+
+  // The picked category and subcategories live in the link, so a refresh, Back or a shared link shows the same.
+  useEffect(() => {
+    const current = new URLSearchParams(window.location.search);
+    const inLink = selectionFromLink({
+      pageSlug: interest,
+      categoryParams: current.getAll("category"),
+      subcategoryParams: current.getAll("subcategory"),
+      taxonomy,
+    });
+    const selection = { categories: filters.categories, subcategories: filters.subcategories };
+    if (sameSelection(selection, inLink)) return;
+    const query = linkParamsFor(selection, current, inLink.pageDefault).toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [filters.categories, filters.subcategories, interest, pathname, router, taxonomy]);
+
+  /** Back to every result: on a category page that means leaving it for the general results. */
+  const leaveCategoryPage = useCallback(() => {
+    const kept = new URLSearchParams();
+    const current = new URLSearchParams(window.location.search);
+    for (const key of ["date", "until", "guests", "children"]) {
+      const value = current.get(key);
+      if (value) kept.set(key, value);
+    }
+    const query = kept.toString();
+    router.push(query ? `/search?${query}` : "/search");
+  }, [router]);
 
   const toggleCategory = useCallback(
-    (slug: string) =>
+    (slug: string) => {
+      if (slug === pageCategory && filters.categories[0] === slug) {
+        leaveCategoryPage();
+        return;
+      }
       update((f) => ({
         ...f,
         categories: f.categories.includes(slug) ? f.categories.filter((s) => s !== slug) : [slug, ...f.categories],
-      })),
-    [update],
+      }));
+    },
+    [filters.categories, leaveCategoryPage, pageCategory, update],
+  );
+
+  const changeCategory = useCallback(
+    (slug: string) => {
+      const result = changeCategoryIn(filters, slug, known);
+      setFilters(result.filters);
+      setClearedNote(result.cleared > 0 ? result.cleared : null);
+    },
+    [filters, known],
   );
 
   const toggleSubcategory = useCallback(
@@ -135,11 +208,11 @@ export function useSearchResultsViewModel({
 
   const toggleType = useCallback(
     (type: ListingType) => {
-      const result = toggleTypeIn(filters, type);
+      const result = toggleTypeIn(filters, type, known);
       setFilters(result.filters);
       setClearedNote(result.cleared > 0 ? result.cleared : null);
     },
-    [filters],
+    [filters, known],
   );
 
   const toggleDropdown = useCallback(
@@ -216,13 +289,14 @@ export function useSearchResultsViewModel({
     [filters, toggleType, update],
   );
 
+  // A picked category is what the page is about, not a filter: Clear all keeps it (its X removes it).
   const clearAll = useCallback(() => {
     setDraftRange(EMPTY_FILTERS.dateRange);
-    setFilters(EMPTY_FILTERS);
+    setFilters(focus ? { ...EMPTY_FILTERS, categories: [focus.slug] } : EMPTY_FILTERS);
     setClearedNote(null);
-  }, []);
+  }, [focus]);
 
-  const panel = useMemo(() => buildPanel(filters, { tookQuiz }), [filters, tookQuiz]);
+  const panel = useMemo(() => buildPanel(filters, { tookQuiz, taxonomy }), [filters, tookQuiz, taxonomy]);
 
   const pickTonight = useCallback(() => {
     const t = today();
@@ -257,12 +331,23 @@ export function useSearchResultsViewModel({
     });
   }, [update]);
 
-  const filterCount = countActiveFilters(filters);
+  // The picked category is what the page is about, so it doesn't count as a filter on the badge.
+  const filterCount = countActiveFilters(filters) - (focus ? 1 : 0);
   const noun = total === undefined ? "results" : resultsNoun(filters, total);
+  const focusHeading = focus && subject.kind !== "query";
 
   return {
-    heading: buildResultsHeading(subject),
-    countLabel: formatResultsCount(total, listing.isError && items.length === 0),
+    heading: focusHeading ? buildFocusHeading(focus.label, city) : buildResultsHeading(subject),
+    // With a category picked, the count only shows once it's the real number.
+    countLabel: focusHeading
+      ? total === undefined || listing.isError
+        ? ""
+        : formatResultsCount(total)
+      : formatResultsCount(total, listing.isError && items.length === 0),
+    /** The experience category the results are narrowed to, if any. */
+    focus: focus ? { slug: focus.slug, label: focus.label } : null,
+    /** The category the page's own link is about (a subcategory page's is its parent). */
+    pageCategory,
     total,
     footerLabel: total === undefined ? "Show results" : `Show ${total} ${noun}`,
     items,
@@ -280,7 +365,7 @@ export function useSearchResultsViewModel({
     hasActiveFilters: filterCount > 0,
     tookQuiz,
     quizHref,
-    rowChips: buildRowChips(filters, { tookQuiz }),
+    rowChips: buildRowChips(filters, { tookQuiz, taxonomy }),
     dropdownGroups: buildDropdownGroups(filters),
     panel,
     clearedNote,
@@ -290,6 +375,9 @@ export function useSearchResultsViewModel({
     priceQuickRanges: PRICE_QUICK_RANGES,
     priceCeiling: PRICE_CEILING,
     toggleCategory,
+    changeCategory,
+    /** Saves this page so the taste quiz comes back to it, filters and all. */
+    rememberForQuiz: () => rememberQuizReturn(`${window.location.pathname}${window.location.search}`),
     toggleSubcategory,
     toggleType,
     toggleDropdown,

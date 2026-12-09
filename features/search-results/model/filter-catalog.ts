@@ -68,17 +68,98 @@ export interface CatalogSubcategory {
   parentSlug: string;
 }
 
+/**
+ * Subcategories show in the row and the panel only after the taste quiz. Flip this to show them to everyone;
+ * nothing else needs to change.
+ */
+export const SHOW_SUBCATEGORIES_WITHOUT_QUIZ = false;
+
+const subs = (parentSlug: string, items: [slug: string, label: string][]): CatalogSubcategory[] =>
+  items.map(([slug, label]) => ({ slug, label, parentSlug }));
+
+/**
+ * Every experience category's subcategories, in the order they show. GET /categories (category_type=interest)
+ * is read first; this fills in whatever it doesn't have yet. Slugs match the API's where it has them.
+ */
 export const SUBCATEGORIES: CatalogSubcategory[] = [
-  { slug: "street-food-markets", label: "Street food & markets", parentSlug: "local-food-drinks" },
-  { slug: "bars-nightlife-drinks", label: "Bars & nightlife drinks", parentSlug: "local-food-drinks" },
-  { slug: "cafes-coffee-culture", label: "Cafés & coffee culture", parentSlug: "local-food-drinks" },
-  { slug: "museums-heritage-sites", label: "Museums & heritage sites", parentSlug: "culture-history" },
-  { slug: "historic-neighborhoods", label: "Historic neighborhoods", parentSlug: "culture-history" },
-  { slug: "local-traditions-festivals", label: "Local traditions & festivals", parentSlug: "culture-history" },
-  { slug: "hiking-trails", label: "Hiking & trails", parentSlug: "nature-outdoors" },
-  { slug: "beaches-waterfronts", label: "Beaches & waterfronts", parentSlug: "nature-outdoors" },
-  { slug: "parks-green-spaces", label: "Parks & green spaces", parentSlug: "nature-outdoors" },
+  ...subs("local-food-drinks", [
+    ["street-food-markets", "Street food & markets"],
+    ["cafes-coffee-culture", "Cafés & coffee culture"],
+    ["bars-nightlife-drinks", "Bars & nightlife drinks"],
+  ]),
+  ...subs("culture-history", [
+    ["museums-heritage-sites", "Museums & heritage sites"],
+    ["local-traditions-festivals", "Local traditions & festivals"],
+    ["historic-neighborhoods-landmarks", "Historic neighbourhoods & landmarks"],
+  ]),
+  ...subs("nature-outdoors", [
+    ["hiking-trails", "Hiking & trails"],
+    ["beaches-waterfronts", "Beaches & waterfronts"],
+    ["parks-green-spaces", "Parks & green spaces"],
+  ]),
+  ...subs("art-creativity", [
+    ["galleries-exhibitions", "Galleries & exhibitions"],
+    ["street-art-murals", "Street art & murals"],
+    ["design-creative-spaces", "Design & creative spaces"],
+  ]),
+  ...subs("wellness-calm", [
+    ["spas-massage", "Spas & massage"],
+    ["yoga-meditation", "Yoga & meditation"],
+    ["sound-baths-breathwork", "Sound baths & breathwork"],
+    ["quiet-retreats-nature-escapes", "Quiet retreats & nature escapes"],
+  ]),
+  ...subs("street-life", [
+    ["markets-vendors", "Markets & vendors"],
+    ["neighborhood-walks", "Neighbourhood walks"],
+    ["local-hangout-spots", "Local hangout spots"],
+  ]),
+  ...subs("events-live-shows", [
+    ["concerts-festivals", "Concerts & festivals"],
+    ["comedy-theatre", "Comedy & theatre"],
+    ["sports-watch-parties", "Sports & watch parties"],
+  ]),
+  ...subs("water-activity", [
+    ["boats-sailing", "Boats & sailing"],
+    ["swimming-snorkeling", "Swimming & snorkeling"],
+    ["watersports-adventure", "Watersports & adventure"],
+  ]),
+  ...subs("fitness-movement", [
+    ["run-clubs-group-workouts", "Run clubs & group workouts"],
+    ["gym-classes-studios", "Gym classes & studios"],
+    ["sports-pickup-games", "Sports & pickup games"],
+  ]),
+  ...subs("games-social", [
+    ["game-nights-board-games", "Game nights & board games"],
+    ["karaoke-trivia", "Karaoke & trivia"],
+    ["arcades-pool-halls", "Arcades & pool halls"],
+  ]),
+  ...subs("fandom-subculture", [
+    ["anime-manga", "Anime & manga"],
+    ["gaming-cosplay", "Gaming & cosplay"],
+    ["conventions-meetups", "Conventions & meetups"],
+  ]),
+  ...subs("faith-spirituality", [
+    ["services-worship-nights", "Services & worship nights"],
+    ["fellowship-socials", "Fellowship & socials"],
+    ["retreats-quiet-gatherings", "Retreats & quiet gatherings"],
+  ]),
+  ...subs("books-ideas", [
+    ["book-clubs-reading-rooms", "Book clubs & reading rooms"],
+    ["talks-workshops", "Talks & workshops"],
+    ["writing-poetry-nights", "Writing & poetry nights"],
+  ]),
+  ...subs("fashion-style", [
+    ["fashion-shows-runways", "Fashion shows & runways"],
+    ["design-studios-workshops", "Design studios & workshops"],
+    ["thrift-style-markets", "Thrift & style markets"],
+  ]),
 ];
+
+/** UK spelling for API labels that use the US one, until the API is renamed. */
+export const LABEL_OVERRIDES: Record<string, string> = {
+  "historic-neighborhoods-landmarks": "Historic neighbourhoods & landmarks",
+  "neighborhood-walks": "Neighbourhood walks",
+};
 
 /** The categories this guest's taste profile puts first. */
 export const FOR_YOU_CATEGORY_SLUGS = [
