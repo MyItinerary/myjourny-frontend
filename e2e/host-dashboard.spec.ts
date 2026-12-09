@@ -257,7 +257,7 @@ test.describe("host bookings", () => {
 
   test("lists the guide's paid bookings and opens one with the guest's phone", async ({ page }) => {
     await openAsGuide(page, "/host/dashboard/bookings", {
-      "GET /bookings/guide": (r) => r.fulfill({ json: [BOOKING, ABANDONED] }),
+      "GET /bookings/guide": (r) => r.fulfill({ json: { items: [BOOKING, ABANDONED], total: 2, limit: 20, page: 1, has_more: false } }),
     });
 
     await expect(page.getByText("1 booking", { exact: true })).toBeVisible();

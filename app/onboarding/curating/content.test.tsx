@@ -63,6 +63,19 @@ describe("CuratingContent", () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"), { timeout: 2000 });
   }, 15_000);
 
+  it("goes back to the results page that sent them to the quiz, with its filters", async () => {
+    window.sessionStorage.setItem("myjourny:quiz-return", "/categories/local-food-drinks?subcategory=street-food-markets");
+    server.use(http.put(apiUrl("/profile/me"), () => HttpResponse.json({ message: "ok" })));
+
+    renderPage();
+
+    await waitFor(
+      () => expect(router.replace).toHaveBeenCalledWith("/categories/local-food-drinks?subcategory=street-food-markets"),
+      { timeout: 7000 },
+    );
+    expect(window.sessionStorage.getItem("myjourny:quiz-return")).toBeNull();
+  }, 10_000);
+
   it("still goes home when the save fails", async () => {
     server.use(http.put(apiUrl("/profile/me"), () => HttpResponse.json({ message: "nope" }, { status: 500 })));
 

@@ -7,7 +7,9 @@ import {
   EXPERIENCE_CATEGORIES,
   FOR_YOU_CATEGORY_SLUGS,
   GENRE_CATEGORY_SLUGS,
+  LABEL_OVERRIDES,
   ROW_CATEGORIES,
+  SHOW_SUBCATEGORIES_WITHOUT_QUIZ,
   SUBCATEGORIES,
 } from "./filter-catalog";
 
@@ -27,11 +29,34 @@ describe("filter catalogue", () => {
     expect(ROW_CATEGORIES.slice(0, 4).map((c) => c.kind)).toEqual(["experiences", "events", "experiences", "events"]);
   });
 
-  it("only nests subcategories under categories that exist", () => {
+  it("only nests subcategories under experience categories that exist", () => {
     expect(unique(SUBCATEGORIES.map((s) => s.slug))).toBe(true);
     for (const sub of SUBCATEGORIES) {
-      expect(ALL_CATEGORIES.some((c) => c.slug === sub.parentSlug)).toBe(true);
+      expect(EXPERIENCE_CATEGORIES.some((c) => c.slug === sub.parentSlug)).toBe(true);
     }
+  });
+
+  it("gives every experience category its subcategories", () => {
+    for (const category of EXPERIENCE_CATEGORIES) {
+      expect(SUBCATEGORIES.filter((s) => s.parentSlug === category.slug).length, category.slug).toBeGreaterThanOrEqual(3);
+    }
+    expect(SUBCATEGORIES.filter((s) => s.parentSlug === "wellness-calm").map((s) => s.label)).toEqual([
+      "Spas & massage",
+      "Yoga & meditation",
+      "Sound baths & breathwork",
+      "Quiet retreats & nature escapes",
+    ]);
+  });
+
+  it("spells neighbourhood the UK way, in the catalogue and over the API's labels", () => {
+    const labels = [...SUBCATEGORIES.map((s) => s.label), ...Object.values(LABEL_OVERRIDES)];
+    expect(labels.some((l) => /neighborhood/i.test(l))).toBe(false);
+    expect(labels).toContain("Historic neighbourhoods & landmarks");
+    expect(labels).toContain("Neighbourhood walks");
+  });
+
+  it("hides subcategories from people who haven't taken the taste quiz", () => {
+    expect(SHOW_SUBCATEGORIES_WITHOUT_QUIZ).toBe(false);
   });
 
   it("points For you and Genre at real categories", () => {

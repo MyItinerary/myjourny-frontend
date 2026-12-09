@@ -52,7 +52,7 @@ describe("the table", () => {
 
   it("is empty with no bookings, and offers no Requests filter outside the preview", async () => {
     nav.preview = null;
-    server.use(http.get(apiUrl("/bookings/guide"), () => HttpResponse.json([])));
+    server.use(http.get(apiUrl("/bookings/guide"), () => HttpResponse.json({ items: [], total: 0, limit: 20, page: 1, has_more: false })));
     vi.useRealTimers();
     const result = render();
     expect(result.current.loading).toBe(true);
@@ -65,7 +65,60 @@ describe("the table", () => {
   });
 });
 
+const PAGE_TWO_ID = "ab12cd34-0000-4000-8000-000000000002";
+const guideBooking = (id: string, name: string) => ({
+  id, status: "confirmed", payment_status: "paid", payout_status: "pending", experience_id: "exp-1",
+  experience_title: "Lagoon kayak", requested_datetime: "2099-03-07T07:30:00", party_size: 1, price_total: "10000.00",
+  guide_earnings_amount: "8500.00", line_items: [], guest: { name, avatar_url: null, phone: null }, created_at: "2026-11-01T10:00:00",
+});
+/** Real bookings, one per page: Amaka on page 1, Tobi on page 2 (or a 500 there). Returns the pages asked for. */
+function serveTwoPages({ pageTwoFails = false } = {}) {
+  nav.preview = null;
+  vi.useRealTimers();
+  const requested: string[] = [];
+  server.use(http.get(apiUrl("/bookings/guide"), ({ request }) => {
+    const page = new URL(request.url).searchParams.get("page") ?? "1";
+    requested.push(page);
+    if (page !== "1" && pageTwoFails) return HttpResponse.json({ detail: "Unavailable" }, { status: 500 });
+    const item = page === "1" ? guideBooking("ab12cd34-0000-4000-8000-000000000001", "Amaka Eze") : guideBooking(PAGE_TWO_ID, "Tobi Ade");
+    return HttpResponse.json({ items: [item], total: 2, limit: 1, page: Number(page), has_more: page === "1" });
+  }));
+  return requested;
+}
+
+describe("bookings past the first page", () => {
+  it("opens a linked booking that is on a later page", async () => {
+    const requested = serveTwoPages();
+    nav.booking = PAGE_TWO_ID;
+    const result = render();
+    await waitFor(() => expect(result.current.detail?.booking.name).toBe("Tobi Ade"));
+    expect(requested).toEqual(["1", "2"]);
+  });
+
+  it("stops loading on its own when a later page fails", async () => {
+    const requested = serveTwoPages({ pageTwoFails: true });
+    const result = render();
+    await waitFor(() => expect(names(result)).toEqual(["Amaka Eze"]));
+    act(() => result.current.onQuery("Tobi"));
+    await waitFor(() => expect(requested.filter((p) => p === "2").length).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 3000));
+    // One try plus the query's own retry, and no more.
+    expect(requested.filter((p) => p === "2").length).toBeLessThanOrEqual(2);
+  }, 10000);
+});
+
 describe("search and filters", () => {
+  it("loads every page while a search is on, so it finds bookings not loaded yet", async () => {
+    const requested = serveTwoPages();
+    const result = render();
+    await waitFor(() => expect(names(result)).toEqual(["Amaka Eze"]));
+    expect(requested).toEqual(["1"]);
+
+    act(() => result.current.onQuery("Tobi"));
+    await waitFor(() => expect(names(result)).toEqual(["Tobi Ade"]));
+    expect(requested).toEqual(["1", "2"]);
+  });
+
   it("searches by guest or reference", () => {
     const result = render();
     act(() => result.current.onQuery("mj-4488"));

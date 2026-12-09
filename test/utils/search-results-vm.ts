@@ -23,6 +23,8 @@ export function buildResultsVm(
   return {
     heading: "Things to do in Lagos",
     countLabel: "(50 results)",
+    focus: null,
+    pageCategory: null,
     total: 50,
     footerLabel: "Show 50 results",
     items: [],
@@ -50,6 +52,8 @@ export function buildResultsVm(
     priceQuickRanges: PRICE_QUICK_RANGES,
     priceCeiling: PRICE_CEILING,
     toggleCategory: vi.fn(),
+    changeCategory: vi.fn(),
+    rememberForQuiz: vi.fn(),
     toggleSubcategory: vi.fn(),
     toggleType: vi.fn(),
     toggleDropdown: vi.fn(),
