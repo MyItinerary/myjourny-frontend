@@ -8,6 +8,7 @@ import type {
   PaystackRecipientInput,
   PaystackRecipientResponse,
   PayoutAccountStatus,
+  PayoutProviders,
   ResolvedBankAccount,
   StripeOnboardingResponse,
 } from "./payouts.types";
@@ -16,17 +17,58 @@ export const payoutAccountKey = ["guide", "payout-account"] as const;
 export const payoutHistoryKey = ["guide", "payouts"] as const;
 export const paystackBanksKey = ["payment", "paystack", "banks", "nigeria", "NGN"] as const;
 
-export function usePayoutAccount(enabled = true) {
+/** How often, and how many times, the page Stripe sends a host back to asks
+ * whether Stripe has confirmed them: about a minute in all. itin asks Stripe
+ * itself on each request, so this only covers Stripe's own short delay. */
+export const STRIPE_CHECK_INTERVAL = 3000;
+export const STRIPE_CHECKS = 20;
+
+/** Each provider's own status. Servers from before itin#152 only send the
+ * combined fields, where Paystack hides Stripe when a host has both. */
+export function payoutProviders(account: PayoutAccountStatus): PayoutProviders {
+  const stripe = account.stripe ?? {
+    connected: account.provider === "stripe" && account.connected,
+    onboarding_completed: account.provider === "stripe" && account.onboarding_completed,
+  };
+  return {
+    paystack: account.paystack ?? { connected: account.provider === "paystack" && account.connected },
+    stripe: { connected: stripe.connected, ready: stripe.connected && stripe.onboarding_completed },
+  };
+}
+
+/** When to ask again: only while Stripe hasn't confirmed an account the host
+ * has started, and only for the first STRIPE_CHECKS loads. */
+export function stripeCheckInterval(account: PayoutAccountStatus | undefined, loads: number): number | false {
+  if (!account || loads >= STRIPE_CHECKS) return false;
+  const { stripe } = payoutProviders(account);
+  return stripe.connected && !stripe.ready ? STRIPE_CHECK_INTERVAL : false;
+}
+
+/** `awaitStripe`: keep asking, for about a minute, while Stripe hasn't
+ * confirmed an account the host has just finished. Only the return page sets it. */
+export function usePayoutAccount(enabled = true, awaitStripe = false) {
   return useQuery({
     queryKey: payoutAccountKey,
     queryFn: async () => (await apiClient.get<PayoutAccountStatus>("/guide/payout-account")).data,
     enabled,
     refetchOnWindowFocus: true,
-    refetchInterval: (query) => {
-      const account = query.state.data;
-      return account?.provider === "stripe" && account.connected && !account.onboarding_completed ? 2000 : false;
-    },
+    refetchInterval: (query) => (awaitStripe ? stripeCheckInterval(query.state.data, query.state.dataUpdateCount) : false),
   });
+}
+
+/** How many times the payout account has loaded, to tell when the return page has stopped waiting. */
+export function usePayoutAccountLoads() {
+  return useQueryClient().getQueryState(payoutAccountKey)?.dataUpdateCount ?? 0;
+}
+
+/** Only ever leave for Stripe's own onboarding pages. */
+export function isStripeUrl(value: string) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && (url.hostname === "stripe.com" || url.hostname.endsWith(".stripe.com"));
+  } catch {
+    return false;
+  }
 }
 
 export function useHostPayoutHistory(enabled = true) {

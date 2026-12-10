@@ -20,9 +20,12 @@ const payoutMocks = vi.hoisted(() => ({
   stripe: vi.fn(),
   refetch: vi.fn(),
   refetchBanks: vi.fn(),
+  account: { connected: false, provider: null, onboarding_completed: false } as Record<string, unknown>,
 }));
-vi.mock("../model/payouts-data", () => ({
-  usePayoutAccount: () => ({ data: { connected: false, provider: null, onboarding_completed: false }, isPending: false, isError: false, refetch: payoutMocks.refetch }),
+vi.mock("../model/payouts-data", async (importOriginal) => ({
+  payoutProviders: (await importOriginal<typeof import("../model/payouts-data")>()).payoutProviders,
+  isStripeUrl: (await importOriginal<typeof import("../model/payouts-data")>()).isStripeUrl,
+  usePayoutAccount: () => ({ data: payoutMocks.account, isPending: false, isError: false, refetch: payoutMocks.refetch }),
   usePaystackBanks: () => ({ data: [{ name: "Example Bank", code: "000" }], isPending: false, isError: false, refetch: payoutMocks.refetchBanks }),
   useHostPayoutHistory: () => ({ data: [], isPending: false, isError: false }),
   useResolvePaystackAccount: () => ({ isPending: false, mutate: payoutMocks.resolve }),
@@ -36,6 +39,7 @@ beforeEach(() => {
   nav.query = "preview=full";
   nav.user = { id: "guide-1", fullName: "Tunde Bakare", email: "tunde.bakare@gmail.com" };
   nav.push.mockReset();
+  payoutMocks.account = { connected: false, provider: null, onboarding_completed: false };
   payoutMocks.resolve.mockClear();
   payoutMocks.save.mockClear();
   payoutMocks.stripe.mockClear();
@@ -91,7 +95,7 @@ describe("a host who has finished setting up", () => {
     const { current } = render();
     expect(current.pane).toBe("payouts");
     expect(current.rows).toEqual([]);
-    expect(current.payouts?.account).toEqual({ connected: false, provider: null, onboardingCompleted: false });
+    expect(current.payouts?.account).toEqual({ paystackConnected: false, stripeConnected: false, stripeReady: false });
     expect(current.payouts?.banks).toEqual([{ name: "Example Bank", code: "000" }]);
     act(() => current.payouts!.onRetryBanks());
     expect(payoutMocks.refetchBanks).toHaveBeenCalled();
@@ -140,6 +144,15 @@ describe("a host who has finished setting up", () => {
 });
 
 describe("Stripe onboarding", () => {
+  it("shows an unfinished Stripe account even when a Naira account is connected", () => {
+    nav.query = "preview=full&pane=payouts";
+    payoutMocks.account = {
+      connected: true, provider: "paystack", onboarding_completed: true,
+      paystack: { connected: true }, stripe: { connected: true, onboarding_completed: false },
+    };
+    expect(render().current.payouts?.account).toEqual({ paystackConnected: true, stripeConnected: true, stripeReady: false });
+  });
+
   it("doesn't follow an onboarding link that isn't Stripe's", () => {
     const before = window.location.href;
     payoutMocks.stripe.mockImplementationOnce((_id: string, options: { onSuccess: (v: { account_url: string }) => void }) =>

@@ -1,8 +1,8 @@
 "use client";
 
-import { HostPayoutOnboardingView, useHostPayoutOnboardingViewModel } from "@/features/host-portal";
+import { HostPayoutOnboardingView, type StripeLanding, useHostPayoutOnboardingViewModel } from "@/features/host-portal";
 
-export function GuidePayoutOnboardingContent() {
-  const vm = useHostPayoutOnboardingViewModel();
+export function GuidePayoutOnboardingContent({ landing }: { landing: StripeLanding }) {
+  const vm = useHostPayoutOnboardingViewModel(landing);
   return <HostPayoutOnboardingView vm={vm} />;
 }
