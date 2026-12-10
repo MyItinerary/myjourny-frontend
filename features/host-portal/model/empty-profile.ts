@@ -77,13 +77,6 @@ export function emptyProfile(user: { fullName: string | null; email: string | nu
         row("Where you are signed in", "This device", "See all"),
       ],
     },
-    notifications: [
-      { label: "Someone asks to book", channels: [true, true, true, true] },
-      { label: "A guest cancels", channels: [true, true, true, true] },
-      { label: "Money lands in your account", channels: [true, false, true, false] },
-      { label: "A review comes in", channels: [false, false, true, true] },
-      { label: "Tips and things we have changed", channels: [false, false, true, false] },
-    ],
     statements: [{ year: "This year, so far", sub: "Nothing earned yet" }],
     documents: [
       { name: "National identity number", sub: "Not sent yet", checked: false, action: "Upload" },

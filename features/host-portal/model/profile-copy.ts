@@ -23,10 +23,10 @@ export const PANE_COPY: Record<ProfilePaneKey, { title: string; sub: string }> =
   security: { title: "Login and security", sub: "How you get in, and where you are currently signed in." },
 };
 
-export const NOTIFICATION_CHANNELS = ["WhatsApp", "SMS", "Email", "Push"] as const;
+export const NOTIFICATION_CHANNELS = ["Email", "Push", "In-app"] as const;
 
 export const NOTIFICATION_NOTE =
-  "Booking requests always go to WhatsApp. That one cannot be turned off, since a missed request costs you the booking.";
+  "Booking confirmations and cancellation or refund updates are always on so you do not miss important booking changes.";
 
 
 /** What the "Close your account" card says, given what's still in the way. */
