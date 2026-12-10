@@ -271,6 +271,54 @@ test.describe("host bookings", () => {
     await expect(panel.getByRole("button", { name: "Report a no show" })).toHaveCount(0);
   });
 
+  const hoursFromNow = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString().slice(0, 19);
+
+  test("cancels a paid booking with a reason, and says MyJourny refunds the guest", async ({ page }) => {
+    const later = { ...BOOKING, requested_datetime: hoursFromNow(72) };
+    let sent: unknown = null;
+    await openAsGuide(page, "/host/dashboard/bookings", {
+      "GET /bookings/guide": (r) => r.fulfill({ json: { items: [later], total: 1, limit: 20, page: 1, has_more: false } }),
+      "POST /bookings/guide/ab12cd34-0000-4000-8000-000000000001/cancel": (r) => {
+        sent = r.request().postDataJSON();
+        return r.fulfill({ json: { booking_status: "confirmed", request: { id: "r1" } } });
+      },
+    });
+
+    await page.getByRole("row", { name: /Amaka Eze/ }).click();
+    const panel = page.getByRole("dialog");
+    await expect(panel.getByRole("button", { name: "Mark as complete" })).toHaveCount(0);
+    await panel.getByRole("button", { name: "Cancel booking" }).click();
+
+    const form = panel.getByRole("form", { name: "Cancel this booking" });
+    await expect(form.getByText("MyJourny refunds Amaka Eze in full and lets them know. You won't be paid for this booking.")).toBeVisible();
+    await expect(form.getByRole("button", { name: "Cancel the booking" })).toBeDisabled();
+    await form.getByLabel("Why are you cancelling?").fill("The boat is being repaired that week");
+    await form.getByRole("button", { name: "Cancel the booking" }).click();
+
+    await expect(page.getByText("Cancelled. MyJourny will refund Amaka Eze in full and let them know.")).toBeVisible();
+    expect(sent).toEqual({ reason: "The boat is being repaired that week" });
+  });
+
+  test("marks a session that has started as complete", async ({ page }) => {
+    const started = { ...BOOKING, requested_datetime: hoursFromNow(-2) };
+    let sent: unknown = null;
+    await openAsGuide(page, "/host/dashboard/bookings", {
+      "GET /bookings/guide": (r) => r.fulfill({ json: { items: [started], total: 1, limit: 20, page: 1, has_more: false } }),
+      "PATCH /bookings/guide/ab12cd34-0000-4000-8000-000000000001": (r) => {
+        sent = r.request().postDataJSON();
+        return r.fulfill({ json: { ...started, status: "completed" } });
+      },
+    });
+
+    await page.getByRole("row", { name: /Amaka Eze/ }).click();
+    const panel = page.getByRole("dialog");
+    await expect(panel.getByRole("button", { name: "Cancel booking" })).toHaveCount(0);
+    await panel.getByRole("button", { name: "Mark as complete" }).click();
+
+    await expect(page.getByText("Amaka Eze's booking is marked as complete.")).toBeVisible();
+    expect(sent).toEqual({ status: "completed" });
+  });
+
   // The session's local date today, as the browser sees it.
   const todayAt = (time: string) => {
     const d = new Date();

@@ -64,6 +64,14 @@ describe("toHostBooking", () => {
     expect(toHostBooking(booking({ status: "completed", payout_status: "paid" }), TODAY).status).toBe("Paid out");
   });
 
+  it("shows a booking with an open cancellation as cancelling, and knows the session times", () => {
+    const b = toHostBooking(booking({ cancellation_requested_at: "2026-09-18T10:00:00", session_end_at: "2026-09-20T10:30:00" }), TODAY);
+    expect(b).toMatchObject({ status: "Cancelling", cancelling: true, paid: true });
+    expect(b.startsAt).toBe(Date.UTC(2026, 8, 20, 7, 30));
+    expect(b.endsAt).toBe(Date.UTC(2026, 8, 20, 10, 30));
+    expect(toHostBooking(booking({ requested_datetime: null }), TODAY).startsAt).toBeNull();
+  });
+
   it("shows a scanned-in guest as checked in, and a reported one as a no show", () => {
     expect(toHostBooking(booking({ checked_in_at: "2026-09-20T07:20:00" }), TODAY)).toMatchObject({ status: "Checked in", checkedIn: true, noShow: false, tab: "Upcoming" });
     expect(toHostBooking(booking({ no_show_at: "2026-09-20T08:00:00" }), TODAY)).toMatchObject({ status: "No show", noShow: true });

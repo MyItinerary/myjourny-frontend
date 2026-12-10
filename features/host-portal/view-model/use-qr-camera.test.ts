@@ -23,6 +23,10 @@ function mountVideo(result: { current: ReturnType<typeof useQrCamera> }) {
 }
 
 beforeEach(() => {
+  // Frames as fast as the event loop allows, so frame-counting tests don't
+  // depend on how busy the machine is.
+  vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => setTimeout(() => cb(0), 0) as unknown as number);
+  vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => clearTimeout(id));
   decode.mockReset();
   stopTrack.mockReset();
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({

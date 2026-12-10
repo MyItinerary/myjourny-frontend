@@ -3,6 +3,13 @@ import type { BookingStatusLabel, BookingTab, BookingWhen, HostBooking } from ".
 import type { GuideBooking } from "./guide-bookings.types";
 import { formatNaira } from "./money";
 
+/** itin's naive UTC times ("2026-12-10T08:00:00") as ms. */
+const utcMs = (value?: string | null) => {
+  if (!value) return null;
+  const ms = Date.parse(/[zZ]|[+-]\d\d:\d\d$/.test(value) ? value : `${value}Z`);
+  return Number.isNaN(ms) ? null : ms;
+};
+
 const amount = (value?: string | number | null) => (value == null || value === "" ? 0 : Number(value));
 
 /** The reference guests see on their booking and emails: the first 8 of its id. */
@@ -19,6 +26,7 @@ function tabOf(b: GuideBooking): BookingTab {
 
 function statusOf(b: GuideBooking, tab: BookingTab): BookingStatusLabel {
   if (tab === "Cancelled") return b.cancelled_by === "guest" ? "Cancelled by guest" : "Cancelled";
+  if (b.cancellation_requested_at) return "Cancelling";
   if (b.no_show_at) return "No show";
   if (tab === "Completed") return b.payout_status === "paid" ? "Paid out" : "Completed";
   return b.checked_in_at ? "Checked in" : "Confirmed";
@@ -77,6 +85,10 @@ export function toHostBooking(b: GuideBooking, today: string): HostBooking {
     net: formatNaira(net),
     status,
     checkedIn: !!b.checked_in_at,
+    cancelling: !!b.cancellation_requested_at,
+    paid: b.payment_status !== "unpaid",
+    startsAt: utcMs(b.requested_datetime),
+    endsAt: utcMs(b.session_end_at),
     noShow: !!b.no_show_at,
     isRequest: false,
     deadline: null,

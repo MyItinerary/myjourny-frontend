@@ -264,3 +264,85 @@ describe("checking in and no-shows on real bookings", () => {
     expect(asked).toBe("DELETE");
   });
 });
+
+describe("completing and cancelling real bookings", () => {
+  const ID = "ab12cd34-0000-4000-8000-000000000001";
+  // These compare against the real clock, so switch it back before building times.
+  beforeEach(() => vi.useRealTimers());
+  function serve(over: Record<string, unknown>) {
+    nav.preview = null;
+    vi.useRealTimers();
+    const item = { ...guideBooking(ID, "Amaka Eze"), ...over };
+    server.use(http.get(apiUrl("/bookings/guide"), () => HttpResponse.json({ items: [item], total: 1, limit: 20, page: 1, has_more: false })));
+  }
+  async function opened() {
+    const result = render();
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
+    act(() => result.current.onOpen(ID));
+    return result;
+  }
+  const hoursFromNow = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString().slice(0, 19);
+
+  it("offers to cancel before the session, and to complete only after it starts", async () => {
+    serve({ requested_datetime: hoursFromNow(48) });
+    const before = await opened();
+    expect(before.current.detail).toMatchObject({ canCancel: true, canComplete: false });
+  });
+
+  it("marks a started session complete", async () => {
+    serve({ requested_datetime: hoursFromNow(-3) });
+    let sent: unknown = null;
+    server.use(http.patch(apiUrl(`/bookings/guide/${ID}`), async ({ request }) => ((sent = await request.json()), HttpResponse.json(guideBooking(ID, "Amaka Eze")))));
+    const result = await opened();
+    expect(result.current.detail).toMatchObject({ canCancel: false, canComplete: true });
+    act(() => result.current.onComplete());
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Amaka Eze's booking is marked as complete."));
+    expect(sent).toEqual({ status: "completed" });
+  });
+
+  it("cancels a paid booking with a reason and says MyJourny refunds the guest", async () => {
+    serve({ requested_datetime: hoursFromNow(48) });
+    let sent: unknown = null;
+    server.use(
+      http.post(apiUrl(`/bookings/guide/${ID}/cancel`), async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ booking_status: "confirmed", request: { id: "r1" } });
+      }),
+    );
+    const result = await opened();
+    act(() => result.current.onStartCancel());
+    expect(result.current.detail!.cancel).toMatchObject({ canConfirm: false, note: expect.stringMatching(/refunds Amaka Eze in full/) });
+    act(() => result.current.onCancelReason("  The boat is being repaired  "));
+    expect(result.current.detail!.cancel!.canConfirm).toBe(true);
+    act(() => result.current.onConfirmCancel());
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cancelled. MyJourny will refund Amaka Eze in full and let them know."));
+    expect(sent).toEqual({ reason: "The boat is being repaired" });
+    expect(result.current.detail!.cancel).toBeNull();
+  });
+
+  it("keeps the form open and says why itin refused", async () => {
+    serve({ requested_datetime: hoursFromNow(48) });
+    server.use(http.post(apiUrl(`/bookings/guide/${ID}/cancel`), () => HttpResponse.json({ detail: "There's already an open request for this booking" }, { status: 409 })));
+    const result = await opened();
+    act(() => result.current.onStartCancel());
+    act(() => result.current.onCancelReason("Boat repairs"));
+    act(() => result.current.onConfirmCancel());
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("There's already an open request for this booking"));
+    expect(result.current.detail!.cancel).not.toBeNull();
+    act(() => result.current.onKeepBooking());
+    expect(result.current.detail!.cancel).toBeNull();
+  });
+
+  it("shows a booking waiting on MyJourny's refund as cancelling, with nothing to do", async () => {
+    serve({ requested_datetime: hoursFromNow(48), cancellation_requested_at: "2026-12-09T10:00:00" });
+    const result = await opened();
+    expect(result.current.detail).toMatchObject({ canCancel: false, canComplete: false, chip: "In review" });
+    expect(result.current.detail!.booking.status).toBe("Cancelling");
+  });
+
+  it("nothing to complete or cancel in the design preview", () => {
+    const result = render();
+    act(() => result.current.onOpen("b3"));
+    expect(result.current.detail).toMatchObject({ canComplete: false, canCancel: false });
+  });
+});

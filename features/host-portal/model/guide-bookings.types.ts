@@ -18,6 +18,10 @@ export type GuideBooking = {
   cancelled_by?: string | null;
   /** When the guide scanned them in, and when they reported a no-show. */
   checked_in_at?: string | null;
+  /** When the session ends (UTC, no zone suffix). */
+  session_end_at?: string | null;
+  /** When an open cancellation request was made, while MyJourny decides the refund. */
+  cancellation_requested_at?: string | null;
   no_show_at?: string | null;
   line_items?: { label: string; quantity: number }[];
   guest?: { name?: string | null; avatar_url?: string | null; phone?: string | null } | null;
