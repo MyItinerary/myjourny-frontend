@@ -77,6 +77,29 @@ describe("PayoutsSection", () => {
     consoleError.mockRestore();
   });
 
+  it("shows Naira and Stripe on their own: a Naira account doesn't make Stripe look ready", async () => {
+    const props = payouts({ account: { paystackConnected: true, stripeConnected: true, stripeReady: false } });
+    const { user } = renderWithProviders(<PayoutsSection payouts={props} />);
+
+    expect(screen.getByText("Paystack account connected")).toBeInTheDocument();
+    expect(screen.getByText("Ready for Naira payouts")).toBeInTheDocument();
+    expect(screen.getByText("Setup pending")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change bank account" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Continue Stripe setup" }));
+    expect(props.onStripeSetup).toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Check status" }));
+    expect(props.onRefreshAccount).toHaveBeenCalled();
+  });
+
+  it("marks a finished Stripe account ready and stops offering setup", () => {
+    renderWithProviders(<PayoutsSection payouts={payouts({ account: { paystackConnected: false, stripeConnected: true, stripeReady: true } })} />);
+
+    expect(screen.getByText("Ready for payouts")).toBeInTheDocument();
+    expect(screen.queryByText("Paystack account connected")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Stripe/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Check status" })).not.toBeInTheDocument();
+  });
+
   it("shows payout history and an empty state", () => {
     const { rerender } = renderWithProviders(<PayoutsSection payouts={payouts()} />);
     expect(screen.getByText("No payouts have been recorded yet.")).toBeInTheDocument();

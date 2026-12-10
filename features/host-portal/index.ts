@@ -28,7 +28,7 @@ export { HostEarningsView } from "./view/host-earnings-view";
 export type { HostProfileViewModel } from "./view-model/use-host-profile-view-model";
 export { useHostProfileViewModel } from "./view-model/use-host-profile-view-model";
 export { HostProfileView } from "./view/host-profile-view";
-export type { HostPayoutOnboardingViewModel } from "./view-model/use-host-payout-onboarding-view-model";
+export type { HostPayoutOnboardingViewModel, StripeLanding } from "./view-model/use-host-payout-onboarding-view-model";
 export { useHostPayoutOnboardingViewModel } from "./view-model/use-host-payout-onboarding-view-model";
 export { HostPayoutOnboardingView } from "./view/host-payout-onboarding-view";
 export type { HostHelpViewModel } from "./view-model/use-host-help-view-model";

@@ -7,10 +7,16 @@ import { server } from "@/test/msw/server";
 import { renderHookWithProviders } from "@/test/utils/render";
 
 import {
+  isStripeUrl,
+  payoutProviders,
+  STRIPE_CHECK_INTERVAL,
+  STRIPE_CHECKS,
+  stripeCheckInterval,
   useCreateStripeOnboarding,
   useHostPayoutHistory,
   usePaystackBanks,
   usePayoutAccount,
+  usePayoutAccountLoads,
   useResolvePaystackAccount,
   useSavePaystackRecipient,
 } from "./payouts-data";
@@ -97,5 +103,80 @@ describe("payout queries", () => {
     await act(() => result.current.mutateAsync("guide-1"));
     expect(body).toEqual({ account_type: "guide", target_id: "guide-1" });
     await waitFor(() => expect(result.current.data?.account_url).toBe("https://connect.stripe.com/onboarding"));
+  });
+});
+
+describe("payoutProviders", () => {
+  it("reads each provider on its own when itin sends them", () => {
+    expect(payoutProviders({
+      connected: true, provider: "paystack", onboarding_completed: true,
+      paystack: { connected: true }, stripe: { connected: true, onboarding_completed: false },
+    })).toEqual({ paystack: { connected: true }, stripe: { connected: true, ready: false } });
+  });
+
+  it("falls back to the combined fields on older servers", () => {
+    expect(payoutProviders({ connected: true, provider: "stripe", onboarding_completed: true }))
+      .toEqual({ paystack: { connected: false }, stripe: { connected: true, ready: true } });
+    expect(payoutProviders({ connected: true, provider: "paystack", onboarding_completed: true }))
+      .toEqual({ paystack: { connected: true }, stripe: { connected: false, ready: false } });
+    expect(payoutProviders({ connected: false, provider: null, onboarding_completed: false }))
+      .toEqual({ paystack: { connected: false }, stripe: { connected: false, ready: false } });
+  });
+
+  it("never calls a Stripe account ready that isn't connected", () => {
+    expect(payoutProviders({
+      connected: false, provider: null, onboarding_completed: false,
+      paystack: { connected: false }, stripe: { connected: false, onboarding_completed: true },
+    }).stripe.ready).toBe(false);
+  });
+});
+
+describe("stripeCheckInterval", () => {
+  const unfinished = {
+    connected: true, provider: "paystack" as const, onboarding_completed: true,
+    paystack: { connected: true }, stripe: { connected: true, onboarding_completed: false },
+  };
+
+  it("keeps asking while an unfinished Stripe account waits, even behind a Paystack account", () => {
+    expect(stripeCheckInterval(unfinished, 1)).toBe(STRIPE_CHECK_INTERVAL);
+  });
+
+  it("gives up after about a minute", () => {
+    expect(STRIPE_CHECK_INTERVAL * STRIPE_CHECKS).toBeLessThanOrEqual(60_000);
+    expect(stripeCheckInterval(unfinished, STRIPE_CHECKS - 1)).toBe(STRIPE_CHECK_INTERVAL);
+    expect(stripeCheckInterval(unfinished, STRIPE_CHECKS)).toBe(false);
+  });
+
+  it("stops once Stripe is ready, and never asks without a Stripe account", () => {
+    expect(stripeCheckInterval({ ...unfinished, stripe: { connected: true, onboarding_completed: true } }, 1)).toBe(false);
+    expect(stripeCheckInterval({ ...unfinished, stripe: { connected: false, onboarding_completed: false } }, 1)).toBe(false);
+    expect(stripeCheckInterval(undefined, 0)).toBe(false);
+  });
+});
+
+describe("usePayoutAccount polling", () => {
+  it("asks once, without polling, outside the Stripe return page", async () => {
+    let reads = 0;
+    server.use(http.get(apiUrl("/guide/payout-account"), () => {
+      reads += 1;
+      return HttpResponse.json({ connected: true, provider: "stripe", onboarding_completed: false, stripe: { connected: true, onboarding_completed: false } });
+    }));
+    const { result } = renderHookWithProviders(() => ({ account: usePayoutAccount(), loads: usePayoutAccountLoads() }));
+
+    await waitFor(() => expect(result.current.account.data).toBeDefined());
+    expect(result.current.loads).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(reads).toBe(1);
+  });
+});
+
+describe("isStripeUrl", () => {
+  it("accepts only https links on stripe.com", () => {
+    expect(isStripeUrl("https://connect.stripe.com/setup/e/acct_1")).toBe(true);
+    expect(isStripeUrl("https://stripe.com/x")).toBe(true);
+    expect(isStripeUrl("http://connect.stripe.com/x")).toBe(false);
+    expect(isStripeUrl("https://stripe.com.evil.test/x")).toBe(false);
+    expect(isStripeUrl("javascript:alert(1)")).toBe(false);
+    expect(isStripeUrl("not a url")).toBe(false);
   });
 });

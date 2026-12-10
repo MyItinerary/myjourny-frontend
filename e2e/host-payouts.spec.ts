@@ -2,7 +2,7 @@ import type { Page, Route } from "@playwright/test";
 
 import { expect, mockApi, test } from "./fixtures";
 
-async function openPayoutSettings(page: Page, handlers: Record<string, (route: Route) => unknown>) {
+async function openPayoutSettings(page: Page, handlers: Record<string, (route: Route) => unknown>, path = "/host/dashboard/profile?pane=payouts") {
   await page.addInitScript(() => {
     window.localStorage.setItem(
       "myjourny:auth",
@@ -20,8 +20,13 @@ async function openPayoutSettings(page: Page, handlers: Record<string, (route: R
     "GET /guide/payouts": (route) => route.fulfill({ json: [] }),
     ...handlers,
   });
-  await page.goto("/host/dashboard/profile?pane=payouts");
+  await page.goto(path);
 }
+
+const nairaWithUnfinishedStripe = {
+  connected: true, provider: "paystack", onboarding_completed: true,
+  paystack: { connected: true }, stripe: { connected: true, onboarding_completed: false },
+};
 
 test.describe("guide payout settings", () => {
   test("verifies and saves a Paystack bank account only after name confirmation", async ({ page }) => {
@@ -67,5 +72,53 @@ test.describe("guide payout settings", () => {
     await page.getByRole("button", { name: "Connect Stripe" }).click();
     await expect(page).toHaveURL("https://connect.stripe.com/onboarding/test");
     expect(connectBody).toEqual({ account_type: "guide", target_id: "guide-1" });
+  });
+
+  test("shows Naira and Stripe apart: a Naira host with unfinished Stripe can continue it", async ({ page }) => {
+    await openPayoutSettings(page, {
+      "GET /guide/payout-account": (route) => route.fulfill({ json: nairaWithUnfinishedStripe }),
+    });
+
+    await expect(page.getByText("Paystack account connected")).toBeVisible();
+    await expect(page.getByText("Ready for Naira payouts")).toBeVisible();
+    await expect(page.getByText("Setup pending")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Continue Stripe setup" })).toBeVisible();
+  });
+
+  test("an expired Stripe link sends the host straight into a new one", async ({ page }) => {
+    let links = 0;
+    await page.route("https://connect.stripe.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "Stripe test page" }));
+    await openPayoutSettings(
+      page,
+      {
+        "GET /guide/payout-account": (route) => route.fulfill({ json: nairaWithUnfinishedStripe }),
+        "POST /payment/connect-account": (route) => {
+          links += 1;
+          return route.fulfill({ json: { account_url: "https://connect.stripe.com/onboarding/again" } });
+        },
+      },
+      "/onboarding/guide",
+    );
+
+    await expect(page).toHaveURL("https://connect.stripe.com/onboarding/again");
+    expect(links).toBe(1);
+  });
+
+  test("back from Stripe, the host waits for confirmation, then sees Stripe ready", async ({ page }) => {
+    let reads = 0;
+    await openPayoutSettings(
+      page,
+      {
+        "GET /guide/payout-account": (route) => {
+          reads += 1;
+          const confirmed = reads > 1;
+          return route.fulfill({ json: { ...nairaWithUnfinishedStripe, stripe: { connected: true, onboarding_completed: confirmed } } });
+        },
+      },
+      "/onboarding/guide/success",
+    );
+
+    await expect(page.getByText("Stripe setup is being confirmed")).toBeVisible();
+    await expect(page.getByText("Stripe payouts are ready")).toBeVisible({ timeout: 10_000 });
   });
 });
