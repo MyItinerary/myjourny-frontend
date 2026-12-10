@@ -22,6 +22,7 @@ vi.mock("@/features/booking-messages", () => ({
   useMessagesSocket: (enabled: boolean) => state.socket(enabled),
   useMessageThreads: (...args: unknown[]) => (state.threads(...args), { data: { unread: state.unread } }),
 }));
+vi.mock("./use-preview-mode", () => ({ usePreviewMode: () => null }));
 
 const data = (overrides: Partial<HostSidebarData["host"]> = {}, counts = { listings: 0, bookings: 0 }): HostSidebarData => ({
   counts,

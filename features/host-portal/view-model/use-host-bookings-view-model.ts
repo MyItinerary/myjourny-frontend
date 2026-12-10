@@ -1,5 +1,5 @@
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -48,6 +48,9 @@ export type HostBookingsViewModel = {
   rows: BookingRow[];
   /** Waiting for the guide's bookings to load. */
   loading: boolean;
+  hasMore: boolean;
+  loadingMore: boolean;
+  onLoadMore: () => void;
   /** Nothing to show: no bookings yet, or the filters took them all away. */
   none: boolean;
   onShowEverything: () => void;
@@ -66,7 +69,7 @@ const NOT_CONNECTED = "This will work once your bookings are connected.";
 export function useHostBookingsViewModel(): HostBookingsViewModel {
   const preview = usePreviewMode();
   const today = useToday();
-  const { bookings, loading } = useHostBookings(preview, today);
+  const { bookings, loading, hasMore, loadingMore, loadMoreFailed, onLoadMore } = useHostBookings(preview, today);
   const sample = isSample(preview);
   // Every real booking is instant, so there are no requests to filter by.
   const statusOptions = sample ? BOOKING_STATUS_OPTIONS : BOOKING_STATUS_OPTIONS.filter((o) => o !== "Requests");
@@ -77,6 +80,13 @@ export function useHostBookingsViewModel(): HostBookingsViewModel {
 
   const shown = filterBookings(bookings, filters);
   const open = bookings.find((b) => b.id === openId) ?? null;
+
+  // Search and filters run on the bookings loaded so far, and a ?booking= link can point past the
+  // first page, so keep loading until everything is in. Stop if a page fails to load.
+  const needsMore = hasActiveBookingFilters(filters) || (openId !== null && open === null);
+  useEffect(() => {
+    if (needsMore && hasMore && !loadingMore && !loadMoreFailed) onLoadMore();
+  }, [needsMore, hasMore, loadingMore, loadMoreFailed, onLoadMore]);
 
   const group = (
     key: string,
@@ -105,7 +115,7 @@ export function useHostBookingsViewModel(): HostBookingsViewModel {
     header: { title: "Bookings", subtitle: bookingsSummary(bookings), actions: [] },
     query: filters.q,
     onQuery: (q) => setFilters((f) => ({ ...f, q })),
-    resultLine: bookingsResultLine(shown.length, bookings.length),
+    resultLine: bookingsResultLine(shown.length, bookings.length, hasMore),
     hasFilters: hasActiveBookingFilters(filters),
     onClearFilters: () => setFilters(NO_BOOKING_FILTERS),
     groups: [
@@ -117,6 +127,9 @@ export function useHostBookingsViewModel(): HostBookingsViewModel {
     scanHref: `${HOST_PORTAL_BASE}/bookings/scan`,
     rows: shown.map((booking) => ({ booking, chip: bookingChip(booking.status) })),
     loading,
+    hasMore,
+    loadingMore,
+    onLoadMore,
     none: !loading && shown.length === 0,
     onShowEverything: () => setFilters(NO_BOOKING_FILTERS),
     onOpen: setOpenId,
