@@ -11,9 +11,11 @@ import { useGuideBookings } from "./guide-bookings-api";
 describe("useGuideBookings", () => {
   it("loads the guide's bookings a page at a time", async () => {
     const requestedPages: string[] = [];
+    const paidOnly: (string | null)[] = [];
     server.use(http.get(apiUrl("/bookings/guide"), ({ request }) => {
       const page = new URL(request.url).searchParams.get("page") ?? "1";
       requestedPages.push(page);
+      paidOnly.push(new URL(request.url).searchParams.get("paid_only"));
       return HttpResponse.json({
         items: [{ id: page === "1" ? "b1" : "b2", status: "confirmed", payment_status: "paid" }],
         total: 2,
@@ -31,6 +33,8 @@ describe("useGuideBookings", () => {
     await waitFor(() => expect(result.current.data?.pages.map((page) => page.items[0].id)).toEqual(["b1", "b2"]));
     expect(result.current.hasNextPage).toBe(false);
     expect(requestedPages).toEqual(["1", "2"]);
+    // Abandoned checkouts are left out by itin, so every page holds real bookings.
+    expect(paidOnly).toEqual(["true", "true"]);
   });
 
   it("asks nothing until it is enabled", () => {

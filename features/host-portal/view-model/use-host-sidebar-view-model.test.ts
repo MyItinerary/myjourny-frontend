@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({ usePathname: () => state.pathname }));
 vi.mock("../model/rail-store", () => ({ useRailOpen: () => [state.open, state.toggle] }));
 vi.mock("../model/host-sidebar-data", () => ({ useHostSidebarData: () => state.data }));
+vi.mock("./use-preview-mode", () => ({ usePreviewMode: () => null }));
 
 const data = (overrides: Partial<HostSidebarData["host"]> = {}, counts = { listings: 0, bookings: 0 }): HostSidebarData => ({
   counts,

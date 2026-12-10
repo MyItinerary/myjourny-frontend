@@ -4,6 +4,7 @@ import type { HostNavKey, HostVerification } from "../model/host-portal.types";
 import { useHostSidebarData } from "../model/host-sidebar-data";
 import { activeNavKey, countLabel, HOST_NAV_ITEMS, type HostNavItem } from "../model/nav";
 import { useRailOpen } from "../model/rail-store";
+import { usePreviewMode } from "./use-preview-mode";
 
 export type HostStatusTone = "green" | "amber" | "red";
 
@@ -52,7 +53,7 @@ const initialsOf = (name: string) =>
 export function useHostSidebarViewModel(): HostSidebarViewModel {
   const pathname = usePathname();
   const [open, onToggle] = useRailOpen();
-  const { counts, host } = useHostSidebarData();
+  const { counts, host } = useHostSidebarData(usePreviewMode());
 
   const active = activeNavKey(pathname);
   const badges: Partial<Record<HostNavKey, string | null>> = {
