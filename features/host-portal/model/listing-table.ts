@@ -10,7 +10,6 @@ import { formatNaira } from "./money";
 
 export const STATUS_OPTIONS: ListingStatus[] = [
   "Live",
-  "Incomplete",
   "Taken down",
   "Draft",
   "In review",
