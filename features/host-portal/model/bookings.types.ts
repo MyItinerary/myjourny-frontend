@@ -1,7 +1,15 @@
 export type BookingTab = "Requests" | "Upcoming" | "Completed" | "Cancelled";
 
 /** How the table words where a booking is in its life. */
-export type BookingStatusLabel = "Waiting on you" | "Confirmed" | "Completed" | "Paid out" | "Cancelled by guest" | "Cancelled";
+export type BookingStatusLabel =
+  | "Waiting on you"
+  | "Confirmed"
+  | "Checked in"
+  | "No show"
+  | "Completed"
+  | "Paid out"
+  | "Cancelled by guest"
+  | "Cancelled";
 
 export type BookingWhen = "today" | "tomorrow" | "later" | "past";
 
@@ -28,6 +36,10 @@ export type HostBooking = {
   gross: string;
   net: string;
   status: BookingStatusLabel;
+  /** Scanned in at the meeting point. */
+  checkedIn?: boolean;
+  /** Reported as a no-show (they keep no refund; the guide is still paid). */
+  noShow?: boolean;
   isRequest: boolean;
   /** "You have 2 hours to answer this", for requests. */
   deadline: string | null;

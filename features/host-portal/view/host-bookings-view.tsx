@@ -73,7 +73,7 @@ export function HostBookingsView({ vm }: { vm: HostBookingsViewModel }) {
           <div role="row" className="flex h-[42px] items-center gap-3.5 px-[18px] text-[11.5px] font-medium text-[#6F6B72] shadow-[inset_0_-1px_0_#E7E7E7]">
             <span role="columnheader" className={COL.ref}>Reference</span>
             <span role="columnheader" className={COL.guest}>Guest</span>
-            <span role="columnheader" className={COL.listing}>Listing</span>
+            <span role="columnheader" className={COL.listing}>Experience</span>
             <span role="columnheader" className={COL.date}>Date</span>
             <span role="columnheader" className={COL.guests}>Guests</span>
             <span role="columnheader" className={COL.gross}>They pay</span>
@@ -127,6 +127,16 @@ export function HostBookingsView({ vm }: { vm: HostBookingsViewModel }) {
           )}
         </div>
       </div>
+      {vm.hasMore && (
+        <button
+          type="button"
+          onClick={vm.onLoadMore}
+          disabled={vm.loadingMore}
+          className="mt-4 h-10 cursor-pointer rounded-full bg-white px-[18px] text-[13px] font-medium text-[#333134] shadow-[inset_0_0_0_1px_#E7E7E7] disabled:cursor-wait disabled:opacity-60"
+        >
+          {vm.loadingMore ? "Loading…" : "Show more bookings"}
+        </button>
+      )}
       <p className="mt-3.5 text-xs text-[#A09DA3]">Click any row for the full booking. Requests you have not answered sit at the top.</p>
 
       <BookingDetailView vm={vm} />

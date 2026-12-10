@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders } from "@/test/utils/render";
@@ -17,7 +17,6 @@ const vm = (over: Partial<HostProfileViewModel> = {}): HostProfileViewModel => (
   pane: "personal",
   title: "Personal information",
   subtitle: "Only you and MyJourny see this.",
-  setup: null,
   rows: [
     { label: "Legal name", value: "Tunde Oluwaseun Bakare", action: "Edit" },
     { label: "Home address", value: "Not provided", action: "Add", muted: true, help: "Never shown to guests." },
@@ -25,10 +24,24 @@ const vm = (over: Partial<HostProfileViewModel> = {}): HostProfileViewModel => (
   ],
   onRowAction: vi.fn(),
   preview: null,
+  profileForm: null,
+  verification: null,
   notifications: null,
   payouts: null,
   tax: null,
   danger: null,
+  passwordDialog: {
+    open: false,
+    values: { current: "", next: "", confirm: "" },
+    errors: {},
+    minLength: 10,
+    canSave: false,
+    saving: false,
+    onChange: vi.fn(),
+    onBlur: vi.fn(),
+    onSave: vi.fn(),
+    onClose: vi.fn(),
+  },
   ...over,
 });
 
@@ -56,31 +69,6 @@ describe("HostProfileView, the panes and rows", () => {
 
     await user.click(screen.getAllByRole("button", { name: "Edit" })[0]);
     expect(props.onRowAction).toHaveBeenCalledWith(expect.objectContaining({ label: "Legal name" }));
-  });
-});
-
-describe("HostProfileView, finishing setup", () => {
-  it("shows progress and opens a task", async () => {
-    const onOpen = vi.fn();
-    const props = vm({
-      setup: {
-        count: "1 of 3 done",
-        percent: 33,
-        note: "You cannot be paid until these three are done.",
-        tasks: [
-          { title: "Confirm who you are", body: "Your NIN.", pane: "verify", done: true, onOpen },
-          { title: "Write your public profile", body: "A photo.", pane: "public", done: false, onOpen },
-        ],
-      },
-    });
-    const { user, container } = renderWithProviders(<HostProfileView vm={props} />);
-
-    expect(screen.getByText("Finish setting up")).toBeInTheDocument();
-    expect(screen.getByText("1 of 3 done")).toBeInTheDocument();
-    expect(container.querySelector("[style*='width: 33%']")).not.toBeNull();
-    expect(screen.getByText("✓")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Write your public profile/ }));
-    expect(onOpen).toHaveBeenCalled();
   });
 });
 
@@ -116,12 +104,15 @@ describe("HostProfileView, a guest's view of you", () => {
 
 describe("HostProfileView, notifications", () => {
   const notifications = {
-    channels: ["WhatsApp", "SMS", "Email", "Push"],
+    channels: ["Email", "Push", "In-app"],
     rows: [
-      { label: "Someone asks to book", cells: [{ on: true, locked: true }, { on: true, locked: false }, { on: true, locked: false }, { on: true, locked: false }] },
-      { label: "A review comes in", cells: [{ on: false, locked: false }, { on: false, locked: false }, { on: true, locked: false }, { on: true, locked: false }] },
+      { key: "booking_confirmations" as const, label: "Booking confirmations", cells: [{ on: true, locked: true }, { on: true, locked: true }, { on: true, locked: true }] },
+      { key: "review_requests" as const, label: "Review requests", cells: [{ on: false, locked: false }, { on: true, locked: false }, { on: true, locked: false }] },
     ],
-    note: "Booking requests always go to WhatsApp.",
+    note: "Booking confirmations and cancellation or refund updates stay on.",
+    loading: false,
+    error: null,
+    saving: false,
     onToggle: vi.fn(),
   };
 
@@ -129,39 +120,134 @@ describe("HostProfileView, notifications", () => {
     const { user } = renderWithProviders(<HostProfileView vm={vm({ rows: [], notifications })} />);
 
     for (const channel of notifications.channels) expect(screen.getByText(channel)).toBeInTheDocument();
-    expect(screen.getByText("Booking requests always go to WhatsApp.")).toBeInTheDocument();
-    const locked = screen.getByRole("checkbox", { name: "Someone asks to book, WhatsApp" });
+    expect(screen.getByText("Booking confirmations and cancellation or refund updates stay on.")).toBeInTheDocument();
+    const locked = screen.getByRole("checkbox", { name: "Booking confirmations, Email" });
     expect(locked).toHaveAttribute("aria-disabled", "true");
     expect(locked).toHaveClass("bg-[#BDBDBD]");
 
-    await user.click(screen.getByRole("checkbox", { name: "A review comes in, SMS" }));
-    expect(notifications.onToggle).toHaveBeenCalledWith(1, 1);
+    await user.click(screen.getByRole("checkbox", { name: "Review requests, In-app" }));
+    expect(notifications.onToggle).toHaveBeenCalledWith(1, 2);
+  });
+
+  it("shows the account details the editor doesn't cover beside it", () => {
+    renderWithProviders(<HostProfileView vm={vm({
+      profileForm: { loading: false, error: null, fields: [{ key: "city", label: "City", value: "Lagos" }], saving: false, onChange: vi.fn(), onSave: vi.fn() },
+    })} />);
+
+    expect(screen.getByRole("textbox", { name: "City" })).toHaveValue("Lagos");
+    expect(screen.getByText("Tunde Oluwaseun Bakare")).toBeInTheDocument();
+  });
+
+  it("shows no empty row list when a pane has no rows", () => {
+    const { container } = renderWithProviders(<HostProfileView vm={vm({ rows: [] })} />);
+    expect(container).not.toHaveTextContent("Legal name");
+  });
+
+  it("renders the profile editor and sends field edits through its callbacks", async () => {
+    const onChange = vi.fn();
+    const onSave = vi.fn();
+    const { user } = renderWithProviders(<HostProfileView vm={vm({
+      profileForm: {
+        loading: false,
+        error: null,
+        fields: [{ key: "display_name", label: "Display name", value: "Tunde Ade" }],
+        saving: false,
+        onChange,
+        onSave,
+      },
+    })} />);
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Display name" }), { target: { value: "Tunde A." } });
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(onChange).toHaveBeenLastCalledWith("display_name", "Tunde A.");
+    expect(onSave).toHaveBeenCalled();
+  });
+
+  it("shows verification status and reviewer notes", () => {
+    renderWithProviders(<HostProfileView vm={vm({
+      pane: "verify",
+      verification: {
+        loading: false,
+        error: null,
+        status: "rejected",
+        notes: "Please upload a clearer image.",
+        submittedOn: "20 Nov 2026",
+        documentType: "passport",
+        documentNumber: "",
+        formError: null,
+        saving: false,
+        canSubmit: false,
+        onDocumentTypeChange: vi.fn(),
+        onDocumentNumberChange: vi.fn(),
+        onSubmit: vi.fn(),
+      },
+    })} />);
+
+    expect(screen.getByText("Rejected")).toBeInTheDocument();
+    expect(screen.getByText("Submitted 20 Nov 2026")).toBeInTheDocument();
+    expect(screen.getByText("Please upload a clearer image.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Resubmit for review" })).toBeDisabled();
   });
 });
 
 describe("HostProfileView, payouts", () => {
-  it("chooses a schedule and shows the currencies", async () => {
-    const onSchedule = vi.fn();
+  it("shows bank verification, Stripe onboarding, and payout history controls", async () => {
+    const onBankChange = vi.fn();
+    const onAccountNumberChange = vi.fn();
+    const onConfirmNameChange = vi.fn();
+    const onVerify = vi.fn();
+    const onSave = vi.fn();
+    const onStripeSetup = vi.fn();
+    const onRefreshAccount = vi.fn();
     const { user } = renderWithProviders(
       <HostProfileView
         vm={vm({
           rows: [],
           payouts: {
-            schedules: [
-              { key: "booking", label: "After every experience", sub: "Within 24 hours.", selected: false },
-              { key: "weekly", label: "All together on Tuesdays", sub: "One payment a week.", selected: true },
-            ],
-            onSchedule,
+            account: { paystackConnected: false, stripeConnected: true, stripeReady: false },
+            accountLoading: false,
+            accountError: null,
+            banks: [{ name: "Example Bank", code: "000" }],
+            banksLoading: false,
+            banksError: null,
+            bankCode: "000",
+            accountNumber: "0123456789",
+            resolvedName: "Ada Okafor",
+            confirmedName: true,
+            formError: null,
+            verifying: false,
+            saving: false,
+            startingStripe: false,
+            history: [{ id: "payout-1", date: "28 Nov 2026", experience: "Lagos art tour", currency: "NGN", amount: "₦3,000" }],
+            historyLoading: false,
+            historyError: null,
+            onBankChange,
+            onAccountNumberChange,
+            onConfirmNameChange,
+            onRetryBanks: vi.fn(),
+            onVerify,
+            onSave,
+            onStripeSetup,
+            onRefreshAccount,
           },
         })}
       />,
     );
 
-    expect(screen.getByRole("radio", { name: /All together on Tuesdays/ })).toHaveAttribute("aria-checked", "true");
-    await user.click(screen.getByRole("radio", { name: /After every experience/ }));
-    expect(onSchedule).toHaveBeenCalledWith("booking");
-    expect(screen.getByText("In use")).toBeInTheDocument();
-    expect(screen.getByText("Coming later")).toBeInTheDocument();
+    expect(screen.getByLabelText("Bank")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Example Bank" })).toBeInTheDocument();
+    expect(screen.getByText(/Verified account name:/)).toBeInTheDocument();
+    expect(screen.getByText("Setup pending")).toBeInTheDocument();
+    expect(screen.getByText("Lagos art tour")).toBeInTheDocument();
+    expect(screen.getByText("NGN")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Verify account" }));
+    await user.click(screen.getByRole("button", { name: "Save bank account" }));
+    await user.click(screen.getByRole("button", { name: "Check status" }));
+    await user.click(screen.getByRole("button", { name: "Continue Stripe setup" }));
+    expect(onVerify).toHaveBeenCalled();
+    expect(onSave).toHaveBeenCalled();
+    expect(onRefreshAccount).toHaveBeenCalled();
+    expect(onStripeSetup).toHaveBeenCalled();
   });
 });
 

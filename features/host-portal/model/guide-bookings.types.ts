@@ -16,7 +16,19 @@ export type GuideBooking = {
   currency?: string | null;
   cancelled_at?: string | null;
   cancelled_by?: string | null;
+  /** When the guide scanned them in, and when they reported a no-show. */
+  checked_in_at?: string | null;
+  no_show_at?: string | null;
   line_items?: { label: string; quantity: number }[];
   guest?: { name?: string | null; avatar_url?: string | null; phone?: string | null } | null;
   created_at: string;
+};
+
+/** One page of the guide's bookings returned by itin. */
+export type GuideBookingsPage = {
+  items: GuideBooking[];
+  total: number;
+  limit: number;
+  page: number;
+  has_more: boolean;
 };

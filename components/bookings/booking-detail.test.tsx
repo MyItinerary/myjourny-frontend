@@ -17,6 +17,11 @@ vi.mock("@/features/experience-details", async (importOriginal) => ({
 vi.mock("@/lib/queries/bookings", () => ({
   useBooking: () => ({ data: booking.current, isLoading: false, isError: false }),
 }));
+const messages = vi.hoisted(() => ({ args: [] as unknown[] }));
+vi.mock("@/features/booking-messages", () => ({
+  useBookingMessagesViewModel: (...args: unknown[]) => ((messages.args = args), {}),
+  BookingMessagesView: () => null,
+}));
 vi.mock("@/features/booking-cancellation", () => ({
   useBookingCancellationViewModel: () => ({}),
   BookingCancellationView: () => null,
@@ -40,6 +45,12 @@ describe("BookingDetail session time", () => {
     expect(screen.getByText("Saturday, June 1 at 9:00 AM")).toBeInTheDocument();
   });
 
+  it("gives the messages thread the signed-in traveller's booking", () => {
+    booking.current = { ...base, requested_datetime: "2030-06-01T08:00:00" };
+    renderWithProviders(<BookingDetail bookingId="b-1" />);
+    expect(messages.args[0]).toBe(booking.current);
+  });
+
   it("shows a session over several days as a date range", () => {
     booking.current = {
       ...base,
@@ -50,5 +61,12 @@ describe("BookingDetail session time", () => {
     renderWithProviders(<BookingDetail bookingId="b-1" />);
 
     expect(screen.getByText("Sat, June 1 at 9:00 AM – Mon, June 3")).toBeInTheDocument();
+  });
+
+  it("shows the ticket QR once the booking has one", () => {
+    booking.current = { ...base, requested_datetime: "2030-06-01T08:00:00", check_in_token: "a.b.c" };
+    renderWithProviders(<BookingDetail bookingId="b-1" />);
+    expect(screen.getByRole("heading", { name: "Your ticket" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Ticket QR code for booking ABCDEF12" })).toBeInTheDocument();
   });
 });

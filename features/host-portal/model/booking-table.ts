@@ -42,8 +42,8 @@ export function filterBookings(bookings: HostBooking[], f: BookingFilters): Host
 }
 
 /** "All 6 bookings", "1 booking" (never "All 1 bookings"), "3 bookings" */
-export function bookingsResultLine(shown: number, total: number): string {
-  if (shown === total && total !== 1) return `All ${total} bookings`;
+export function bookingsResultLine(shown: number, total: number, hasMore = false): string {
+  if (!hasMore && shown === total && total !== 1) return `All ${total} bookings`;
   return shown === 1 ? "1 booking" : `${shown} bookings`;
 }
 
@@ -57,7 +57,8 @@ export function bookingsSummary(bookings: HostBooking[]): string {
 
 /** The status chip reuses the listing chip colours: confirmed is green, waiting is amber, cancelled is red, the rest grey. */
 export function bookingChip(status: BookingStatusLabel): ListingStatus {
-  if (status === "Confirmed") return "Live";
+  if (status === "Confirmed" || status === "Checked in") return "Live";
+  if (status === "No show") return "Rejected";
   if (status === "Waiting on you") return "In review";
   return status === "Cancelled by guest" || status === "Cancelled" ? "Rejected" : "Draft";
 }

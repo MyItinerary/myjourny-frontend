@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { HOST_NAV_ICONS } from "./host-nav-icons";
 
 describe("HOST_NAV_ICONS", () => {
-  it("has a glyph for each of the seven destinations", () => {
-    expect(Object.keys(HOST_NAV_ICONS).sort()).toEqual(["book", "cal", "dash", "earn", "help", "list", "prof"]);
+  it("has a glyph for each of the nine destinations", () => {
+    expect(Object.keys(HOST_NAV_ICONS).sort()).toEqual(["book", "cal", "dash", "earn", "help", "list", "msg", "prof", "star"]);
   });
 
   it("keeps each outline intact: closed contours, a transform, full coordinate precision", () => {

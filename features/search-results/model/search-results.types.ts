@@ -34,8 +34,8 @@ export interface ResultsFilters {
   groupSize: number;
 }
 
-/** The chips in the row that open a dropdown. */
-export type DropdownFilterId = "dates" | "duration" | "languages" | "age";
+/** The chips in the row that open a dropdown. Time of day and Price are dropdowns once a category is picked. */
+export type DropdownFilterId = "dates" | "duration" | "languages" | "age" | "timeOfDay" | "price";
 
 /** Chips for a filter set in the panel: shown in the row only once active, with an X. */
 export type ActiveChipId = "type" | "price" | "timeOfDay";
@@ -79,8 +79,20 @@ export interface PanelCategory {
   selected: boolean;
 }
 
+/** The panel once an experience category is picked: its subcategories stand in for Type and Category. */
+export interface PanelFocus {
+  slug: string;
+  label: string;
+  /** This category's subcategories, or null while they're locked behind the taste quiz. */
+  subcategories: { slug: string; label: string; selected: boolean }[] | null;
+  /** What "Change category" offers: the other experience categories. */
+  otherCategories: PanelCategory[];
+}
+
 /** Everything the "More filters" panel shows for the current filters, in order. */
 export interface PanelModel {
+  /** Set when an experience category is picked; the panel then leads with Subcategory, Price and Time of day. */
+  focus: PanelFocus | null;
   types: { value: ListingType; label: string; selected: boolean }[];
   featured: { id: FeaturedId; label: string; selected: boolean }[];
   /** Empty once the taste quiz is taken (see `subcategories`). */

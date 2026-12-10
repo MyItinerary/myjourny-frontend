@@ -23,7 +23,7 @@ describe("filterBookings", () => {
     ]);
   });
 
-  it("filters by status and listing", () => {
+  it("filters by status and experience", () => {
     expect(names(filterBookings(bookings, { ...NO_BOOKING_FILTERS, status: "Upcoming" }))).toEqual(["Ifeoma Adeyemi", "Yemi Balogun"]);
     expect(names(filterBookings(bookings, { ...NO_BOOKING_FILTERS, listing: "Freedom Park Portraits" }))).toEqual(["Yemi Balogun"]);
   });
@@ -48,6 +48,7 @@ describe("summaries", () => {
     expect(bookingsResultLine(1, 6)).toBe("1 booking");
     expect(bookingsResultLine(3, 6)).toBe("3 bookings");
     expect(bookingsResultLine(1, 1)).toBe("1 booking");
+    expect(bookingsResultLine(6, 6, true)).toBe("6 bookings");
   });
 
   it("summarises the page header", () => {
@@ -70,12 +71,14 @@ describe("reference data", () => {
     expect(BOOKING_WHEN_OPTIONS).toEqual(["Today", "Tomorrow", "Still to come", "Already run"]);
   });
 
-  it("lists each listing once", () => {
+  it("lists each experience once", () => {
     expect(uniqueListings(bookings)).toEqual(["Lagos Island Photowalk", "Freedom Park Portraits"]);
   });
 
-  it("colours a status like the matching listing status", () => {
+  it("colours a status like the matching experience status", () => {
     expect(bookingChip("Confirmed")).toBe("Live");
+    expect(bookingChip("Checked in")).toBe("Live");
+    expect(bookingChip("No show")).toBe("Rejected");
     expect(bookingChip("Waiting on you")).toBe("In review");
     expect(bookingChip("Cancelled by guest")).toBe("Rejected");
     expect(bookingChip("Paid out")).toBe("Draft");

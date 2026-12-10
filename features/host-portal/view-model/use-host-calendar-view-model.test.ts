@@ -1,5 +1,10 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { apiUrl } from "@/test/msw/handlers";
+import { server } from "@/test/msw/server";
+import { renderHookWithProviders } from "@/test/utils/render";
 
 import { useHostCalendarViewModel } from "./use-host-calendar-view-model";
 
@@ -7,20 +12,21 @@ const nav = vi.hoisted(() => ({ preview: "full" as string | null }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(nav.preview ? `preview=${nav.preview}` : ""),
 }));
-const toast = vi.hoisted(() => ({ info: vi.fn() }));
+const toast = vi.hoisted(() => ({ info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
+vi.mock("../model/host-access", () => ({ useHostAccess: () => "approved" }));
 
 // Today is Saturday 19 September 2026, so the sample dates are 20, 21, 26 and 27,
 // and 30 September and 1 October are blocked.
 beforeEach(() => {
-  vi.useFakeTimers();
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.setSystemTime(new Date(2026, 8, 19, 10, 0));
   nav.preview = "full";
-  toast.info.mockReset();
+  Object.values(toast).forEach((fn) => fn.mockReset());
 });
 afterEach(() => vi.useRealTimers());
 
-const render = () => renderHook(() => useHostCalendarViewModel()).result;
+const render = () => renderHookWithProviders(() => useHostCalendarViewModel()).result;
 const cell = (result: ReturnType<typeof render>, date: string) => result.current.cells.find((c) => c.date === date)!;
 
 describe("the month", () => {
@@ -56,6 +62,7 @@ describe("the month", () => {
 
   it("is empty with nothing to show", () => {
     nav.preview = null;
+    server.use(http.get(apiUrl("/guide/calendar"), () => HttpResponse.json({ sessions: [], blocked_dates: [] })));
     const result = render();
     expect(result.current.header.subtitle).toBe("September 2026 · 0 dates booked");
     expect(result.current.cells.every((c) => c.events.length === 0 && !c.blocked)).toBe(true);
@@ -227,5 +234,96 @@ describe("dragging across dates", () => {
     const result = render();
     act(() => result.current.onCellEnter("2026-09-24"));
     expect(result.current.cells.some((c) => c.dragging)).toBe(false);
+  });
+});
+
+describe("a host's real calendar", () => {
+  let calendar: { sessions: unknown[]; blocked_dates: string[] };
+  let blockBodies: unknown[];
+  let blockReply: () => Response;
+  let unblocked: string[];
+
+  beforeEach(() => {
+    nav.preview = null;
+    calendar = {
+      sessions: [
+        {
+          experience_id: "kayak", experience_title: "Sunset Kayak", starts_at: "2026-09-26T16:00:00Z",
+          local_date: "2026-09-26", local_time: "17:00:00", capacity: 6, confirmed: 6, held: 0,
+          seats_left: 0, bookings_count: 2, blocked: false,
+        },
+      ],
+      blocked_dates: ["2026-09-28"],
+    };
+    blockBodies = [];
+    unblocked = [];
+    blockReply = () => HttpResponse.json({ blocked_dates: [], cancelled: 0, refund_requests: 0 }, { status: 201 });
+    server.use(
+      http.get(apiUrl("/guide/calendar"), () => HttpResponse.json(calendar)),
+      http.post(apiUrl("/guide/calendar/blocks"), async ({ request }) => {
+        blockBodies.push(await request.json());
+        return blockReply();
+      }),
+      http.delete(apiUrl("/guide/calendar/blocks/:day"), ({ params }) => {
+        unblocked.push(String(params.day));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+  });
+
+  it("shows booked sessions and blocked days from itin", async () => {
+    const result = render();
+    await waitFor(() => expect(cell(result, "2026-09-26").tone).toBe("sold-out"));
+    expect(cell(result, "2026-09-26").events[0]).toMatchObject({ title: "Sunset Kayak 17:00", note: "6 of 6 guests" });
+    expect(cell(result, "2026-09-28").blocked).toBe(true);
+  });
+
+  it("saves a blocked date", async () => {
+    const result = render();
+    await waitFor(() => expect(cell(result, "2026-09-28").blocked).toBe(true));
+    act(() => result.current.onCellUp("2026-09-23"));
+    act(() => result.current.onToggleBlock());
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Date blocked."));
+    expect(blockBodies).toEqual([{ dates: ["2026-09-23"], cancel_bookings: false }]);
+  });
+
+  it("warns before cancelling bookings, and blocks anyway when asked", async () => {
+    blockReply = () =>
+      blockBodies.length === 1
+        ? HttpResponse.json({ detail: { message: "2 upcoming bookings", affected_bookings: 2 } }, { status: 409 })
+        : HttpResponse.json({ blocked_dates: ["2026-09-26"], cancelled: 1, refund_requests: 1 }, { status: 201 });
+    const result = render();
+    await waitFor(() => expect(cell(result, "2026-09-26").tone).toBe("sold-out"));
+    act(() => result.current.onCellUp("2026-09-26"));
+    act(() => result.current.onToggleBlock());
+
+    await waitFor(() => expect(toast.warning).toHaveBeenCalled());
+    const [message, options] = toast.warning.mock.calls[0];
+    expect(message).toContain("2 bookings are on this date");
+    act(() => options.action.onClick());
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Date blocked. 2 bookings were cancelled; paid guests get a full refund."),
+    );
+    expect(blockBodies[1]).toEqual({ dates: ["2026-09-26"], cancel_bookings: true });
+  });
+
+  it("says when blocking fails for another reason", async () => {
+    blockReply = () => HttpResponse.json({ detail: "boom" }, { status: 500 });
+    const result = render();
+    await waitFor(() => expect(cell(result, "2026-09-28").blocked).toBe(true));
+    act(() => result.current.onCellUp("2026-09-23"));
+    act(() => result.current.onToggleBlock());
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn't block those dates. Please try again."));
+  });
+
+  it("opens a blocked date again", async () => {
+    const result = render();
+    await waitFor(() => expect(cell(result, "2026-09-28").blocked).toBe(true));
+    act(() => result.current.onCellUp("2026-09-28"));
+    act(() => result.current.onToggleBlock());
+    await waitFor(() => expect(unblocked).toEqual(["2026-09-28"]));
+    expect(toast.success).toHaveBeenCalledWith("Date open again.");
   });
 });

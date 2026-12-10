@@ -1,31 +1,22 @@
 import {
   Activity,
   BookOpen,
-  Flag,
   Flower2,
   Gamepad2,
-  Heart,
-  MapPin,
-  Palette,
   ShoppingBag,
   Sparkles,
-  Ticket,
-  Trees,
-  Truck,
   Waves,
   type LucideIcon,
 } from "lucide-react";
 
+import Image from "next/image";
+
+import { categoryArt, EVENT_ART } from "@/lib/category-art";
+
 import type { ListingType } from "../model/search-results.types";
 
+// Outline icons for the categories the design has no illustration for yet.
 const ICONS: Record<string, LucideIcon> = {
-  "local-food-drinks": Truck,
-  "culture-history": Flag,
-  "nature-outdoors": Trees,
-  "art-creativity": Palette,
-  "wellness-calm": Heart,
-  "street-life": MapPin,
-  "events-live-shows": Ticket,
   "water-activity": Waves,
   "fitness-movement": Activity,
   "games-social": Gamepad2,
@@ -35,8 +26,13 @@ const ICONS: Record<string, LucideIcon> = {
   "fashion-style": ShoppingBag,
 };
 
-/** The icon a category carries in the panel; every event category gets the ticket. */
-export function CategoryIcon({ slug, kind, className }: { slug: string; kind: ListingType; className?: string }) {
-  const Icon = kind === "events" ? Ticket : (ICONS[slug] ?? Sparkles);
+/**
+ * The icon a category carries in the panel: its illustration (lib/category-art), the Events
+ * illustration for every event category, and an outline icon for categories the design has no art for.
+ */
+export function CategoryIcon({ slug, label, kind, className }: { slug: string; label?: string; kind?: ListingType; className?: string }) {
+  const art = kind === "events" ? EVENT_ART : categoryArt(slug, label);
+  if (art) return <Image src={art} alt="" width={24} height={24} className={className ?? "size-6 shrink-0 object-contain"} />;
+  const Icon = ICONS[slug] ?? Sparkles;
   return <Icon aria-hidden className={className ?? "size-5"} />;
 }

@@ -44,4 +44,12 @@ describe("UserAvatar", () => {
     const { container } = renderWithProviders(<UserAvatar user={null} />);
     expect(container.querySelector("img")).toHaveAttribute("src", expect.stringContaining("profile-button"));
   });
+
+  it("centres the default icon at 38/48 of the button, on the button's own background", () => {
+    const { container } = renderWithProviders(<UserAvatar user={null} />);
+    const img = container.querySelector("img")!;
+    expect(img).toHaveAttribute("width", "38");
+    expect(img).toHaveClass("size-[79.17%]");
+    expect(img.parentElement).toHaveClass("flex", "items-center", "justify-center");
+  });
 });

@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () =>
     new URLSearchParams([nav.preview ? `preview=${nav.preview}` : "", nav.booking ? `booking=${nav.booking}` : ""].filter(Boolean).join("&")),
 }));
-const toast = vi.hoisted(() => ({ info: vi.fn() }));
+const toast = vi.hoisted(() => ({ info: vi.fn(), success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("../model/host-access", () => ({ useHostAccess: () => "approved" }));
 
@@ -52,7 +52,7 @@ describe("the table", () => {
 
   it("is empty with no bookings, and offers no Requests filter outside the preview", async () => {
     nav.preview = null;
-    server.use(http.get(apiUrl("/bookings/guide"), () => HttpResponse.json([])));
+    server.use(http.get(apiUrl("/bookings/guide"), () => HttpResponse.json({ items: [], total: 0, limit: 20, page: 1, has_more: false })));
     vi.useRealTimers();
     const result = render();
     expect(result.current.loading).toBe(true);
@@ -65,7 +65,60 @@ describe("the table", () => {
   });
 });
 
+const PAGE_TWO_ID = "ab12cd34-0000-4000-8000-000000000002";
+const guideBooking = (id: string, name: string) => ({
+  id, status: "confirmed", payment_status: "paid", payout_status: "pending", experience_id: "exp-1",
+  experience_title: "Lagoon kayak", requested_datetime: "2099-03-07T07:30:00", party_size: 1, price_total: "10000.00",
+  guide_earnings_amount: "8500.00", line_items: [], guest: { name, avatar_url: null, phone: null }, created_at: "2026-11-01T10:00:00",
+});
+/** Real bookings, one per page: Amaka on page 1, Tobi on page 2 (or a 500 there). Returns the pages asked for. */
+function serveTwoPages({ pageTwoFails = false } = {}) {
+  nav.preview = null;
+  vi.useRealTimers();
+  const requested: string[] = [];
+  server.use(http.get(apiUrl("/bookings/guide"), ({ request }) => {
+    const page = new URL(request.url).searchParams.get("page") ?? "1";
+    requested.push(page);
+    if (page !== "1" && pageTwoFails) return HttpResponse.json({ detail: "Unavailable" }, { status: 500 });
+    const item = page === "1" ? guideBooking("ab12cd34-0000-4000-8000-000000000001", "Amaka Eze") : guideBooking(PAGE_TWO_ID, "Tobi Ade");
+    return HttpResponse.json({ items: [item], total: 2, limit: 1, page: Number(page), has_more: page === "1" });
+  }));
+  return requested;
+}
+
+describe("bookings past the first page", () => {
+  it("opens a linked booking that is on a later page", async () => {
+    const requested = serveTwoPages();
+    nav.booking = PAGE_TWO_ID;
+    const result = render();
+    await waitFor(() => expect(result.current.detail?.booking.name).toBe("Tobi Ade"));
+    expect(requested).toEqual(["1", "2"]);
+  });
+
+  it("stops loading on its own when a later page fails", async () => {
+    const requested = serveTwoPages({ pageTwoFails: true });
+    const result = render();
+    await waitFor(() => expect(names(result)).toEqual(["Amaka Eze"]));
+    act(() => result.current.onQuery("Tobi"));
+    await waitFor(() => expect(requested.filter((p) => p === "2").length).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 3000));
+    // One try plus the query's own retry, and no more.
+    expect(requested.filter((p) => p === "2").length).toBeLessThanOrEqual(2);
+  }, 10000);
+});
+
 describe("search and filters", () => {
+  it("loads every page while a search is on, so it finds bookings not loaded yet", async () => {
+    const requested = serveTwoPages();
+    const result = render();
+    await waitFor(() => expect(names(result)).toEqual(["Amaka Eze"]));
+    expect(requested).toEqual(["1"]);
+
+    act(() => result.current.onQuery("Tobi"));
+    await waitFor(() => expect(names(result)).toEqual(["Tobi Ade"]));
+    expect(requested).toEqual(["1", "2"]);
+  });
+
   it("searches by guest or reference", () => {
     const result = render();
     act(() => result.current.onQuery("mj-4488"));
@@ -79,7 +132,7 @@ describe("search and filters", () => {
     const group = (key: string) => result.current.groups.find((g) => g.key === key)!;
     expect(result.current.groups.map((g) => [g.key, g.anyLabel])).toEqual([
       ["status", "Any status"],
-      ["listing", "Any listing"],
+      ["listing", "Any experience"],
       ["when", "All dates"],
     ]);
     expect(group("listing").options.map((o) => o.value)).toEqual(["Lagos Island Photowalk", "Freedom Park Portraits"]);
@@ -141,5 +194,73 @@ describe("a booking", () => {
     act(() => result.current.onSayNo());
     act(() => result.current.onReportNoShow());
     expect(toast.info).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("checking in and no-shows on real bookings", () => {
+  const ID = "ab12cd34-0000-4000-8000-000000000001";
+  function serve(over: Record<string, unknown>) {
+    nav.preview = null;
+    vi.useRealTimers();
+    const today = new Date();
+    const local = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    const item = { ...guideBooking(ID, "Amaka Eze"), requested_datetime: `${local}T00:30:00`, ...over };
+    server.use(http.get(apiUrl("/bookings/guide"), () => HttpResponse.json({ items: [item], total: 1, limit: 20, page: 1, has_more: false })));
+  }
+  async function opened() {
+    const result = render();
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
+    act(() => result.current.onOpen(ID));
+    return result;
+  }
+
+  it("offers the scanner and a no-show on the session day", async () => {
+    serve({});
+    const result = await opened();
+    expect(result.current.detail).toMatchObject({ canCheckIn: true, canReportNoShow: true, canUndoNoShow: false });
+  });
+
+  it("doesn't offer either for a session later on", async () => {
+    serve({ requested_datetime: "2099-03-07T07:30:00" });
+    const result = await opened();
+    expect(result.current.detail).toMatchObject({ canCheckIn: false, canReportNoShow: false });
+  });
+
+  it("shows a checked-in guest as checked in, with nothing to do", async () => {
+    serve({ checked_in_at: "2026-12-10T08:00:00" });
+    const result = await opened();
+    expect(result.current.detail).toMatchObject({ canCheckIn: false, canReportNoShow: false, chip: "Live" });
+    expect(result.current.detail!.booking.status).toBe("Checked in");
+  });
+
+  it("reports a no-show and says the guide is still paid", async () => {
+    serve({});
+    let asked = "";
+    server.use(http.post(apiUrl(`/bookings/guide/${ID}/no-show`), () => ((asked = "POST"), HttpResponse.json({ ...guideBooking(ID, "Amaka Eze"), no_show_at: "2026-12-10T09:00:00" }))));
+    const result = await opened();
+    act(() => result.current.onReportNoShow());
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Amaka Eze is marked as a no-show. You're still paid for this booking."));
+    expect(asked).toBe("POST");
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
+  it("says why itin refused a no-show", async () => {
+    serve({});
+    server.use(http.post(apiUrl(`/bookings/guide/${ID}/no-show`), () => HttpResponse.json({ detail: "You can report a no-show once the session has started." }, { status: 409 })));
+    const result = await opened();
+    act(() => result.current.onReportNoShow());
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("You can report a no-show once the session has started."));
+  });
+
+  it("takes a no-show back", async () => {
+    serve({ no_show_at: "2026-12-10T09:00:00" });
+    let asked = "";
+    server.use(http.delete(apiUrl(`/bookings/guide/${ID}/no-show`), () => ((asked = "DELETE"), HttpResponse.json(guideBooking(ID, "Amaka Eze")))));
+    const result = await opened();
+    expect(result.current.detail).toMatchObject({ canUndoNoShow: true, canReportNoShow: false, chip: "Rejected" });
+    expect(result.current.detail!.booking.status).toBe("No show");
+    act(() => result.current.onUndoNoShow());
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("The no-show is taken back."));
+    expect(asked).toBe("DELETE");
   });
 });
