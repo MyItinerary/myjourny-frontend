@@ -287,11 +287,11 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
   const params = useSearchParams();
   const editId = params.get("id");
   const templateId = params.get("template");
-  const stored = useListingDraft();
+  const stored = useListingDraft(editId);
   const sampleStore = useSampleDraft();
   // The corner switch's "Filled" preview shows the design's sample experience.
   const sample = usePreviewMode() === "full" && process.env.NODE_ENV !== "production" && !editId;
-  const { draft, update, clear } = sample ? sampleStore : stored;
+  const { draft, update, load, clear } = sample ? sampleStore : stored;
   const today = useToday();
   const access = useHostAccess();
   const { tree, ready: treeReady } = useInterestTree();
@@ -320,14 +320,12 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     queryFn: () => fetchListingForEdit(editId!),
     // Categories first, so the listing's category can be named in the picker.
     enabled: loadForEdit && treeReady,
+    // Every visit gets the experience as it is now, not a copy from before it was last saved.
+    gcTime: 0,
   });
   useEffect(() => {
-    if (loadForEdit && listing.data) update(() => draftFromExperience(listing.data.experience, tree, listing.data.prices));
-  }, [loadForEdit, listing.data, tree, update]);
-  // A new listing never starts from an edit that wasn't finished.
-  useEffect(() => {
-    if (!editId && draft.editingId) clear();
-  }, [editId, draft.editingId, clear]);
+    if (loadForEdit && listing.data) load(draftFromExperience(listing.data.experience, tree, listing.data.prices));
+  }, [loadForEdit, listing.data, tree, load]);
 
   // Starting from a template: fill in a fresh draft once, then drop it from the
   // address so a reload doesn't fill it in again. A draft in progress can be
