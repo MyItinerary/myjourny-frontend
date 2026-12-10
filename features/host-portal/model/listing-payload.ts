@@ -44,6 +44,7 @@ export type ExperiencePayload = {
   weather_dependent: boolean;
   languages: string[];
   pickup_available: boolean;
+  pickup_note: string | null;
   refund_policy: string | null;
   free_cancellation_hours: number | null;
   area: string | null;
@@ -154,7 +155,9 @@ export function toExperiencePayload(d: ListingDraft, tree: Category[], today: st
     accessibility_note: text(d.accessNote, 100),
     weather_dependent: d.weather,
     languages: d.languages,
-    pickup_available: d.pickup,
+    // itin refuses pickup without a note, so an unfinished draft saves with pickup off.
+    pickup_available: d.pickup && Boolean(d.pickupNote.trim()),
+    pickup_note: d.pickup ? text(d.pickupNote, 100) : null,
     refund_policy: refund,
     free_cancellation_hours: refund === "full_refund_until" ? (number(d.refundHours) ?? 24) : null,
     area: text(d.area, 120),
@@ -249,6 +252,7 @@ export function draftFromExperience(exp: GuideExperience, tree: Category[], pric
     weather: Boolean(exp.weather_dependent),
     languages: exp.languages ?? [],
     pickup: Boolean(exp.pickup_available),
+    pickupNote: exp.pickup_note ?? "",
     tags: exp.tags ?? [],
     swim: exp.swim_requirement ?? "",
     diet: exp.dietary_options ?? [],

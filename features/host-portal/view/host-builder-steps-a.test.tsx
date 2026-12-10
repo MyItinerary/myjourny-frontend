@@ -166,7 +166,10 @@ describe("where you meet", () => {
     renderWithProviders(<Harness which="where" />);
     const pickup = screen.getByRole("switch", { name: "Pickup available" });
     expect(pickup).toHaveAttribute("aria-checked", "false");
+    expect(screen.queryByLabelText("Where can you pick guests up?")).not.toBeInTheDocument();
     await userEvent.click(pickup);
     expect(screen.getByRole("switch", { name: "Pickup available" })).toHaveAttribute("aria-checked", "true");
+    await userEvent.type(screen.getByLabelText("Where can you pick guests up?"), "Hotels in Lekki");
+    expect(screen.getByLabelText("Where can you pick guests up?")).toHaveValue("Hotels in Lekki");
   });
 });

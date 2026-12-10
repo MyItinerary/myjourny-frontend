@@ -1,6 +1,8 @@
 import { MapPin, Upload, X } from "lucide-react";
 import { useId } from "react";
 
+import { cn } from "@/lib/utils";
+
 import type { HostListingBuilderViewModel } from "../view-model/use-host-listing-builder-view-model";
 import { LocationPicker } from "./host-builder-location-view";
 import { ChoiceCard, Field, inputClass, Pill, StepHeading } from "./host-builder-parts";
@@ -181,6 +183,16 @@ export function StepWhere({ vm }: Props) {
           on={draft.pickup}
           onToggle={() => onField("pickup", !draft.pickup)}
         />
+        {draft.pickup && (
+          <input
+            aria-label="Where can you pick guests up?"
+            placeholder="Where can you pick guests up? e.g. Any hotel in Victoria Island"
+            maxLength={100}
+            value={draft.pickupNote}
+            onChange={(e) => onField("pickupNote", e.target.value)}
+            className={cn(inputClass, "mt-3")}
+          />
+        )}
       </div>
     </div>
   );

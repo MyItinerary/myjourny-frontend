@@ -60,6 +60,8 @@ export type ListingDraft = {
   languages: string[];
   /** The host can collect guests from where they are staying. */
   pickup: boolean;
+  /** Where the host can collect guests from. itin needs it whenever pickup is on. */
+  pickupNote: string;
   /** The host has ticked that they've read the safety rules and what they wrote is true. Asked again each time; itin doesn't keep it. */
   safetyAgreed: boolean;
   /** The host has ticked that they own the photos and the people in them agreed. Asked again each time; itin doesn't keep it. */

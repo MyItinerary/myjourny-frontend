@@ -130,7 +130,7 @@ export const blankDraft = (): ListingDraft => ({
   agePolicy: "", ageMin: "", fitness: "", swim: "", diet: [], access: "", accessNote: "",
   // Our policy unless the host picks another on "How guests book": a full refund up to 24 hours before.
   refund: "full_refund_until", refundHours: "24",
-  weather: false, languages: [], pickup: false, safetyAgreed: false, photoRightsAgreed: false, photos: [], cover: 0, quote: "", editingId: null, editingStatus: null,
+  weather: false, languages: [], pickup: false, pickupNote: "", safetyAgreed: false, photoRightsAgreed: false, photos: [], cover: 0, quote: "", editingId: null, editingStatus: null,
 });
 
 const filled = (lines: string[]) => lines.filter((line) => line.trim());
@@ -143,7 +143,7 @@ export function sectionsDone(d: ListingDraft, subsAvailable: SubsAvailable = tru
   return {
     1: basicsWritten(d),
     2: categoriesPicked(d, subsAvailable),
-    3: Boolean(d.city && mainPin(d) && d.cue && d.meetPhoto),
+    3: Boolean(d.city && mainPin(d) && d.cue && d.meetPhoto && (!d.pickup || d.pickupNote.trim())),
     4: Boolean(
       d.whenType === "request" ||
         (d.whenType === "once" && d.date && filled(d.slots).length) ||
