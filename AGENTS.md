@@ -62,7 +62,7 @@ Check two things before you push a commit or open a PR: that the code meets the 
 **After you push**
 
 11. Watch the checks (`gh pr checks <number>`) until `ci` and `pr-format` are green. Read a failure with `gh run view <id> --log-failed` and fix it. Don't leave a PR red.
-12. Every push resets `ai-review` to pending. Once the other checks are green, tell the author to comment `@myjourny` on the PR.
+12. Every push resets `ai-review` to pending. Once the other checks are green, tell the author to comment `@mj-scout` on the PR.
 
 **Working on someone else's PR**
 

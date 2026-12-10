@@ -1,4 +1,4 @@
-// MyJourny Review (internally "helios"): turns Claude's structured findings into one PR review plus a
+// MJ Scout (internally "helios"): turns Claude's structured findings into one PR review plus a
 // summary comment. Loaded by .github/workflows/helios.yml from a trusted copy
 // of the default branch, never from the PR checkout.
 import { dedupe, openBlockers, setStatus } from "./threads.mjs";
@@ -87,7 +87,7 @@ function summary({
   ];
   if (ok) rows.push(`| Open blockers | ${blockers} |`);
   const out = [
-    `## MyJourny Review ${ok ? "Complete" : "Failed"}`,
+    `## MJ Scout Review ${ok ? "Complete" : "Failed"}`,
     "",
     ...rows,
     "",
@@ -109,7 +109,7 @@ function summary({
     out.push(
       "",
       blockers > 0
-        ? `❌ \`ai-review\` check failing: ${blockers} open blocker(s). Fix them, resolve the threads, then comment \`@myjourny\` to re-check.`
+        ? `❌ \`ai-review\` check failing: ${blockers} open blocker(s). Fix them, resolve the threads, then comment \`@mj-scout\` to re-check.`
         : "✅ `ai-review` check passed.",
     );
   }
@@ -230,7 +230,7 @@ async function finish({
         ...(!ok
           ? {
               state: "error",
-              description: "Review failed. Comment @myjourny to retry.",
+              description: "Review failed. Comment @mj-scout to retry.",
             }
           : blockers > 0
             ? {
