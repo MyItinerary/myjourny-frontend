@@ -77,4 +77,39 @@ describe("useQrCamera", () => {
     unmount();
     expect(stopTrack).toHaveBeenCalled();
   });
+
+  it("reads the same QR again only after it has left the frame", async () => {
+    withCamera(() => Promise.resolve(stream));
+    let inView = true;
+    decode.mockImplementation(() => (inView ? { data: "a.b.c" } : null));
+    const onRead = vi.fn();
+    const { result } = renderHook(() => useQrCamera(onRead));
+    mountVideo(result);
+    await act(() => result.current.start());
+
+    await waitFor(() => expect(decode.mock.calls.length).toBeGreaterThan(40));
+    expect(onRead).toHaveBeenCalledTimes(1);
+
+    inView = false;
+    const seen = decode.mock.calls.length;
+    await waitFor(() => expect(decode.mock.calls.length).toBeGreaterThan(seen + 35));
+    inView = true;
+    await waitFor(() => expect(onRead).toHaveBeenCalledTimes(2));
+    act(() => result.current.stop());
+  });
+
+  it("lets go of a camera that finishes opening after the page closed", async () => {
+    let open: (s: MediaStream) => void = () => {};
+    withCamera(() => new Promise((resolve) => (open = resolve)));
+    const { result, unmount } = renderHook(() => useQrCamera(vi.fn()));
+    mountVideo(result);
+    let starting: Promise<void> = Promise.resolve();
+    act(() => {
+      starting = result.current.start();
+    });
+    unmount();
+    open(stream);
+    await starting;
+    expect(stopTrack).toHaveBeenCalled();
+  });
 });
