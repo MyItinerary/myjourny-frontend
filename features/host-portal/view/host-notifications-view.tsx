@@ -129,7 +129,11 @@ export function HostNotificationsView({
         <div
           role="dialog"
           aria-label="Notifications"
-          className="absolute top-0 left-[calc(100%+12px)] z-50 flex max-h-[min(560px,calc(100dvh-32px))] w-[360px] flex-col rounded-2xl bg-white shadow-[0_0_0_1px_#E7E7E7,0_12px_32px_rgba(28,25,23,0.12)]"
+          className={cn(
+            // Pinned to the bottom of the screen: the bell sits too low in the rail to open downwards.
+            "fixed bottom-4 z-50 flex max-h-[min(560px,calc(100dvh-32px))] w-[360px] flex-col rounded-2xl bg-white shadow-[0_0_0_1px_#E7E7E7,0_12px_32px_rgba(28,25,23,0.12)]",
+            railOpen ? "left-[252px]" : "left-[84px]",
+          )}
         >
           <div className="flex items-center justify-between px-4 pt-4 pb-2">
             <h2 className="font-heading text-[15px] font-bold text-[#333134]">Notifications</h2>
