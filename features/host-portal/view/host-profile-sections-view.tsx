@@ -74,6 +74,8 @@ export function NotificationsTable({ notifications }: { notifications: NonNullab
   const width = (c: number) => (c === 0 ? "w-[74px]" : "w-[58px]");
   return (
     <div>
+      {notifications.error && <p role="alert" className="mb-3 text-sm text-[#F5032D]">{notifications.error}</p>}
+      {notifications.loading && <p role="status" className="mb-3 text-sm text-[#6F6B72]">Loading notification preferences…</p>}
       <div className={cn(CARD, "mb-[22px] overflow-hidden")}>
         <div className="flex h-10 items-center px-[18px] text-[11.5px] font-medium text-[#6F6B72] shadow-[inset_0_-1px_0_#F0F0F0]">
           <span className="flex-1">What happens</span>
@@ -82,7 +84,7 @@ export function NotificationsTable({ notifications }: { notifications: NonNullab
           ))}
         </div>
         {notifications.rows.map((row, r) => (
-          <div key={row.label} className="flex h-[52px] items-center px-[18px] shadow-[inset_0_-1px_0_#F0F0F0]">
+          <div key={row.key} className="flex h-[52px] items-center px-[18px] shadow-[inset_0_-1px_0_#F0F0F0]">
             <span className="flex-1 text-[13.5px] text-[#333134]">{row.label}</span>
             {row.cells.map((cell, c) => (
               <span key={c} className={cn(width(c), "flex shrink-0 justify-center")}>
@@ -90,8 +92,9 @@ export function NotificationsTable({ notifications }: { notifications: NonNullab
                   type="button"
                   role="checkbox"
                   aria-checked={cell.on}
-                  aria-disabled={cell.locked}
+                  aria-disabled={cell.locked || notifications.saving}
                   aria-label={`${row.label}, ${notifications.channels[c]}`}
+                  disabled={cell.locked || notifications.saving}
                   onClick={() => notifications.onToggle(r, c)}
                   className={cn(
                     "flex size-[19px] items-center justify-center rounded-md text-[11px] text-white",
@@ -110,7 +113,7 @@ export function NotificationsTable({ notifications }: { notifications: NonNullab
           </div>
         ))}
       </div>
-      {notifications.note && <p className="text-[12.5px] leading-[1.6] text-[#A09DA3]">{notifications.note}</p>}
+      <p className="text-[12.5px] leading-[1.6] text-[#A09DA3]">{notifications.note}</p>
     </div>
   );
 }
@@ -147,20 +150,3 @@ export function TaxSection({ tax }: { tax: NonNullable<HostProfileViewModel["tax
     </div>
   );
 }
-
-export function DangerCard({ danger }: { danger: NonNullable<HostProfileViewModel["danger"]> }) {
-  return (
-    <section className="mt-[26px] rounded-2xl bg-[#FEF2F3] p-5 shadow-[inset_0_0_0_1px_#FACDD3]">
-      <h3 className={cn(HEADING, "mb-2")}>Close your account</h3>
-      <p className="mb-4 text-[13px] leading-[1.6] text-pretty text-[#6F6B72]">{danger.text}</p>
-      <button
-        type="button"
-        onClick={danger.onStart}
-        className="h-10 cursor-pointer rounded-full bg-white px-4 text-[13px] font-medium text-[#F5032D] shadow-[inset_0_0_0_1px_#FACDD3]"
-      >
-        Start closing my account
-      </button>
-    </section>
-  );
-}
-

@@ -19,8 +19,9 @@ function tabOf(b: GuideBooking): BookingTab {
 
 function statusOf(b: GuideBooking, tab: BookingTab): BookingStatusLabel {
   if (tab === "Cancelled") return b.cancelled_by === "guest" ? "Cancelled by guest" : "Cancelled";
+  if (b.no_show_at) return "No show";
   if (tab === "Completed") return b.payout_status === "paid" ? "Paid out" : "Completed";
-  return "Confirmed";
+  return b.checked_in_at ? "Checked in" : "Confirmed";
 }
 
 function whenOf(date: string, today: string): BookingWhen {
@@ -77,6 +78,8 @@ export function toHostBooking(b: GuideBooking, today: string): HostBooking {
     gross: formatNaira(gross),
     net: formatNaira(net),
     status,
+    checkedIn: !!b.checked_in_at,
+    noShow: !!b.no_show_at,
     isRequest: false,
     deadline: null,
     notes: "",

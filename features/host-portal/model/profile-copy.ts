@@ -17,18 +17,16 @@ export const PANE_COPY: Record<ProfilePaneKey, { title: string; sub: string }> =
     title: "Verification",
     sub: "You host as an individual, which is all most hosts ever need. A registered business adds one badge and opens up company bookings.",
   },
-  notify: { title: "Notifications", sub: "Pick which things we email you about." },
+  notify: { title: "Notifications", sub: "Pick where each thing reaches you. Booking requests always reach WhatsApp, whatever else you turn off." },
   payouts: { title: "Payouts", sub: "Connect a Nigerian bank account for Naira, or finish Stripe setup for other currencies." },
   tax: { title: "Tax and documents", sub: "We do not file anything for you. We give you the paper you need when someone asks for it." },
   security: { title: "Login and security", sub: "How you get in, and where you are currently signed in." },
 };
 
-export const NOTIFICATION_CHANNELS = ["WhatsApp", "SMS", "Email", "Push"] as const;
+export const NOTIFICATION_CHANNELS = ["Email", "Push", "In-app"] as const;
 
-/** The channels shown for now: email only. WhatsApp, SMS and push stay in the data and come back by adding their index here. */
-export const SHOWN_NOTIFICATION_CHANNELS: readonly number[] = [2];
-
-export const NOTIFICATION_NOTE = "";
+export const NOTIFICATION_NOTE =
+  "Booking confirmations and cancellation or refund updates are always on so you do not miss important booking changes.";
 
 
 /** What the "Close your account" card says, given what's still in the way. */

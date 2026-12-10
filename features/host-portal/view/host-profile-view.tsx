@@ -1,14 +1,15 @@
 import { cn } from "@/lib/utils";
+import { ChangePasswordDialogView } from "@/features/change-password";
 
 import type { HostProfileViewModel, ProfileNavItem } from "../view-model/use-host-profile-view-model";
 import {
-  DangerCard,
   NotificationsTable,
   PreviewCard,
   RowList,
   TaxSection,
 } from "./host-profile-sections-view";
 import { PayoutsSection } from "./host-payouts-section-view";
+import { DangerCard, ProfileEditor, VerificationSection } from "./host-profile-settings-view";
 
 const ICONS: Record<ProfileNavItem["icon"], string> = {
   person: "M12 11.2a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2zM5 20.2a7 7 0 0 1 14 0",
@@ -61,7 +62,9 @@ export function HostProfileView({ vm }: { vm: HostProfileViewModel }) {
           <h2 className="mb-1.5 font-heading text-[26px] font-extrabold text-[#333134]">{vm.title}</h2>
           <p className="mb-[26px] text-[14.5px] leading-[1.6] text-pretty text-[#6F6B72]">{vm.subtitle}</p>
 
-          <RowList vm={vm} />
+          {vm.profileForm && <ProfileEditor editor={vm.profileForm} />}
+          {vm.verification && <VerificationSection verification={vm.verification} />}
+          {vm.rows.length > 0 && <RowList vm={vm} />}
           {vm.preview && <PreviewCard preview={vm.preview} />}
           {vm.notifications && <NotificationsTable notifications={vm.notifications} />}
           {vm.payouts && <PayoutsSection payouts={vm.payouts} />}
@@ -69,6 +72,7 @@ export function HostProfileView({ vm }: { vm: HostProfileViewModel }) {
           {vm.danger && <DangerCard danger={vm.danger} />}
         </div>
       </div>
+      <ChangePasswordDialogView {...vm.passwordDialog} />
     </div>
   );
 }
