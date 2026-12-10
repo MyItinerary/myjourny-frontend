@@ -38,10 +38,13 @@ export function useMessageThreadViewModel(bookingId: string | null, enabled = tr
   const thread = query.data?.pages[0]?.thread;
   const unread = thread?.unread ?? 0;
 
+  // Keyed on their newest message too: after a mark-read the cached `unread`
+  // can stay the same while a new message arrives, and it still needs reading.
+  const newestTheirs = messages.reduce((top, m) => (!m.from_me && m.id > top ? m.id : top), 0);
   const { mutate: read } = markRead;
   useEffect(() => {
     if (enabled && bookingId && unread > 0) read();
-  }, [enabled, bookingId, unread, read]);
+  }, [enabled, bookingId, unread, newestTheirs, read]);
 
   const setDraft = (text: string) => {
     if (bookingId) setDrafts((all) => ({ ...all, [bookingId]: text.slice(0, MESSAGE_MAX) }));

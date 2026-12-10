@@ -51,6 +51,19 @@ describe("useMessageThreadViewModel", () => {
     await waitFor(() => expect(read).toBe(1));
   });
 
+  it("marks a second message read when it arrives while the thread is open", async () => {
+    let items = [MESSAGE];
+    server.use(http.get(apiUrl("/bookings/b1/messages"), () => HttpResponse.json({ thread: thread({ unread: 1 }), items, has_more: false })));
+    let read = 0;
+    server.use(http.post(apiUrl("/bookings/b1/messages/read"), () => ((read += 1), HttpResponse.json({ read: 1 }))));
+    const { queryClient } = renderHookWithProviders(() => useMessageThreadViewModel("b1"));
+    await waitFor(() => expect(read).toBe(1));
+
+    items = [MESSAGE, { ...MESSAGE, id: 2, text: "See you at 9" }];
+    await act(() => queryClient.invalidateQueries({ queryKey: ["messages", "thread", "b1"] }));
+    await waitFor(() => expect(read).toBe(2));
+  });
+
   it("sends the trimmed draft and clears it", async () => {
     serve();
     let sent: unknown = null;
