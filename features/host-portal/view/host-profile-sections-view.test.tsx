@@ -4,34 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@/test/utils/render";
 
 import type { HostProfileViewModel } from "../view-model/use-host-profile-view-model";
-import {
-  NotificationsTable,
-  PayoutsSection,
-  PreviewCard,
-  RowList,
-  SetupCard,
-  TaxSection,
-} from "./host-profile-sections-view";
+import { NotificationsTable, PreviewCard, RowList, TaxSection } from "./host-profile-sections-view";
+import { DangerCard } from "./host-profile-settings-view";
 
-describe("SetupCard", () => {
-  it("shows the count, the bar and a task that can be opened", async () => {
-    const onOpen = vi.fn();
-    const { user } = renderWithProviders(
-      <SetupCard
-        setup={{
-          count: "0 of 3 done",
-          percent: 6,
-          note: "You cannot be paid until these three are done.",
-          tasks: [{ title: "Confirm who you are", body: "Your NIN.", pane: "verify", done: false, onOpen }],
-        }}
-      />,
-    );
-
-    expect(screen.getByText("0 of 3 done")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Confirm who you are/ }));
-    expect(onOpen).toHaveBeenCalled();
-  });
-});
 describe("RowList", () => {
   it("shows each row and runs its action", async () => {
     const onRowAction = vi.fn();
@@ -73,17 +48,6 @@ describe("NotificationsTable", () => {
     );
     await user.click(screen.getByRole("checkbox", { name: "A review comes in, In-app" }));
     expect(onToggle).toHaveBeenCalledWith(0, 2);
-  });
-});
-
-describe("PayoutsSection", () => {
-  it("picks a schedule", async () => {
-    const onSchedule = vi.fn();
-    const { user } = renderWithProviders(
-      <PayoutsSection payouts={{ schedules: [{ key: "booking", label: "After every experience", sub: "Fast.", selected: false }], onSchedule }} />,
-    );
-    await user.click(screen.getByRole("radio", { name: /After every experience/ }));
-    expect(onSchedule).toHaveBeenCalledWith("booking");
   });
 });
 

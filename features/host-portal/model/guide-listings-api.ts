@@ -3,7 +3,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useInterestCategories } from "@/lib/queries/categories";
 
-import type { CategoryNames, GuideExperience } from "./guide-listings.types";
+import type {
+  CategoryNames,
+  GuideBulkResult,
+  GuideExperience,
+  GuideListingAction,
+} from "./guide-listings.types";
 
 const LISTINGS_KEY = ["guide", "experiences"] as const;
 
@@ -39,6 +44,45 @@ export function useDeleteGuideExperience() {
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: LISTINGS_KEY }),
   });
+}
+
+/** Hide, show, pause, resume, archive or restore one listing. */
+export function useGuideListingAction() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, action }: { id: string; action: GuideListingAction }) =>
+      (await apiClient.post<GuideExperience>(`/guide/experiences/${id}/status`, { action })).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: LISTINGS_KEY }),
+  });
+}
+
+/** The same action on several listings; ones it doesn't fit come back as skipped. */
+export function useGuideBulkListingAction() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ ids, action }: { ids: string[]; action: GuideListingAction }) =>
+      (await apiClient.post<GuideBulkResult>("/guide/experiences/bulk-status", { ids, action })).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: LISTINGS_KEY }),
+  });
+}
+
+/** A copy of the listing that isn't live yet, for the host to edit. */
+export function useDuplicateGuideExperience() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      (await apiClient.post<GuideExperience>(`/guide/experiences/${id}/duplicate`)).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: LISTINGS_KEY }),
+  });
+}
+
+/** The publish-checklist keys itin sends with a 422 when showing or resuming
+ * would put an incomplete listing live; null for any other error. */
+export function missingForPublish(error: unknown): string[] | null {
+  const response = (error as { response?: { status?: number; data?: { detail?: unknown } } })?.response;
+  const detail = response?.data?.detail as { missing?: unknown } | undefined;
+  if (response?.status !== 422 || !Array.isArray(detail?.missing)) return null;
+  return detail.missing.filter((m): m is string => typeof m === "string");
 }
 
 /** Interest category and subcategory names by slug. */

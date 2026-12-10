@@ -96,30 +96,30 @@ test.describe("host dashboard access", () => {
     await expect(page.getByRole("link", { name: "Switch to travelling" })).toHaveAttribute("href", "/");
   });
 
-  test("lets a guide in review look around, and says so", async ({ page }) => {
+  test("lets a guide in review look around, with no in-review banner before they've sent verification details", async ({ page }) => {
     await signIn(page);
     await mockApi(page, { "GET /auth/me": me("guide", "pending") });
     await page.goto("/host/dashboard/listings");
-    await expect(page.getByRole("status")).toContainText("Your guide application is in review");
     await expect(page.getByRole("heading", { name: "Nothing here yet" })).toBeVisible();
+    await expect(page.getByText("Your guide application is in review")).toHaveCount(0);
   });
 });
 
-test.describe("a guide's listings", () => {
-  test("shows each listing's real status, price and what needs fixing", async ({ page }) => {
+test.describe("a guide's experiences", () => {
+  test("shows each experience's real status, price and what needs fixing", async ({ page }) => {
     await openAsGuide(page, "/host/dashboard/listings");
 
-    const table = page.getByRole("table", { name: "Your listings" });
+    const table = page.getByRole("table", { name: "Your experiences" });
     await expect(table.getByText("Lagoon kayak and breakfast")).toBeVisible();
     await expect(table.getByText("₦15,000")).toBeVisible();
     await expect(table.getByText("Nature & outdoors")).toBeVisible();
     await expect(table.getByText("Sat at 07:30")).toBeVisible();
     await expect(table.getByText("Taken down: Use a photo from the walk, not a stock image.")).toBeVisible();
     await expect(table.getByText("Still needs a map pin and a photo")).toBeVisible();
-    await expect(page.getByText("3 listings · 1 live · 0 in review")).toBeVisible();
+    await expect(page.getByText("3 experiences · 1 live · 0 in review")).toBeVisible();
   });
 
-  test("deletes a listing nobody has booked", async ({ page }) => {
+  test("deletes an experience nobody has booked", async ({ page }) => {
     let deleted = "";
     let listed = 0;
     await openAsGuide(page, "/host/dashboard/listings", {
@@ -138,31 +138,102 @@ test.describe("a guide's listings", () => {
     await page.getByRole("button", { name: "Delete and lose the reviews" }).click();
 
     await expect(page.getByText("Pottery in Ikoyi is deleted")).toBeVisible();
-    await expect(page.getByRole("table", { name: "Your listings" }).getByText("Pottery in Ikoyi")).toHaveCount(0);
+    await expect(page.getByRole("table", { name: "Your experiences" }).getByText("Pottery in Ikoyi")).toHaveCount(0);
     expect(deleted).toBe(POTTERY.id);
     expect(listed).toBeGreaterThan(1);
   });
 
-  test("says why a booked listing can't be deleted", async ({ page }) => {
+  test("says why a booked experience can't be deleted", async ({ page }) => {
     await openAsGuide(page, "/host/dashboard/listings", {
       [`DELETE /experiences/${KAYAK.id}`]: (r) =>
-        r.fulfill({ status: 409, json: { detail: "This listing has bookings, so it can't be deleted." } }),
+        r.fulfill({ status: 409, json: { detail: "This experience has bookings, so it can't be deleted." } }),
     });
 
     await page.getByRole("button", { name: "Actions for Lagoon kayak and breakfast" }).click();
     await page.getByRole("button", { name: "Delete", exact: true }).click();
     await page.getByRole("button", { name: "Delete and lose the reviews" }).click();
 
-    await expect(page.getByText("This listing has bookings, so it can't be deleted.")).toBeVisible();
+    await expect(page.getByText("This experience has bookings, so it can't be deleted.")).toBeVisible();
   });
 
-  test("opens a listing we took down, with our note", async ({ page }) => {
+  test("opens an experience we took down, with our note", async ({ page }) => {
     await openAsGuide(page, `/host/dashboard/listings/${MARKET.id}`, {
       [`GET /guide/experiences/${MARKET.id}`]: (r) => r.fulfill({ json: MARKET }),
     });
 
-    await expect(page.getByText("We took this listing down")).toBeVisible();
+    await expect(page.getByText("We took this experience down")).toBeVisible();
     await expect(page.getByText(/Use a photo from the walk, not a stock image\./)).toBeVisible();
+  });
+
+  test("pauses new bookings for a live experience", async ({ page }) => {
+    let sent: unknown;
+    await openAsGuide(page, "/host/dashboard/listings", {
+      "GET /guide/experiences": (r) =>
+        r.fulfill({ json: sent ? [{ ...KAYAK, status: "INACTIVE", paused_at: "2026-12-02T09:00:00" }, MARKET, POTTERY] : [KAYAK, MARKET, POTTERY] }),
+      [`POST /guide/experiences/${KAYAK.id}/status`]: (r) => {
+        sent = r.request().postDataJSON();
+        return r.fulfill({ json: { ...KAYAK, status: "INACTIVE", paused_at: "2026-12-02T09:00:00" } });
+      },
+    });
+
+    await page.getByRole("button", { name: "Actions for Lagoon kayak and breakfast" }).click();
+    await page.getByRole("button", { name: "Pause new bookings" }).click();
+
+    await expect(page.getByText("New bookings for Lagoon kayak and breakfast are paused")).toBeVisible();
+    expect(sent).toEqual({ action: "pause" });
+    const table = page.getByRole("table", { name: "Your experiences" });
+    await expect(table.getByText("Paused", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Actions for Lagoon kayak and breakfast" }).click();
+    await expect(page.getByRole("button", { name: "Resume bookings" })).toBeVisible();
+  });
+
+  test("says what a hidden experience needs before it can go back in search", async ({ page }) => {
+    const hidden = { ...POTTERY, hidden_at: "2026-12-01T09:00:00" };
+    await openAsGuide(page, "/host/dashboard/listings", {
+      "GET /guide/experiences": (r) => r.fulfill({ json: [KAYAK, MARKET, hidden] }),
+      [`POST /guide/experiences/${POTTERY.id}/status`]: (r) =>
+        r.fulfill({ status: 422, json: { detail: { message: "Add the missing details before it goes live", missing: ["pin", "photo"] } } }),
+    });
+
+    await page.getByRole("button", { name: "Actions for Pottery in Ikoyi" }).click();
+    await page.getByRole("button", { name: "Show in search" }).click();
+
+    await expect(page.getByText("Add a map pin and a photo before it goes live")).toBeVisible();
+  });
+
+  test("archives the selected experiences and says which were skipped", async ({ page }) => {
+    let sent: unknown;
+    await openAsGuide(page, "/host/dashboard/listings", {
+      "POST /guide/experiences/bulk-status": (r) => {
+        sent = r.request().postDataJSON();
+        return r.fulfill({
+          json: { updated: [KAYAK.id], skipped: [{ id: MARKET.id, reason: "Restore this listing first" }] },
+        });
+      },
+    });
+
+    await page.getByRole("checkbox", { name: "Select Lagoon kayak and breakfast" }).click();
+    await page.getByRole("checkbox", { name: "Select Balogun market morning" }).click();
+    await page.getByRole("button", { name: "Archive" }).click();
+
+    await expect(page.getByText("1 experience archived")).toBeVisible();
+    await expect(page.getByText("1 experience skipped: Restore this listing first.")).toBeVisible();
+    expect(sent).toEqual({ ids: [KAYAK.id, MARKET.id], action: "archive" });
+  });
+
+  test("duplicates an experience and opens the copy in the builder", async ({ page }) => {
+    const copyId = "44444444-4444-4444-8444-444444444444";
+    await openAsGuide(page, "/host/dashboard/listings", {
+      [`POST /guide/experiences/${KAYAK.id}/duplicate`]: (r) =>
+        r.fulfill({ status: 201, json: { ...KAYAK, id: copyId, status: "INACTIVE", title: "Copy of Lagoon kayak and breakfast" } }),
+      [`GET /guide/experiences/${copyId}`]: (r) =>
+        r.fulfill({ json: { ...KAYAK, id: copyId, status: "INACTIVE", title: "Copy of Lagoon kayak and breakfast" } }),
+    });
+
+    await page.getByRole("button", { name: "Actions for Lagoon kayak and breakfast" }).click();
+    await page.getByRole("button", { name: "Duplicate" }).click();
+
+    await expect(page).toHaveURL(new RegExp(`/host/dashboard/listings/new\\?id=${copyId}$`));
   });
 });
 
@@ -186,7 +257,7 @@ test.describe("host bookings", () => {
 
   test("lists the guide's paid bookings and opens one with the guest's phone", async ({ page }) => {
     await openAsGuide(page, "/host/dashboard/bookings", {
-      "GET /bookings/guide": (r) => r.fulfill({ json: [BOOKING, ABANDONED] }),
+      "GET /bookings/guide": (r) => r.fulfill({ json: { items: [BOOKING, ABANDONED], total: 2, limit: 20, page: 1, has_more: false } }),
     });
 
     await expect(page.getByText("1 booking", { exact: true })).toBeVisible();

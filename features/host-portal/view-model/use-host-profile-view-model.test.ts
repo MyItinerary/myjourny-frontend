@@ -11,7 +11,7 @@ import { useHostProfileViewModel } from "./use-host-profile-view-model";
 const nav = vi.hoisted(() => ({
   push: vi.fn(),
   query: "",
-  user: { fullName: "Tunde Bakare", email: "tunde.bakare@gmail.com" } as { fullName: string | null; email: string | null } | null,
+  user: { id: "guide-1", fullName: "Tunde Bakare", email: "tunde.bakare@gmail.com" } as { id: string; fullName: string | null; email: string | null } | null,
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: nav.push }),
@@ -20,6 +20,25 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth/session-store", () => ({
   useSession: () => ({ user: nav.user }),
   getTokens: () => ({ accessToken: null, refreshToken: null }),
+}));
+const payoutMocks = vi.hoisted(() => ({
+  resolve: vi.fn((input: { accountNumber: string; bankCode: string }, options: { onSuccess: (value: { account_number: string; account_name: string }) => void }) =>
+    options.onSuccess({ account_number: input.accountNumber, account_name: "Ada Okafor" })),
+  save: vi.fn(),
+  stripe: vi.fn(),
+  refetch: vi.fn(),
+  refetchBanks: vi.fn(),
+  account: { connected: false, provider: null, onboarding_completed: false } as Record<string, unknown>,
+}));
+vi.mock("../model/payouts-data", async (importOriginal) => ({
+  payoutProviders: (await importOriginal<typeof import("../model/payouts-data")>()).payoutProviders,
+  isStripeUrl: (await importOriginal<typeof import("../model/payouts-data")>()).isStripeUrl,
+  usePayoutAccount: () => ({ data: payoutMocks.account, isPending: false, isError: false, refetch: payoutMocks.refetch }),
+  usePaystackBanks: () => ({ data: [{ name: "Example Bank", code: "000" }], isPending: false, isError: false, refetch: payoutMocks.refetchBanks }),
+  useHostPayoutHistory: () => ({ data: [], isPending: false, isError: false }),
+  useResolvePaystackAccount: () => ({ isPending: false, mutate: payoutMocks.resolve }),
+  useSavePaystackRecipient: () => ({ isPending: false, mutate: payoutMocks.save }),
+  useCreateStripeOnboarding: () => ({ isPending: false, mutate: payoutMocks.stripe }),
 }));
 const toast = vi.hoisted(() => ({ info: vi.fn(), success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
@@ -45,59 +64,195 @@ const preferences = {
   weekly_drop: { email: false, push: false, in_app: false },
   product_news: { email: false, push: false, in_app: false },
 };
+const submitted = {
+  id: 8,
+  guide_id: "guide-1",
+  status: "pending",
+  id_document_type: "passport",
+  id_document_number: "B98765432",
+  id_document_url: null,
+  submitted_at: "2026-11-30T23:30:00",
+  reviewed_at: null,
+  notes: null,
+};
 
+let guideReads = 0;
 beforeEach(() => {
   nav.query = "";
-  nav.user = { fullName: "Tunde Bakare", email: "tunde.bakare@gmail.com" };
+  nav.user = { id: "guide-1", fullName: "Tunde Bakare", email: "tunde.bakare@gmail.com" };
   nav.push.mockReset();
+  payoutMocks.account = { connected: false, provider: null, onboarding_completed: false };
+  payoutMocks.resolve.mockClear();
+  payoutMocks.save.mockClear();
+  payoutMocks.stripe.mockClear();
+  payoutMocks.refetch.mockClear();
+  payoutMocks.refetchBanks.mockClear();
   toast.info.mockReset();
   toast.success.mockReset();
   toast.error.mockReset();
+  guideReads = 0;
   server.use(
-    http.get(apiUrl("/guide/me"), () => HttpResponse.json(guide)),
+    http.get(apiUrl("/guide/me"), () => {
+      guideReads += 1;
+      return HttpResponse.json(guide);
+    }),
     http.put(apiUrl("/guide/me"), () => HttpResponse.json(guide)),
-    http.get(apiUrl("/guide/verification"), () => HttpResponse.json(
-      { detail: "No verification details found" }, { status: 404 },
-    )),
-    http.post(apiUrl("/guide/verification"), () => HttpResponse.json({
-      id: 8,
-      guide_id: "guide-1",
-      status: "pending",
-      id_document_type: "passport",
-      id_document_number: "B98765432",
-      id_document_url: null,
-      submitted_at: "2026-11-30T10:00:00",
-      reviewed_at: null,
-      notes: null,
-    })),
+    http.get(apiUrl("/guide/verification"), () => HttpResponse.json({ detail: "No verification details found" }, { status: 404 })),
+    http.post(apiUrl("/guide/verification"), () => HttpResponse.json(submitted)),
     http.get(apiUrl("/notifications/preferences"), () => HttpResponse.json(preferences)),
     http.put(apiUrl("/notifications/preferences"), () => HttpResponse.json(preferences)),
   );
 });
 
-const render = () => renderHookWithProviders(() => useHostProfileViewModel());
+const render = () => renderHookWithProviders(() => useHostProfileViewModel()).result;
 
-describe("host profile pane navigation", () => {
-  it("opens personal information with the account profile and all panes", async () => {
-    const { result } = render();
+describe("the design preview (?preview=full)", () => {
+  beforeEach(() => {
+    nav.query = "preview=full";
+  });
 
-    expect(result.current.header.title).toBe("Your profile");
-    expect(result.current.nav.map((item) => item.label)).toEqual([
+  it("opens on personal information, live, with the seven panes and 1 left to verify", () => {
+    const { current } = render();
+
+    expect(current.header).toMatchObject({ title: "Your profile", chip: "Live" });
+    expect(current.nav.map((n) => n.label)).toEqual([
       "Personal information", "Your public profile", "Verification", "Notifications", "Payouts", "Tax and documents", "Login and security",
     ]);
-    expect(result.current.pane).toBe("personal");
-    await waitFor(() => expect(result.current.rows[0].value).toBe("Tunde Ade"));
+    expect(current.nav.filter((n) => n.badge).map((n) => [n.key, n.badge])).toEqual([["verify", "1 left"]]);
+    expect(current.pane).toBe("personal");
+    expect(current.nav[0].active).toBe(true);
+    expect(current.title).toBe("Personal information");
+    expect(current.rows).toHaveLength(6);
+    expect(current.profileForm).toBeNull();
+  });
+
+  it("asks itin for no profile or verification", async () => {
+    render();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(guideReads).toBe(0);
+  });
+
+  it("switches pane, and shows what each one has", () => {
+    const result = render();
+
+    act(() => result.current.onPane("public"));
+    expect(result.current.title).toBe("Your public profile");
+    expect(result.current.preview?.name).toBe("Tunde Bakare");
+    expect(result.current.rows).toHaveLength(6);
+
+    act(() => result.current.onPane("verify"));
+    expect(result.current.rows[0].chip).toEqual({ text: "Verified", kind: "Live" });
+    expect(result.current.verification).toBeNull();
+    expect(result.current.preview).toBeNull();
+
+    act(() => result.current.onPane("tax"));
+    expect(result.current.tax?.documents).toHaveLength(4);
+    expect(result.current.tax?.statements).toHaveLength(2);
+
+    act(() => result.current.onPane("security"));
+    expect(result.current.danger?.text).toContain("4 bookings still to come and 11 guests holding tickets");
+
+    act(() => result.current.onPane("personal"));
+    expect(result.current.tax).toBeNull();
+    expect(result.current.danger).toBeNull();
+  });
+
+  it("opens the connected payout settings pane from the address", () => {
+    nav.query = "preview=full&pane=payouts";
+    const { current } = render();
+    expect(current.pane).toBe("payouts");
+    expect(current.rows).toEqual([]);
+    expect(current.payouts?.account).toEqual({ paystackConnected: false, stripeConnected: false, stripeReady: false });
+    expect(current.payouts?.banks).toEqual([{ name: "Example Bank", code: "000" }]);
+    act(() => current.payouts!.onRetryBanks());
+    expect(payoutMocks.refetchBanks).toHaveBeenCalled();
+  });
+
+  it("ignores a pane that doesn't exist", () => {
+    nav.query = "preview=full&pane=nonsense";
+    expect(render().current.pane).toBe("personal");
+  });
+
+  it("verifies the Paystack account before saving it", () => {
+    const result = render();
+    act(() => result.current.onPane("payouts"));
+    act(() => result.current.payouts!.onBankChange("000"));
+    act(() => result.current.payouts!.onAccountNumberChange("0123456789"));
+    act(() => result.current.payouts!.onVerify());
+    expect(payoutMocks.resolve).toHaveBeenCalledWith({ accountNumber: "0123456789", bankCode: "000" }, expect.any(Object));
+    expect(result.current.payouts!.resolvedName).toBe("Ada Okafor");
+    act(() => result.current.payouts!.onSave());
+    expect(payoutMocks.save).not.toHaveBeenCalled();
+    act(() => result.current.payouts!.onConfirmNameChange(true));
+    act(() => result.current.payouts!.onSave());
+    expect(payoutMocks.save).toHaveBeenCalledWith({
+      name: "Ada Okafor", account_number: "0123456789", bank_code: "000", currency: "NGN", target_id: "guide-1", account_type: "guide",
+    }, expect.any(Object));
+  });
+
+  it("says edits and uploads aren't connected yet", () => {
+    const result = render();
+    expect(result.current.header.actions).toEqual([]);
+    act(() => result.current.onRowAction(result.current.rows[0]));
+    act(() => result.current.onPane("tax"));
+    act(() => result.current.tax!.onAction());
+    act(() => result.current.onPane("security"));
+    act(() => result.current.danger!.onStart());
+    expect(toast.info).toHaveBeenCalledTimes(3);
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+});
+
+describe("Stripe onboarding", () => {
+  it("shows an unfinished Stripe account even when a Naira account is connected", () => {
+    nav.query = "pane=payouts";
+    payoutMocks.account = {
+      connected: true, provider: "paystack", onboarding_completed: true,
+      paystack: { connected: true }, stripe: { connected: true, onboarding_completed: false },
+    };
+    expect(render().current.payouts?.account).toEqual({ paystackConnected: true, stripeConnected: true, stripeReady: false });
+  });
+
+  it("doesn't follow an onboarding link that isn't Stripe's", () => {
+    const before = window.location.href;
+    payoutMocks.stripe.mockImplementationOnce((_id: string, options: { onSuccess: (v: { account_url: string }) => void }) =>
+      options.onSuccess({ account_url: "javascript:alert(1)" }));
+    const result = render();
+    act(() => result.current.onPane("payouts"));
+    act(() => result.current.payouts!.onStripeSetup());
+    expect(payoutMocks.stripe).toHaveBeenCalledWith("guide-1", expect.any(Object));
+    expect(toast.error).toHaveBeenCalledWith("We couldn't start Stripe onboarding. Please try again.");
+    expect(window.location.href).toBe(before);
+  });
+});
+
+describe("a signed-in host", () => {
+  it("shows the account's own details, not live yet, beside the profile editor", async () => {
+    const result = render();
+
+    expect(result.current.header.chip).toBe("Not live yet");
+    expect(result.current.rows.map((row) => row.label)).toEqual(["Legal name", "Phone number", "Email address", "Home address"]);
+    expect(result.current.rows[0].value).toBe("Tunde Bakare");
+    await waitFor(() => expect(result.current.profileForm?.fields[0].value).toBe("Tunde Ade"));
     expect(result.current.profileForm?.fields.map((field) => field.key)).toEqual(["display_name", "city"]);
   });
 
-  it("loads public fields into the editor and guest preview", async () => {
-    const { result } = render();
+  it("keeps the editor loading, so Save does nothing, until itin sends the profile", () => {
+    const result = render();
+    expect(result.current.profileForm?.loading).toBe(true);
+    act(() => result.current.profileForm!.onSave());
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("loads public fields into the editor and guest preview, beside the rows it doesn't edit", async () => {
+    const result = render();
     await waitFor(() => expect(result.current.profileForm?.fields[0].value).toBe("Tunde Ade"));
 
     act(() => result.current.onPane("public"));
 
     expect(result.current.profileForm?.fields.map((field) => field.key)).toEqual(["headline", "about", "languages", "specialities"]);
     expect(result.current.profileForm?.fields[2].value).toBe("English, Yoruba");
+    expect(result.current.rows.map((row) => row.label)).toEqual(["Profile photo", "Years doing this", "Community tab"]);
     expect(result.current.preview).toMatchObject({ name: "Tunde Ade", line: "Lagos local guide · Lagos", bio: "I know the city well." });
   });
 
@@ -107,7 +262,7 @@ describe("host profile pane navigation", () => {
       body = await request.json();
       return HttpResponse.json({ ...guide, display_name: "Tunde A.", city: "Ibadan" });
     }));
-    const { result } = render();
+    const result = render();
     await waitFor(() => expect(result.current.profileForm?.fields[0].value).toBe("Tunde Ade"));
 
     act(() => result.current.profileForm!.onChange("display_name", "Tunde A."));
@@ -115,17 +270,31 @@ describe("host profile pane navigation", () => {
     act(() => result.current.profileForm!.onSave());
 
     await waitFor(() => expect(body).toEqual({ display_name: "Tunde A.", city: "Ibadan" }));
-    await waitFor(() => expect(result.current.rows[0].value).toBe("Tunde A."));
-    expect(toast.success).toHaveBeenCalledWith("Profile saved.");
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Profile saved."));
+    expect(result.current.profileForm?.fields[0].value).toBe("Tunde A.");
+  });
+
+  it("saving one pane keeps unsaved edits on the other", async () => {
+    const result = render();
+    await waitFor(() => expect(result.current.profileForm?.fields[0].value).toBe("Tunde Ade"));
+    act(() => result.current.onPane("public"));
+    act(() => result.current.profileForm!.onChange("headline", "Island photographer"));
+    act(() => result.current.onPane("personal"));
+    act(() => result.current.profileForm!.onChange("city", "Ibadan"));
+    act(() => result.current.profileForm!.onSave());
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Profile saved."));
+
+    act(() => result.current.onPane("public"));
+    expect(result.current.profileForm?.fields[0].value).toBe("Island photographer");
   });
 
   it("saves public profile lists using the backend's specialities spelling", async () => {
     let body: unknown;
     server.use(http.put(apiUrl("/guide/me"), async ({ request }) => {
       body = await request.json();
-      return HttpResponse.json({ ...guide, ...body as object });
+      return HttpResponse.json({ ...guide, ...(body as object) });
     }));
-    const { result } = render();
+    const result = render();
     await waitFor(() => expect(result.current.profileForm?.fields[0].value).toBe("Tunde Ade"));
     act(() => result.current.onPane("public"));
     act(() => result.current.profileForm!.onChange("languages", "English, French"));
@@ -140,26 +309,31 @@ describe("host profile pane navigation", () => {
     }));
   });
 
+  it("shows 1 left to verify once itin says nothing has been sent", async () => {
+    const result = render();
+    await waitFor(() => expect(result.current.nav.find((n) => n.key === "verify")!.badge).toBe("1 left"));
+  });
+
+  it("shows no verification badge while the check is loading or failed", async () => {
+    server.use(http.get(apiUrl("/guide/verification"), () => HttpResponse.json({ detail: "Down" }, { status: 500 })));
+    const result = render();
+    expect(result.current.nav.find((n) => n.key === "verify")!.badge).toBeNull();
+    act(() => result.current.onPane("verify"));
+    await waitFor(() => expect(result.current.verification?.error).toBe("Down"));
+    expect(result.current.nav.find((n) => n.key === "verify")!.badge).toBeNull();
+  });
+
   it("shows an unsubmitted verification pane and submits the document details", async () => {
     let body: unknown;
     server.use(http.post(apiUrl("/guide/verification"), async ({ request }) => {
       body = await request.json();
-      return HttpResponse.json({
-        id: 8,
-        guide_id: "guide-1",
-        status: "pending",
-        id_document_type: "passport",
-        id_document_number: "B98765432",
-        id_document_url: null,
-        submitted_at: "2026-11-30T10:00:00",
-        reviewed_at: null,
-        notes: null,
-      });
+      return HttpResponse.json(submitted);
     }));
-    const { result } = render();
+    const result = render();
     act(() => result.current.onPane("verify"));
     await waitFor(() => expect(result.current.verification?.loading).toBe(false));
     expect(result.current.verification?.status).toBeNull();
+    expect(result.current.rows).toEqual([]);
 
     act(() => result.current.verification!.onDocumentTypeChange("passport"));
     act(() => result.current.verification!.onDocumentNumberChange("B98765432"));
@@ -168,25 +342,28 @@ describe("host profile pane navigation", () => {
     await waitFor(() => expect(body).toEqual({ id_document_type: "passport", id_document_number: "B98765432" }));
     await waitFor(() => expect(result.current.verification?.status).toBe("pending"));
     expect(toast.success).toHaveBeenCalledWith("Verification details submitted.");
+    expect(result.current.nav.find((n) => n.key === "verify")!.badge).toBeNull();
+  });
+
+  it("reads the submitted time as UTC", async () => {
+    server.use(http.get(apiUrl("/guide/verification"), () => HttpResponse.json(submitted)));
+    const result = render();
+    act(() => result.current.onPane("verify"));
+    await waitFor(() => expect(result.current.verification?.submittedOn).not.toBeNull());
+    const expected = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date("2026-11-30T23:30:00Z"));
+    expect(result.current.verification?.submittedOn).toBe(expected);
   });
 
   it("exposes reviewer feedback from the verification response", async () => {
     server.use(http.get(apiUrl("/guide/verification"), () => HttpResponse.json({
-      id: 7,
-      guide_id: "guide-1",
-      status: "rejected",
-      id_document_type: "passport",
-      id_document_number: "A12345678",
-      id_document_url: null,
-      submitted_at: "2026-11-20T15:00:00",
-      reviewed_at: "2026-11-22T09:30:00",
-      notes: "Please upload a clearer image.",
+      ...submitted, id: 7, status: "rejected", notes: "Please upload a clearer image.",
     })));
-    const { result } = render();
+    const result = render();
     act(() => result.current.onPane("verify"));
 
     await waitFor(() => expect(result.current.verification?.notes).toBe("Please upload a clearer image."));
     expect(result.current.verification?.status).toBe("rejected");
+    expect(result.current.nav.find((n) => n.key === "verify")!.badge).toBe("1 left");
   });
 
   it("loads backend notification rows and persists a single changed channel", async () => {
@@ -195,10 +372,11 @@ describe("host profile pane navigation", () => {
       body = await request.json();
       return HttpResponse.json(preferences);
     }));
-    const { result } = render();
+    const result = render();
     act(() => result.current.onPane("notify"));
     await waitFor(() => expect(result.current.notifications?.rows).toHaveLength(10));
 
+    expect(result.current.rows).toEqual([]);
     expect(result.current.notifications?.channels).toEqual(["Email", "Push", "In-app"]);
     expect(result.current.notifications?.rows[3].cells.every((cell) => cell.locked)).toBe(true);
     act(() => result.current.notifications!.onToggle(3, 0));
@@ -208,8 +386,8 @@ describe("host profile pane navigation", () => {
     await waitFor(() => expect(body).toEqual({ pre_trip_reminder: { push: false } }));
   });
 
-  it("reuses the account password dialog from the security pane", async () => {
-    const { result } = render();
+  it("reuses the account password dialog from the security pane", () => {
+    const result = render();
     act(() => result.current.onPane("security"));
     const passwordRow = result.current.rows.find((row) => row.label === "Password")!;
 
@@ -218,12 +396,25 @@ describe("host profile pane navigation", () => {
     expect(result.current.passwordDialog.open).toBe(true);
   });
 
-  it("keeps existing payout routing and schedule controls", () => {
-    const { result } = render();
+  it("links Next payout to earnings", () => {
+    const result = render();
     act(() => result.current.onPane("payouts"));
     act(() => result.current.onRowAction({ label: "Next payout", value: "Next", action: "See earnings", link: "earnings" }));
     expect(nav.push).toHaveBeenCalledWith("/host/dashboard/earnings");
-    act(() => result.current.payouts!.onSchedule("booking"));
-    expect(result.current.payouts?.schedules.find((schedule) => schedule.selected)?.key).toBe("booking");
+  });
+
+  it("without a session, shows the setup steps still to do and asks itin for nothing", async () => {
+    nav.user = null;
+    const result = render();
+    expect(result.current.nav.find((n) => n.key === "verify")!.badge).toBe("3 left");
+    expect(result.current.profileForm).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(guideReads).toBe(0);
+  });
+
+  it("says nothing stands in the way of closing the account", () => {
+    const result = render();
+    act(() => result.current.onPane("security"));
+    expect(result.current.danger!.text).toContain("no bookings still to come");
   });
 });

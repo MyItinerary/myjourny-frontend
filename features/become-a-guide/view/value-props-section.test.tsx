@@ -9,12 +9,26 @@ describe("ValuePropsSection", () => {
 
     expect(screen.getByText(/Keep 85% of every booking\./i)).toBeInTheDocument();
     expect(screen.getByText("You keep 85%")).toBeInTheDocument();
-    expect(screen.getByText("Transparent fee pricing")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "One clear fee" })).toBeInTheDocument();
+    expect(screen.getByText(/We take 15%, and that's it\./)).toBeInTheDocument();
 
     expect(screen.getByText("Paid in 24h")).toBeInTheDocument();
-    expect(screen.getByText("24h payout")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "24h payout" })).toBeInTheDocument();
+    expect(screen.getByText("Terms apply.")).toHaveClass("text-[#F5032D]");
 
     expect(screen.getByText("No paid placement")).toBeInTheDocument();
-    expect(screen.getByText("Nothing hidden")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Nothing hidden" })).toBeInTheDocument();
+  });
+
+  it("puts each card's illustration in it, decorative", () => {
+    const { container } = render(<ValuePropsSection />);
+
+    const art = [...container.querySelectorAll("li img")];
+    expect(art.map((img) => decodeURIComponent(img.getAttribute("src") ?? ""))).toEqual([
+      expect.stringContaining("/images/become-a-guide/value-props/one-clear-fee.png"),
+      expect.stringContaining("/images/become-a-guide/value-props/payout-24h.png"),
+      expect.stringContaining("/images/become-a-guide/value-props/nothing-hidden.png"),
+    ]);
+    expect(art.every((img) => img.getAttribute("alt") === "")).toBe(true);
   });
 });

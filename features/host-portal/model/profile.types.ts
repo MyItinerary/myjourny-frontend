@@ -41,6 +41,7 @@ export type GuideVerification = {
   id: number;
   guide_id: string;
   status: "pending" | "approved" | "rejected";
+  applicant_type?: "individual" | "business" | null;
   id_document_type: string | null;
   id_document_number: string | null;
   id_document_url: string | null;
@@ -65,13 +66,13 @@ export type PublicPreview = {
   languages: string;
 };
 
-export type PayoutSchedule = "booking" | "weekly";
 
 export type HostProfile = {
   /** Set while the host still has to finish getting set up. */
   setup: SetupTask[] | null;
+  /** Verification steps still to do, for the design preview and a host itin hasn't answered for. */
+  verifyLeft: number;
   rows: Record<Exclude<ProfilePaneKey, "notify">, ProfileRow[]>;
-  schedule: PayoutSchedule;
   statements: ProfileStatement[];
   documents: ProfileDocument[];
   preview: PublicPreview;

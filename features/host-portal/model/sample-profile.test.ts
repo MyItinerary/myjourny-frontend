@@ -5,6 +5,7 @@ import { SAMPLE_PROFILE } from "./sample-profile";
 describe("SAMPLE_PROFILE", () => {
   it("is a host who has finished setting up", () => {
     expect(SAMPLE_PROFILE.setup).toBeNull();
+    expect(SAMPLE_PROFILE.verifyLeft).toBe(1);
     expect(SAMPLE_PROFILE.closing).toEqual({ upcoming: 4, guests: 11 });
   });
 
@@ -19,8 +20,7 @@ describe("SAMPLE_PROFILE", () => {
     expect(links).toEqual([["Next payout", "earnings"], ["Commission", "help"]]);
   });
 
-  it("has the payout choice, documents and guest preview", () => {
-    expect(SAMPLE_PROFILE.schedule).toBe("weekly");
+  it("has the documents and guest preview", () => {
     expect(SAMPLE_PROFILE.documents.filter((d) => d.checked)).toHaveLength(3);
     expect(SAMPLE_PROFILE.preview.badges).toHaveLength(3);
   });

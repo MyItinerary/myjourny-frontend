@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// Figma: "HERO" newsletter block (2353:19077 desktop / 2353:19093 mobile),
+// Figma: "HERO" newsletter block (2771:6458 desktop / 2353:19093 mobile),
 // replacing the old "CTA" section.
 export function NewsletterSection() {
   const [email, setEmail] = useState("");
@@ -38,19 +38,19 @@ export function NewsletterSection() {
 
   return (
     <section className="relative bg-gradient-to-b from-[rgba(244,242,238,0.87)] to-white">
-      <div className="mx-auto flex w-full max-w-[1056px] flex-col items-center justify-center gap-16 px-6 py-8 lg:min-h-[426px] lg:flex-row lg:gap-12 xl:gap-[83px] xl:px-0">
-        <div className="relative aspect-[1448/1086] w-full shrink-0 overflow-hidden rounded-xl border border-[#dedede] bg-[#FDFCF8] lg:w-[433.8px]">
+      <div className="mx-auto flex w-full max-w-[1056px] flex-col items-center justify-center gap-16 px-6 py-6 lg:min-h-[360px] lg:flex-row lg:gap-12 lg:py-8 xl:gap-[83px] xl:px-0">
+        <div className="relative aspect-[351/250.483] w-full max-w-[351px] shrink-0 overflow-hidden rounded-[13px] lg:w-[351px]">
           <Image
-            src="/images/home/newsletter/newsletter-envelope.jpg"
+            src="/images/home/newsletter/newsletter-envelope.png"
             alt=""
             fill
-            sizes="(min-width: 1024px) 434px, 345px"
+            sizes="351px"
             className="object-cover"
           />
         </div>
 
         <div className="flex w-full min-w-0 flex-col gap-5 lg:max-w-[540px] lg:flex-1">
-          <h2 className="font-heading text-[32px] font-extrabold leading-[1.2] text-[#333134] lg:text-[32px]">
+          <h2 className="font-heading text-[32px] font-extrabold leading-[1.2] text-[#333134] lg:text-[40px]">
             One email.
             <br />
             Always worth opening.

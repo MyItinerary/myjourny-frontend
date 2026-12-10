@@ -6,10 +6,11 @@ const row = (label: string, value: string, action: string, extra: Partial<Profil
 // while itin has no host API.
 export const SAMPLE_PROFILE: HostProfile = {
   setup: null,
+  verifyLeft: 1,
   rows: {
     personal: [
       row("Legal name", "Tunde Oluwaseun Bakare", "Edit"),
-      row("What guests call you", "Tunde", "Edit", { help: "Your first name only is shown on listings and in the guest app." }),
+      row("What guests call you", "Tunde", "Edit", { help: "Your first name only is shown on experiences and in the guest app." }),
       row("Phone number", "+234 803 555 0199", "Edit", {
         help: "Booking requests reach you here on WhatsApp. Guests only see it 24 hours before an experience.",
       }),
@@ -35,7 +36,7 @@ export const SAMPLE_PROFILE: HostProfile = {
       }),
       row("Certifications", "None on file", "Upload", {
         muted: true,
-        help: "Optional, and only relevant for water, fitness and food. When you have one it gets a badge on the listing.",
+        help: "Optional, and only relevant for water, fitness and food. When you have one it gets a badge on the experience.",
       }),
     ],
     payouts: [
@@ -55,7 +56,6 @@ export const SAMPLE_PROFILE: HostProfile = {
       row("Where you are signed in", "This laptop, and a phone in Lagos", "See all"),
     ],
   },
-  schedule: "weekly",
   statements: [
     { year: "2026, so far", sub: "₦1,046,000 earned · ₦156,900 commission" },
     { year: "2025", sub: "You were not hosting yet" },

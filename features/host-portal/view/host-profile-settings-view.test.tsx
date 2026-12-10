@@ -35,7 +35,7 @@ describe("VerificationSection", () => {
         error: null,
         status: "rejected",
         notes: "Please submit a clearer document.",
-        submittedAt: "2026-11-20T15:00:00",
+        submittedOn: "20 Nov 2026",
         documentType: "passport",
         documentNumber: "",
         formError: null,
@@ -48,6 +48,7 @@ describe("VerificationSection", () => {
     );
 
     expect(screen.getByText("Rejected")).toBeInTheDocument();
+    expect(screen.getByText("Submitted 20 Nov 2026")).toBeInTheDocument();
     expect(screen.getByText("Please submit a clearer document.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Resubmit for review" })).toBeDisabled();
   });

@@ -26,6 +26,7 @@ describe("emptyProfile", () => {
     expect(profile.rows.personal.slice(2, 3)[0]).toMatchObject({ value: "Not provided", muted: true, action: "Add" });
     expect(profile.rows.verify.slice(0, 3).map((r) => r.chip?.text)).toEqual(["To do", "To do", "To do"]);
     expect(profile.rows.payouts[0].value).toBe("No account added yet");
+    expect(profile.verifyLeft).toBe(3);
     expect(profile.documents.every((d) => !d.checked)).toBe(true);
     expect(profile.closing).toEqual({ upcoming: 0, guests: 0 });
   });
@@ -33,9 +34,9 @@ describe("emptyProfile", () => {
   it("lists the three things to finish, each leading to its pane", () => {
     const { setup } = emptyProfile(null);
     expect(setup!.map((t) => [t.title, t.pane, t.done])).toEqual([
-      ["Confirm who you are", "verify", false],
-      ["Write your public profile", "public", false],
-      ["Add the account we pay into", "payouts", false],
+      ["Verify your account", "verify", false],
+      ["Fill in your profile details", "public", false],
+      ["Add your bank details", "payouts", false],
     ]);
   });
 

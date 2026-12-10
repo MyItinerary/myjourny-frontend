@@ -8,7 +8,7 @@ import { DateRangePanel } from "@/components/shared/date-range-panel";
 import { cn } from "@/lib/utils";
 
 import type { SearchResultsViewModel } from "../view-model/use-search-results-view-model";
-import { OptionChip } from "./filter-controls-view";
+import { OptionChip, PriceRangeControl, ToggleRow } from "./filter-controls-view";
 
 type DropdownProps = Pick<
   SearchResultsViewModel,
@@ -22,6 +22,11 @@ type DropdownProps = Pick<
   | "closeDropdown"
   | "dropdownGroups"
   | "toggleOption"
+  | "filters"
+  | "setPrice"
+  | "toggleFree"
+  | "priceCeiling"
+  | "priceQuickRanges"
 > & { className?: string };
 
 const PANEL =
@@ -34,6 +39,20 @@ const FADE = { duration: 0.15 };
 
 export function FilterDropdownView(props: DropdownProps) {
   const { openDropdown, dropdownGroups, toggleOption, className } = props;
+
+  if (openDropdown === "price") {
+    return (
+      <div role="dialog" aria-label="Price" className={cn(PANEL, "w-[400px] max-w-[calc(100vw-32px)]", className)}>
+        <PriceRangeControl
+          price={props.filters.price}
+          ceiling={props.priceCeiling}
+          quickRanges={props.priceQuickRanges}
+          onChange={props.setPrice}
+        />
+        <ToggleRow label="Free" on={props.filters.free} onChange={props.toggleFree} />
+      </div>
+    );
+  }
 
   if (openDropdown && openDropdown !== "dates") {
     const group = dropdownGroups[openDropdown];

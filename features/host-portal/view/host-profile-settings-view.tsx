@@ -5,7 +5,7 @@ const HEADING = "text-[14.5px] font-medium text-[#333134]";
 
 export function ProfileEditor({ editor }: { editor: NonNullable<HostProfileViewModel["profileForm"]> }) {
   return (
-    <section aria-label="Edit profile" className="rounded-2xl bg-white p-5 shadow-[inset_0_0_0_1px_#E7E7E7]">
+    <section aria-label="Edit profile" className="mb-6 rounded-2xl bg-white p-5 shadow-[inset_0_0_0_1px_#E7E7E7]">
       {editor.error && <p role="alert" className="mb-4 text-sm text-[#F5032D]">{editor.error}</p>}
       {editor.loading ? (
         <p role="status" className="text-sm text-[#6F6B72]">Loading profile…</p>
@@ -69,11 +69,7 @@ export function VerificationSection({ verification }: { verification: NonNullabl
           <div className="mb-5 flex flex-wrap items-center gap-3">
             <h3 className="text-[14.5px] font-medium text-[#333134]">Verification status</h3>
             <span className="rounded-full bg-[#F4F2EE] px-3 py-1 text-xs font-medium text-[#55515A]">{statusLabel}</span>
-            {verification.submittedAt && (
-              <span className="text-xs text-[#8A858D]">
-                Submitted {new Date(verification.submittedAt).toLocaleDateString()}
-              </span>
-            )}
+            {verification.submittedOn && <span className="text-xs text-[#8A858D]">Submitted {verification.submittedOn}</span>}
           </div>
           {verification.notes && (
             <div className="mb-5 rounded-xl bg-[#FDF7EB] p-4">

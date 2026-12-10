@@ -8,14 +8,15 @@ export type HostNavItem = {
   label: string;
   href: string;
   /** Glyph name in the design system icon set. */
-  icon: "dash" | "list" | "cal" | "book" | "earn" | "prof" | "help";
+  icon: "dash" | "list" | "cal" | "book" | "star" | "earn" | "prof" | "help";
 };
 
 export const HOST_NAV_ITEMS: HostNavItem[] = [
   { key: "dashboard", label: "Home", icon: "dash", href: HOST_PORTAL_BASE },
-  { key: "listings", label: "Listings", icon: "list", href: `${HOST_PORTAL_BASE}/listings` },
+  { key: "listings", label: "Experiences", icon: "list", href: `${HOST_PORTAL_BASE}/listings` },
   { key: "calendar", label: "Calendar", icon: "cal", href: `${HOST_PORTAL_BASE}/calendar` },
   { key: "bookings", label: "Bookings", icon: "book", href: `${HOST_PORTAL_BASE}/bookings` },
+  { key: "reviews", label: "Reviews", icon: "star", href: `${HOST_PORTAL_BASE}/reviews` },
   { key: "earnings", label: "Earnings", icon: "earn", href: `${HOST_PORTAL_BASE}/earnings` },
   { key: "profile", label: "Profile", icon: "prof", href: `${HOST_PORTAL_BASE}/profile` },
   { key: "help", label: "Help", icon: "help", href: `${HOST_PORTAL_BASE}/help` },
