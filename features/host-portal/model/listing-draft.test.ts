@@ -125,6 +125,14 @@ describe("helpers", () => {
   });
 });
 
+describe("pickup in the checklist", () => {
+  it("asks where guests are picked up only when pickup is on", () => {
+    const label = (pickup: boolean) => checklistFor({ ...complete(), pickup })[2].label;
+    expect(label(true)).toContain("where you pick guests up");
+    expect(label(false)).not.toContain("pick guests up");
+  });
+});
+
 describe("firstIncomplete", () => {
   it("is the first required step not filled in, or the last step once all eight are", () => {
     expect(firstIncomplete(blankDraft())).toBe(1);

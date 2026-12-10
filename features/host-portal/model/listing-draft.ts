@@ -181,7 +181,11 @@ const CHECKLIST: [BuilderStepNumber, string][] = [
 
 export function checklistFor(d: ListingDraft, subsAvailable: SubsAvailable = true): ChecklistItem[] {
   const done = sectionsDone(d, subsAvailable);
-  return CHECKLIST.map(([step, label]) => ({ step, label, ok: done[step] }));
+  return CHECKLIST.map(([step, label]) => ({
+    step,
+    label: step === 3 && d.pickup ? "A location on the map, a meeting point, a photo and where you pick guests up" : label,
+    ok: done[step],
+  }));
 }
 
 export const wordCount = (text: string) => (text.trim() ? text.trim().split(/\s+/).length : 0);
