@@ -24,7 +24,9 @@ export function sessionsToEvents(sessions: GuideCalendarSession[]): CalendarEven
         id: `${s.experience_id}@${s.starts_at}`,
         date: s.local_date,
         title: `${s.experience_title} ${s.local_time.slice(0, 5)}`,
-        note: s.capacity ? `${guests} of ${s.capacity} guests` : `${guests} ${noun}`,
+        note: [s.capacity ? `${guests} of ${s.capacity} guests` : `${guests} ${noun}`, s.checked_in ? `${s.checked_in} checked in` : ""]
+          .filter(Boolean)
+          .join(" · "),
         kind: s.seats_left === 0 ? "sold-out" : "booked",
         guests,
       };

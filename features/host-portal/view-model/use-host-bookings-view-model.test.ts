@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () =>
     new URLSearchParams([nav.preview ? `preview=${nav.preview}` : "", nav.booking ? `booking=${nav.booking}` : ""].filter(Boolean).join("&")),
 }));
-const toast = vi.hoisted(() => ({ info: vi.fn() }));
+const toast = vi.hoisted(() => ({ info: vi.fn(), success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("../model/host-access", () => ({ useHostAccess: () => "approved" }));
 
@@ -194,5 +194,73 @@ describe("a booking", () => {
     act(() => result.current.onSayNo());
     act(() => result.current.onReportNoShow());
     expect(toast.info).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("checking in and no-shows on real bookings", () => {
+  const ID = "ab12cd34-0000-4000-8000-000000000001";
+  function serve(over: Record<string, unknown>) {
+    nav.preview = null;
+    vi.useRealTimers();
+    const today = new Date();
+    const local = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    const item = { ...guideBooking(ID, "Amaka Eze"), requested_datetime: `${local}T00:30:00`, ...over };
+    server.use(http.get(apiUrl("/bookings/guide"), () => HttpResponse.json({ items: [item], total: 1, limit: 20, page: 1, has_more: false })));
+  }
+  async function opened() {
+    const result = render();
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
+    act(() => result.current.onOpen(ID));
+    return result;
+  }
+
+  it("offers the scanner and a no-show on the session day", async () => {
+    serve({});
+    const result = await opened();
+    expect(result.current.detail).toMatchObject({ canCheckIn: true, canReportNoShow: true, canUndoNoShow: false });
+  });
+
+  it("doesn't offer either for a session later on", async () => {
+    serve({ requested_datetime: "2099-03-07T07:30:00" });
+    const result = await opened();
+    expect(result.current.detail).toMatchObject({ canCheckIn: false, canReportNoShow: false });
+  });
+
+  it("shows a checked-in guest as checked in, with nothing to do", async () => {
+    serve({ checked_in_at: "2026-12-10T08:00:00" });
+    const result = await opened();
+    expect(result.current.detail).toMatchObject({ canCheckIn: false, canReportNoShow: false, chip: "Live" });
+    expect(result.current.detail!.booking.status).toBe("Checked in");
+  });
+
+  it("reports a no-show and says the guide is still paid", async () => {
+    serve({});
+    let asked = "";
+    server.use(http.post(apiUrl(`/bookings/guide/${ID}/no-show`), () => ((asked = "POST"), HttpResponse.json({ ...guideBooking(ID, "Amaka Eze"), no_show_at: "2026-12-10T09:00:00" }))));
+    const result = await opened();
+    act(() => result.current.onReportNoShow());
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Amaka Eze is marked as a no-show. You're still paid for this booking."));
+    expect(asked).toBe("POST");
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
+  it("says why itin refused a no-show", async () => {
+    serve({});
+    server.use(http.post(apiUrl(`/bookings/guide/${ID}/no-show`), () => HttpResponse.json({ detail: "You can report a no-show once the session has started." }, { status: 409 })));
+    const result = await opened();
+    act(() => result.current.onReportNoShow());
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("You can report a no-show once the session has started."));
+  });
+
+  it("takes a no-show back", async () => {
+    serve({ no_show_at: "2026-12-10T09:00:00" });
+    let asked = "";
+    server.use(http.delete(apiUrl(`/bookings/guide/${ID}/no-show`), () => ((asked = "DELETE"), HttpResponse.json(guideBooking(ID, "Amaka Eze")))));
+    const result = await opened();
+    expect(result.current.detail).toMatchObject({ canUndoNoShow: true, canReportNoShow: false, chip: "Rejected" });
+    expect(result.current.detail!.booking.status).toBe("No show");
+    act(() => result.current.onUndoNoShow());
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("The no-show is taken back."));
+    expect(asked).toBe("DELETE");
   });
 });

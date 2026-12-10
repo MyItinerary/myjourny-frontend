@@ -40,6 +40,11 @@ describe("sessionsToEvents", () => {
     ]);
   });
 
+  it("adds how many guests are checked in once anyone is", () => {
+    expect(sessionsToEvents([session({ checked_in: 3 })])[0].note).toBe("6 of 8 guests · 3 checked in");
+    expect(sessionsToEvents([session({ checked_in: 0 })])[0].note).toBe("6 of 8 guests");
+  });
+
   it("marks full sessions sold out, counts guests without a capacity, and leaves out empty sessions", () => {
     const events = sessionsToEvents([
       session({ seats_left: 0, confirmed: 8, held: 0 }),
