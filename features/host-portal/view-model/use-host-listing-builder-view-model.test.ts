@@ -610,6 +610,30 @@ describe("editing an experience", () => {
     expect(patched).toEqual({ amount: 15000 });
   });
 
+  it("keeps an unsaved new experience, and unsent changes, when another one is opened", async () => {
+    server.use(
+      http.get(apiUrl("/guide/experiences/e1"), () => HttpResponse.json(KAYAK)),
+      http.get(apiUrl("/experiences/e1/pricing"), () => HttpResponse.json({ prices: [] })),
+    );
+    const writing = render();
+    act(() => writing.result.current.onField("title", "Half written walk"));
+    writing.unmount();
+
+    nav.id = "e1";
+    const editing = render();
+    await waitFor(() => expect(editing.result.current.draft.title).toBe("Lagoon kayak"));
+    act(() => editing.result.current.onField("title", "Lagoon kayak at dawn"));
+    editing.unmount();
+
+    nav.id = null;
+    const fresh = render();
+    expect(fresh.result.current.draft.title).toBe("Half written walk");
+    fresh.unmount();
+
+    nav.id = "e1";
+    expect(render().result.current.draft.title).toBe("Lagoon kayak at dawn");
+  });
+
   it("starts a new experience fresh after an unfinished edit", async () => {
     nav.id = "e1";
     server.use(
