@@ -17,7 +17,7 @@ const state = vi.hoisted(() => ({
   threads: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => state.pathname, useRouter: () => ({ push: state.push }) }));
-vi.mock("@/lib/queries/auth", () => ({ useLogout: () => ({ mutate: state.logout, isPending: false }) }));
+vi.mock("@/lib/queries/auth", () => ({ useLogout: () => ({ mutateAsync: state.logout, isPending: false }) }));
 vi.mock("../model/rail-store", () => ({ useRailOpen: () => [state.open, state.toggle] }));
 vi.mock("../model/host-sidebar-data", () => ({ useHostSidebarData: () => state.data }));
 vi.mock("@/lib/auth/session-store", () => ({ useSession: () => ({ user: state.user }) }));
@@ -118,12 +118,15 @@ describe("useHostSidebarViewModel", () => {
     expect(renderHook(() => useHostSidebarViewModel()).result.current.host.initials).toBe("H");
   });
 
-  it("logs out and then goes to the login page", () => {
+  it("goes to the login page even though signing out unmounts the rail first", async () => {
     state.data = data();
-    const { result } = renderHook(() => useHostSidebarViewModel());
+    let finish = () => {};
+    state.logout.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    const { result, unmount } = renderHook(() => useHostSidebarViewModel());
     result.current.onLogout();
-    const [, options] = state.logout.mock.calls[0];
-    options.onSuccess();
-    expect(state.push).toHaveBeenCalledWith("/login");
+    unmount();
+    expect(state.push).not.toHaveBeenCalled();
+    finish();
+    await vi.waitFor(() => expect(state.push).toHaveBeenCalledWith("/login"));
   });
 });

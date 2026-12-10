@@ -80,7 +80,8 @@ export function useHostSidebarViewModel(): HostSidebarViewModel {
   return {
     open,
     onToggle,
-    onLogout: () => logout.mutate(undefined, { onSuccess: () => router.push("/login") }),
+    // Awaited, not a mutate callback: signing out unmounts this rail, which would drop the callback.
+    onLogout: () => void logout.mutateAsync().then(() => router.push("/login")),
     loggingOut: logout.isPending,
     items: HOST_NAV_ITEMS.map((item) => ({ ...item, active: item.key === active, badge: badges[item.key] ?? null })),
     host: {
