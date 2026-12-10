@@ -109,4 +109,25 @@ describe("FilterDropdownView", () => {
     await user.click(screen.getByRole("button", { name: "21+" }));
     expect(toggleOption).toHaveBeenCalledWith("age", "21+");
   });
+
+  it("opens Time of day as a dropdown and picks one", async () => {
+    const toggleOption = vi.fn();
+    const { user } = renderWithProviders(<FilterDropdownView {...buildResultsVm({ openDropdown: "timeOfDay", toggleOption })} />);
+
+    expect(screen.getByRole("dialog", { name: "Time of day" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Evening" }));
+    expect(toggleOption).toHaveBeenCalledWith("timeOfDay", "evening");
+  });
+
+  it("opens Price as a dropdown with the panel's price range and Free", async () => {
+    const toggleFree = vi.fn();
+    const filters = withFilters({ price: { min: null, max: 15000 } });
+    const { user } = renderWithProviders(<FilterDropdownView {...buildResultsVm({ openDropdown: "price", filters, toggleFree })} />);
+
+    const panel = screen.getByRole("dialog", { name: "Price" });
+    expect(panel).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: "Maximum price" })).toHaveValue("15000");
+    await user.click(screen.getByRole("switch", { name: "Free" }));
+    expect(toggleFree).toHaveBeenCalled();
+  });
 });

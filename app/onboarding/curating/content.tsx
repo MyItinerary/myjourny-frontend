@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { OnboardingLogo } from "@/components/onboarding/onboarding-logo";
 import { QuizLoaderView } from "@/features/quiz-loader";
+import { takeQuizReturn } from "@/features/taste-quiz-cta";
 import { clearPreferences, getPreferences } from "@/lib/onboarding/preferences-store";
 import { useUpdateProfile } from "@/lib/queries/profile";
 
@@ -28,6 +29,8 @@ export function CuratingContent() {
     // StrictMode/fast-refresh can mount this twice — only flush once.
     if (hasFlushed.current) return;
     hasFlushed.current = true;
+    // A results page that sent them to the quiz gets them back, filters and all; otherwise home.
+    const next = takeQuizReturn() ?? "/";
 
     const startedAt = Date.now();
     let done = false;
@@ -73,10 +76,10 @@ export function CuratingContent() {
       clearTimeout(slowTimer);
       clearInterval(ticker);
       // No bar showing (the save was quick): straight home.
-      if (ticker === undefined) return router.replace("/");
+      if (ticker === undefined) return router.replace(next);
       // Let a showing bar visibly finish before leaving.
       setProgress(100);
-      setTimeout(() => router.replace("/"), 400);
+      setTimeout(() => router.replace(next), 400);
     });
     // Runs once on mount by design — getPreferences()/updateProfile aren't
     // meant to re-trigger this.

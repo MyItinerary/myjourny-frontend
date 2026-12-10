@@ -25,11 +25,14 @@ const query = vi.hoisted(() => ({
   isError: false,
   error: null as unknown,
 }));
+const preview = vi.hoisted(() => ({ mode: null as "full" | null }));
+vi.mock("./use-preview-mode", () => ({ usePreviewMode: () => preview.mode }));
 vi.mock("../model/earnings-data", () => ({ useHostEarnings: () => ({ data: query.response, isPending: query.isPending, isError: query.isError, error: query.error }) }));
 const toast = vi.hoisted(() => ({ info: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
 beforeEach(() => {
+  preview.mode = null;
   query.isPending = false;
   query.isError = false;
   query.error = null;
@@ -94,5 +97,15 @@ describe("useHostEarningsViewModel", () => {
 
     act(() => current.onDownload());
     expect(toast.info).toHaveBeenCalledWith("There's nothing to put in a statement yet.");
+  });
+});
+
+describe("the design preview", () => {
+  it("shows the sample ledger for ?preview=full, not the host's real one", () => {
+    preview.mode = "full";
+    const { current } = render();
+    expect(current.loading).toBe(false);
+    expect(current.rows.length).toBeGreaterThan(0);
+    expect(current.rows.map((r) => r.experience)).not.toContain("Lagos food walk");
   });
 });

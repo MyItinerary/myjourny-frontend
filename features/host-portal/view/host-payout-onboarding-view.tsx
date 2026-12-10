@@ -10,11 +10,13 @@ const STATUS: Record<HostPayoutOnboardingViewModel["status"], string> = {
   ready: "Stripe payouts are ready",
   pending: "Stripe setup is being confirmed",
   incomplete: "Stripe setup is incomplete",
+  opening: "Opening Stripe…",
 };
 
 export function HostPayoutOnboardingView({ vm }: { vm: HostPayoutOnboardingViewModel }) {
   const ready = vm.status === "ready";
   const pending = vm.status === "pending";
+  const canContinue = vm.status === "incomplete";
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#FCFCFC] px-5 py-12">
@@ -28,7 +30,10 @@ export function HostPayoutOnboardingView({ vm }: { vm: HostPayoutOnboardingViewM
         ) : vm.error ? (
           <p role="alert" className="mt-5 rounded-xl bg-[#FFF0F0] p-4 text-sm text-[#9F2525]">{vm.error}</p>
         ) : (
-          <p className={cn("mt-5 rounded-xl p-4 text-sm leading-[1.6]", ready ? "bg-[#F0FCF5] text-[#0C7540]" : "bg-[#FDF7EB] text-[#8A5B08]")}>
+          <p
+            role={vm.status === "opening" || pending ? "status" : undefined}
+            className={cn("mt-5 rounded-xl p-4 text-sm leading-[1.6]", ready ? "bg-[#F0FCF5] text-[#0C7540]" : "bg-[#FDF7EB] text-[#8A5B08]")}
+          >
             {vm.message}
           </p>
         )}
@@ -37,6 +42,21 @@ export function HostPayoutOnboardingView({ vm }: { vm: HostPayoutOnboardingViewM
           <button type="button" onClick={vm.onRefresh} className="mt-4 h-10 cursor-pointer rounded-full bg-white px-4 text-[13px] font-medium text-[#333134] shadow-[inset_0_0_0_1px_#D9D9D9]">
             Check status now
           </button>
+        )}
+        {canContinue && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={vm.onContinue}
+              disabled={vm.continuing}
+              className="h-10 cursor-pointer rounded-full bg-[#2C0101] px-4 text-[13px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {vm.continuing ? "Opening Stripe…" : vm.continueLabel}
+            </button>
+            <button type="button" onClick={vm.onRefresh} className="h-10 cursor-pointer rounded-full bg-white px-4 text-[13px] font-medium text-[#333134] shadow-[inset_0_0_0_1px_#D9D9D9]">
+              Check status now
+            </button>
+          </div>
         )}
         {vm.status === "error" && (
           <button type="button" onClick={vm.onRefresh} className="mt-4 h-10 cursor-pointer rounded-full bg-white px-4 text-[13px] font-medium text-[#333134] shadow-[inset_0_0_0_1px_#D9D9D9]">

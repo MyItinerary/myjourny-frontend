@@ -50,6 +50,83 @@ function Chips({ group, onToggle }: { group: PanelGroup; onToggle: (groupId: str
   );
 }
 
+function ClearedNote({ count }: { count: number | null }) {
+  if (!count) return null;
+  return (
+    <p className="font-sans text-sm text-[#6f6b72]">
+      {`Cleared ${count} ${count === 1 ? "filter" : "filters"} that ${count === 1 ? "doesn't" : "don't"} apply.`}
+    </p>
+  );
+}
+
+/** With a category picked: its subcategories (or how to unlock them), and a way to pick another category. */
+function SubcategorySection({ vm }: { vm: MoreFiltersDialogViewProps }) {
+  const focus = vm.panel.focus;
+  const [changing, setChanging] = useState(false);
+  if (!focus) return null;
+  return (
+    <Section title="Subcategory">
+      {focus.subcategories ? (
+        <div className="flex flex-wrap gap-2">
+          {focus.subcategories.map((s) => (
+            <OptionChip
+              key={s.slug}
+              selected={s.selected}
+              onClick={() => vm.toggleSubcategory(s.slug)}
+              icon={<CategoryIcon slug={s.slug} label={s.label} />}
+            >
+              {s.label}
+            </OptionChip>
+          ))}
+        </div>
+      ) : (
+        <div className="flex items-center gap-3 rounded-2xl bg-[#f4f2ee] px-4 py-3.5">
+          <Sparkles className="size-5 shrink-0" />
+          <p className="flex-1 font-sans text-sm text-[#1f1c20]">Take the taste quiz to filter by subcategory</p>
+          <Link
+            href={vm.quizHref}
+            onClick={vm.rememberForQuiz}
+            className="shrink-0 font-sans text-sm font-semibold text-[#1f1c20] hover:underline"
+          >
+            Take the quiz
+          </Link>
+        </div>
+      )}
+
+      <ClearedNote count={vm.clearedNote} />
+
+      {changing ? (
+        <div className="flex flex-col gap-3">
+          <SubHeading>Change category</SubHeading>
+          <div className="flex flex-wrap gap-2">
+            {focus.otherCategories.map((c) => (
+              <OptionChip
+                key={c.slug}
+                selected={false}
+                onClick={() => {
+                  vm.changeCategory(c.slug);
+                  setChanging(false);
+                }}
+                icon={<CategoryIcon slug={c.slug} label={c.label} kind={c.kind} />}
+              >
+                {c.label}
+              </OptionChip>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setChanging(true)}
+          className="self-start font-sans text-sm font-medium text-[#1f1c20] underline underline-offset-2 cursor-pointer"
+        >
+          Change category
+        </button>
+      )}
+    </Section>
+  );
+}
+
 // The same motion as the phone search sheet: up in 250ms, down in 200ms, with the backdrop fading alongside.
 const SHEET_IN = { duration: 0.25, ease: [0.2, 0, 0, 1] as const };
 const SHEET_OUT = { duration: 0.2, ease: [0.4, 0, 1, 1] as const };
@@ -73,6 +150,7 @@ export function MoreFiltersDialogView(vm: MoreFiltersDialogViewProps) {
 
 function FiltersSheet(vm: MoreFiltersDialogViewProps) {
   const { closePanel, panel, filters, total, isLoading, footerLabel } = vm;
+  const focus = panel.focus;
   const reduce = useReducedMotion();
   // A bottom sheet on phones rolls up from the bottom edge; the centred dialog on wider screens just rises a little.
   const [wide] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(min-width: 768px)").matches);
@@ -106,6 +184,41 @@ function FiltersSheet(vm: MoreFiltersDialogViewProps) {
     );
   }
 
+  const priceSection = (
+    <Section title="Price">
+      <PriceRangeControl
+        price={filters.price}
+        ceiling={vm.priceCeiling}
+        quickRanges={vm.priceQuickRanges}
+        onChange={vm.setPrice}
+      />
+      <p className="font-sans text-sm text-[#6f6b72]">Per person or per ticket. Prices include all fees and taxes.</p>
+      <ToggleRow label="Free" on={filters.free} onChange={vm.toggleFree} />
+    </Section>
+  );
+  const timeOfDaySection = (
+    <Section title="Time of day">
+      <div className="flex flex-wrap gap-2">
+        {panel.timeOfDay.options.map((o) => (
+          <OptionChip key={o.value} selected={o.selected} onClick={() => vm.toggleOption("timeOfDay", o.value)}>
+            {o.label}
+          </OptionChip>
+        ))}
+      </div>
+    </Section>
+  );
+  const featuredSection = (
+    <Section title="Featured">
+      <div className="flex flex-wrap gap-2">
+        {panel.featured.map((f) => (
+          <OptionChip key={f.id} selected={f.selected} onClick={featuredAction[f.id]} icon={FEATURED_ICONS[f.id]}>
+            {f.label}
+          </OptionChip>
+        ))}
+      </div>
+    </Section>
+  );
+
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center md:items-center md:p-5">
       <motion.div
@@ -138,93 +251,87 @@ function FiltersSheet(vm: MoreFiltersDialogViewProps) {
         </div>
 
         <div className="flex-1 overflow-y-auto px-6">
-          <Section title="Type">
-            <div className="flex flex-wrap gap-2">
-              {panel.types.map((t) => (
-                <OptionChip
-                  key={t.value}
-                  selected={t.selected}
-                  onClick={() => vm.toggleType(t.value)}
-                  icon={t.value === "events" ? <Ticket className="size-5" /> : undefined}
-                >
-                  {t.label}
-                </OptionChip>
-              ))}
-            </div>
-            <p className="font-sans text-sm text-[#6f6b72]">
-              {vm.clearedNote
-                ? `Cleared ${vm.clearedNote} ${vm.clearedNote === 1 ? "filter" : "filters"} that ${vm.clearedNote === 1 ? "doesn't" : "don't"} apply`
-                : "Choose one to see more filters."}
-            </p>
-          </Section>
-
-          <Section title="Featured">
-            <div className="flex flex-wrap gap-2">
-              {panel.featured.map((f) => (
-                <OptionChip key={f.id} selected={f.selected} onClick={featuredAction[f.id]} icon={FEATURED_ICONS[f.id]}>
-                  {f.label}
-                </OptionChip>
-              ))}
-            </div>
-          </Section>
-
-          <Section title="Category">
-            {panel.categoryGroups.map((group) => (
-              <div key={group.title ?? "single"} className="flex flex-col gap-3">
-                {group.title && <SubHeading>{group.title}</SubHeading>}
+          {focus ? (
+            <>
+              <SubcategorySection vm={vm} />
+              {priceSection}
+              {timeOfDaySection}
+              {featuredSection}
+            </>
+          ) : (
+            <>
+              <Section title="Type">
                 <div className="flex flex-wrap gap-2">
-                  {group.items.map((c) => (
+                  {panel.types.map((t) => (
                     <OptionChip
-                      key={c.slug}
-                      selected={c.selected}
-                      onClick={() => vm.toggleCategory(c.slug)}
-                      icon={<CategoryIcon slug={c.slug} label={c.label} kind={c.kind} />}
+                      key={t.value}
+                      selected={t.selected}
+                      onClick={() => vm.toggleType(t.value)}
+                      icon={t.value === "events" ? <Ticket className="size-5" /> : undefined}
                     >
-                      {c.label}
+                      {t.label}
                     </OptionChip>
                   ))}
                 </div>
-              </div>
-            ))}
-
-            {panel.subcategories && (
-              <div className="flex flex-wrap gap-2">
-                {panel.subcategories.map((s) => (
-                  <OptionChip
-                    key={s.slug}
-                    selected={s.selected}
-                    onClick={() => vm.toggleSubcategory(s.slug)}
-                    icon={<CategoryIcon slug={s.slug} label={s.label} />}
-                  >
-                    {s.label}
-                  </OptionChip>
-                ))}
-              </div>
-            )}
-
-            {panel.showQuizPrompt && (
-              <div className="flex items-center gap-3 rounded-2xl bg-[#f4f2ee] px-4 py-3.5">
-                <Sparkles className="size-5 shrink-0" />
-                <p className="flex-1 font-sans text-sm text-[#1f1c20]">
-                  Want to narrow it down further? Take the taste quiz and we&apos;ll show more filters.
+                <p className="font-sans text-sm text-[#6f6b72]">
+                  {vm.clearedNote
+                    ? `Cleared ${vm.clearedNote} ${vm.clearedNote === 1 ? "filter" : "filters"} that ${vm.clearedNote === 1 ? "doesn't" : "don't"} apply`
+                    : "Choose one to see more filters."}
                 </p>
-                <Link href={vm.quizHref} className="shrink-0 font-sans text-sm font-semibold text-[#1f1c20] hover:underline">
-                  Make it mine
-                </Link>
-              </div>
-            )}
-          </Section>
+              </Section>
 
-          <Section title="Price">
-            <PriceRangeControl
-              price={filters.price}
-              ceiling={vm.priceCeiling}
-              quickRanges={vm.priceQuickRanges}
-              onChange={vm.setPrice}
-            />
-            <p className="font-sans text-sm text-[#6f6b72]">Per person or per ticket. Prices include all fees and taxes.</p>
-            <ToggleRow label="Free" on={filters.free} onChange={vm.toggleFree} />
-          </Section>
+              {featuredSection}
+
+              <Section title="Category">
+                {panel.categoryGroups.map((group) => (
+                  <div key={group.title ?? "single"} className="flex flex-col gap-3">
+                    {group.title && <SubHeading>{group.title}</SubHeading>}
+                    <div className="flex flex-wrap gap-2">
+                      {group.items.map((c) => (
+                        <OptionChip
+                          key={c.slug}
+                          selected={c.selected}
+                          onClick={() => vm.toggleCategory(c.slug)}
+                          icon={<CategoryIcon slug={c.slug} label={c.label} kind={c.kind} />}
+                        >
+                          {c.label}
+                        </OptionChip>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+
+                {panel.subcategories && (
+                  <div className="flex flex-wrap gap-2">
+                    {panel.subcategories.map((s) => (
+                      <OptionChip
+                        key={s.slug}
+                        selected={s.selected}
+                        onClick={() => vm.toggleSubcategory(s.slug)}
+                        icon={<CategoryIcon slug={s.slug} label={s.label} />}
+                      >
+                        {s.label}
+                      </OptionChip>
+                    ))}
+                  </div>
+                )}
+
+                {panel.showQuizPrompt && (
+                  <div className="flex items-center gap-3 rounded-2xl bg-[#f4f2ee] px-4 py-3.5">
+                    <Sparkles className="size-5 shrink-0" />
+                    <p className="flex-1 font-sans text-sm text-[#1f1c20]">
+                      Want to narrow it down further? Take the taste quiz and we&apos;ll show more filters.
+                    </p>
+                    <Link href={vm.quizHref} className="shrink-0 font-sans text-sm font-semibold text-[#1f1c20] hover:underline">
+                      Make it mine
+                    </Link>
+                  </div>
+                )}
+              </Section>
+
+              {priceSection}
+            </>
+          )}
 
           <Section title="Collections">
             <div className="flex flex-wrap gap-2">
@@ -247,15 +354,7 @@ function FiltersSheet(vm: MoreFiltersDialogViewProps) {
             ))}
           </Section>
 
-          <Section title="Time of day">
-            <div className="flex flex-wrap gap-2">
-              {panel.timeOfDay.options.map((o) => (
-                <OptionChip key={o.value} selected={o.selected} onClick={() => vm.toggleOption("timeOfDay", o.value)}>
-                  {o.label}
-                </OptionChip>
-              ))}
-            </div>
-          </Section>
+          {!focus && timeOfDaySection}
 
           <Section title="Who it suits" last={!panel.typeSection}>
             {panel.whoItSuits.map((g) => (

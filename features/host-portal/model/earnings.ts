@@ -28,13 +28,15 @@ export function formatAmount(amount: string, currency: string): string {
   return `${sign}${symbol}${groupedWhole}${fraction ? `.${fraction}` : ""}`;
 }
 
-/** The backend sends UTC timestamps, sometimes without a trailing Z. */
-export function sessionDate(sessionAt: string | null): string {
+/** The backend sends UTC timestamps, sometimes without a trailing Z. The date is
+ * shown in the host's own time zone (the browser's unless one is given), so a
+ * late-evening Lagos session isn't dated the day before. */
+export function sessionDate(sessionAt: string | null, timeZone?: string): string {
   if (!sessionAt) return "Not scheduled";
   const utc = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(sessionAt) ? sessionAt : `${sessionAt}Z`;
   const date = new Date(utc);
   if (Number.isNaN(date.getTime())) return "Not scheduled";
-  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(date);
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", ...(timeZone ? { timeZone } : {}) }).format(date);
 }
 
 const csvCell = (value: string) => (/[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);

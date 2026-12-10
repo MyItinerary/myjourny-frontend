@@ -6,7 +6,7 @@ import { apiErrorMessage } from "@/lib/api-error";
 import { useSession } from "@/lib/auth/session-store";
 
 import { formatAmount, sessionDate } from "../model/earnings";
-import { useCreateStripeOnboarding, useHostPayoutHistory, usePaystackBanks, usePayoutAccount, useResolvePaystackAccount, useSavePaystackRecipient } from "../model/payouts-data";
+import { payoutProviders, useHostPayoutHistory, usePaystackBanks, usePayoutAccount, useResolvePaystackAccount, useSavePaystackRecipient } from "../model/payouts-data";
 import type { PaystackRecipientInput } from "../model/payouts.types";
 import {
   closingCopy,
@@ -21,6 +21,7 @@ import type { HostProfile, ProfilePaneKey, ProfileRow } from "../model/profile.t
 import { HOST_PORTAL_BASE } from "../model/nav";
 import type { HostPageHeader } from "./use-host-home-view-model";
 import { usePreviewMode } from "./use-preview-mode";
+import { useStripeSetup } from "./use-stripe-setup";
 
 export type ProfileNavItem = {
   key: ProfilePaneKey;
@@ -48,7 +49,8 @@ export type HostProfileViewModel = {
     onToggle: (row: number, channel: number) => void;
   } | null;
   payouts: {
-    account: { connected: boolean; provider: string | null; onboardingCompleted: boolean } | null;
+    /** Each provider on its own: a Naira account says nothing about Stripe. */
+    account: { paystackConnected: boolean; stripeConnected: boolean; stripeReady: boolean } | null;
     accountLoading: boolean;
     accountError: string | null;
     banks: { name: string; code: string }[];
@@ -106,7 +108,8 @@ export function useHostProfileViewModel(): HostProfileViewModel {
   const payoutHistory = useHostPayoutHistory(payoutsOpen);
   const resolveAccount = useResolvePaystackAccount();
   const saveRecipient = useSavePaystackRecipient();
-  const createStripeOnboarding = useCreateStripeOnboarding();
+  const stripeSetup = useStripeSetup();
+  const providers = payoutAccount.data ? payoutProviders(payoutAccount.data) : null;
 
   const onVerify = () => {
     setFormError(null);
@@ -159,33 +162,6 @@ export function useHostProfileViewModel(): HostProfileViewModel {
     });
   };
 
-  const isStripeUrl = (value: string) => {
-    try {
-      const url = new URL(value);
-      return url.protocol === "https:" && (url.hostname === "stripe.com" || url.hostname.endsWith(".stripe.com"));
-    } catch {
-      return false;
-    }
-  };
-
-  const onStripeSetup = () => {
-    if (!user?.id) {
-      toast.error("Sign in again before connecting a payout account.");
-      return;
-    }
-    createStripeOnboarding.mutate(user.id, {
-      onSuccess: ({ account_url }) => {
-        // Only ever leave for Stripe's own onboarding pages.
-        if (!isStripeUrl(account_url)) {
-          toast.error("We couldn't start Stripe onboarding. Please try again.");
-          return;
-        }
-        window.location.href = account_url;
-      },
-      onError: (error) => toast.error(apiErrorMessage(error, "We couldn't start Stripe onboarding. Please try again.")),
-    });
-  };
-
   return {
     header: {
       title: "Your profile",
@@ -230,12 +206,8 @@ export function useHostProfileViewModel(): HostProfileViewModel {
         : null,
     payouts: payoutsOpen
       ? {
-          account: payoutAccount.data
-            ? {
-                connected: payoutAccount.data.connected,
-                provider: payoutAccount.data.provider,
-                onboardingCompleted: payoutAccount.data.onboarding_completed,
-              }
+          account: providers
+            ? { paystackConnected: providers.paystack.connected, stripeConnected: providers.stripe.connected, stripeReady: providers.stripe.ready }
             : null,
           accountLoading: payoutAccount.isPending,
           accountError: payoutAccount.isError ? apiErrorMessage(payoutAccount.error, "Couldn't load your payout account.") : null,
@@ -249,7 +221,7 @@ export function useHostProfileViewModel(): HostProfileViewModel {
           formError,
           verifying: resolveAccount.isPending,
           saving: saveRecipient.isPending,
-          startingStripe: createStripeOnboarding.isPending,
+          startingStripe: stripeSetup.starting,
           history: (payoutHistory.data ?? []).map((payout) => ({
             id: payout.id,
             date: sessionDate(payout.created_at),
@@ -275,7 +247,7 @@ export function useHostProfileViewModel(): HostProfileViewModel {
           onRetryBanks: () => void banks.refetch(),
           onVerify,
           onSave,
-          onStripeSetup,
+          onStripeSetup: stripeSetup.start,
           onRefreshAccount: () => void payoutAccount.refetch(),
         }
       : null,
