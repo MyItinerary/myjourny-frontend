@@ -185,7 +185,7 @@ test.describe("become a guide application", () => {
     await expect(page.getByRole("heading", { name: "Finish setting up" })).toBeVisible();
 
     // And back to the traveller side.
-    await page.getByRole("link", { name: "Switch to travelling" }).click();
+    await page.getByRole("link", { name: "Switch to guest" }).click();
     await expect(page).toHaveURL(/\/$/);
   });
 

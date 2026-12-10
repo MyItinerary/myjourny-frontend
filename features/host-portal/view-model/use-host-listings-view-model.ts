@@ -15,6 +15,7 @@ import {
   resultLine,
   listingHref,
   rowActions,
+  draftsFirst,
   sortListings,
   STATUS_OPTIONS,
 } from "../model/listing-table";
@@ -27,6 +28,7 @@ import {
   useGuideListingAction,
 } from "../model/guide-listings-api";
 import type { GuideBulkResult, GuideListingAction } from "../model/guide-listings.types";
+import { lastSavedListing } from "../model/last-saved";
 import { isSample, useHostListings } from "../model/listings-data";
 import type { FilterGroup } from "../model/filter-group.types";
 import type {
@@ -157,11 +159,15 @@ export function useHostListingsViewModel(): HostListingsViewModel {
   const [filters, setFilters] = useState<ListingFilters>(NO_FILTERS);
   const [sortKey, setSortKey] = useState<ListingSortKey>("next");
   const [sortDir, setSortDir] = useState<1 | -1>(1);
+  // Until the host picks a column to sort by, drafts come first, the one just saved on top.
+  const [sorted, setSorted] = useState(false);
+  const [lastSaved] = useState(lastSavedListing);
   const [selected, setSelected] = useState<string[]>([]);
   const [dialog, setDialog] = useState<DeleteDialog | null>(null);
 
   const newListingHref = `${HOST_PORTAL_BASE}/listings/new`;
-  const shown = sortListings(filterListings(listings, filters), sortKey, sortDir);
+  const filtered = filterListings(listings, filters);
+  const shown = sorted ? sortListings(filtered, sortKey, sortDir) : draftsFirst(sortListings(filtered, sortKey, sortDir), lastSaved);
   const visibleSelected = selected.filter((id) => shown.some((l) => l.id === id));
   const allSelected = shown.length > 0 && visibleSelected.length === shown.length;
 
@@ -295,9 +301,10 @@ export function useHostListingsViewModel(): HostListingsViewModel {
     onClearFilters: () => refilter(NO_FILTERS),
     groups,
     onPick,
-    columns: COLUMNS.map((c) => ({ ...c, direction: sortKey === c.key ? (sortDir === 1 ? "asc" : "desc") : null })),
+    columns: COLUMNS.map((c) => ({ ...c, direction: sorted && sortKey === c.key ? (sortDir === 1 ? "asc" : "desc") : null })),
     onSort: (key) => {
-      setSortDir(key === sortKey ? (sortDir === 1 ? -1 : 1) : 1);
+      setSorted(true);
+      setSortDir(sorted && key === sortKey ? (sortDir === 1 ? -1 : 1) : 1);
       setSortKey(key);
     },
     rows: shown.map((listing) => ({

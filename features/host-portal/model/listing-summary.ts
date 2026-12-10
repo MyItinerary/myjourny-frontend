@@ -1,6 +1,6 @@
 import { longDate } from "./calendar";
 import { formatNaira } from "./money";
-import {
+import { LANGUAGES,
   ACCESS_OPTIONS,
   AGE_POLICIES,
   EVERY_OPTIONS,
@@ -66,6 +66,7 @@ export function draftSummary(d: ListingDraft): Record<number, SummaryRow[]> {
       { label: "Locations", value: list(d.locations.map((l) => l.name)) },
       { label: "Meeting point", value: or(d.cue) },
       { label: "Meeting point photo", value: d.meetPhoto ? "Added" : NOT_ADDED },
+      { label: "Pickup", value: d.pickup ? or(d.pickupNote) : "No" },
     ],
     4: schedule(d),
     5: [
@@ -85,6 +86,7 @@ export function draftSummary(d: ListingDraft): Record<number, SummaryRow[]> {
       { label: "Guests need to swim", value: swim },
       { label: "Dietary needs", value: d.diet.length ? d.diet.join(", ") : "None" },
       { label: "Accessibility", value: labelOf(ACCESS_OPTIONS, d.access) },
+      { label: "Languages", value: d.languages.length ? d.languages.map((c) => LANGUAGES.find((l) => l.code === c)?.label ?? c).join(", ") : "None added" },
       { label: "Bad weather could cancel it", value: d.weather ? "Yes" : "No" },
       { label: "Safety rules", value: d.safetyAgreed ? "Agreed" : "Not agreed yet" },
     ],

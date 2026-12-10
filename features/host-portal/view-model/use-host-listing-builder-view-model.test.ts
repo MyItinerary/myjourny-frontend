@@ -505,7 +505,7 @@ function fillEverything(r: ReturnType<typeof useHostListingBuilderViewModel>) {
   r.onField("price", "15000"); r.onField("maxG", "8"); r.onField("refund", "non_refundable");
   r.onListSet("inc", 0, "Breakfast"); r.onListSet("exc", 0, "Transport");
   r.onField("fitness", "moderate"); r.onField("agePolicy", "all_ages"); r.onField("access", "not_suitable");
-  r.onField("photos", ["1", "2", "3", "4"].map((n) => `${CLOUDINARY}${n}.jpg`));
+  r.onField("photos", ["1", "2", "3", "4", "5"].map((n) => `${CLOUDINARY}${n}.jpg`));
   r.onField("safetyAgreed", true);
   r.onField("photoRightsAgreed", true);
 }

@@ -52,7 +52,7 @@ const seedComplete = () =>
     agePolicy: "all_ages",
     access: "not_suitable",
     safetyAgreed: true,
-    photos: ["1", "2", "3", "4"].map((n) => `https://res.cloudinary.com/demo/${n}.jpg`),
+    photos: ["1", "2", "3", "4", "5"].map((n) => `https://res.cloudinary.com/demo/${n}.jpg`),
     photoRightsAgreed: true,
   });
 
@@ -61,7 +61,7 @@ describe("the experience builder", () => {
     renderWithProviders(<Builder />);
     expect(screen.getByLabelText(/^Title/)).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "The basics" })).not.toBeInTheDocument();
-    expect(screen.getByText("0 of 8 sections done")).toBeInTheDocument();
+    expect(screen.getByText("0 of 11 sections done")).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText(/^Title/), "Island Walk");
     expect(screen.queryByRole("complementary", { name: "What the guest sees" })).not.toBeInTheDocument();

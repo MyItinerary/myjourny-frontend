@@ -20,6 +20,7 @@ import {
   checklistFor,
   COMMISSION_PERCENT,
   DIETS,
+  LANGUAGES,
   doneCountOf,
   EVERY_OPTIONS,
   FITNESS_LEVELS,
@@ -68,6 +69,7 @@ import type {
 } from "../model/listing-draft.types";
 import { draftFromExperience, draftPrice, orderedPhotos, privatePrice, toDraftPayload, toExperiencePayload } from "../model/listing-payload";
 import { draftFromTemplate, hasContent, templateById } from "../model/listing-templates";
+import { rememberSavedListing } from "../model/last-saved";
 import { HOST_PORTAL_BASE } from "../model/nav";
 import { draftSummary, type SummaryRow } from "../model/listing-summary";
 import { POPULAR_LOCATIONS } from "../model/popular-locations";
@@ -81,6 +83,7 @@ export type BuilderOptions = {
   subGroups: { category: string; subs: string[] }[];
   tags: string[];
   diets: string[];
+  languages: { code: string; label: string }[];
   weekDays: string[];
   whenTypes: typeof WHEN_TYPES;
   everyOptions: typeof EVERY_OPTIONS;
@@ -111,6 +114,8 @@ export type HostListingBuilderViewModel = {
   steps: BuilderStep[];
   step: BuilderStepNumber;
   doneCount: number;
+  /** Steps finished out of every step in the stepper, for the progress bar. */
+  progress: { done: number; total: number };
   /** The mobile "All steps" sheet. */
   sheet: { open: boolean; onToggle: () => void };
   /** Step bar copy for the current step. */
@@ -486,7 +491,8 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     save.mutate(
       { id: draft.editingId, payload: toDraftPayload(draft, tree, today, draft.editingStatus === "DRAFT" ? "DRAFT" : "INACTIVE"), price: draftPrice(draft), privatePrice: privatePrice(draft) },
       {
-        onSuccess: () => {
+        onSuccess: (saved) => {
+          rememberSavedListing(saved.id);
           clear();
           toast.success("Saved. Pick it up again from Experiences.");
           router.push(LISTINGS);
@@ -505,7 +511,7 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     return {
       n,
       label,
-      done: n === REVIEW_STEP ? canPublish : n === REVIEWS_STEP ? false : n === BOOKING_STEP ? bookingType !== "" : done[n],
+      done: n === REVIEW_STEP ? canPublish : n === REVIEWS_STEP ? visited.has(REVIEWS_STEP) : n === BOOKING_STEP ? bookingType !== "" : done[n],
       active: n === step,
       locked,
       blocked: n > furthest,
@@ -525,6 +531,7 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     steps,
     step,
     doneCount,
+    progress: { done: steps.filter((s) => s.done).length, total: steps.length },
     sheet: { open: sheetOpen, onToggle: () => setSheetOpen((open) => !open) },
     stepBar: {
       eyebrow: `Step ${step} of ${STEP_LABELS.length}`,
@@ -552,6 +559,7 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
       subGroups,
       tags: TAGS,
       diets: DIETS,
+      languages: LANGUAGES,
       weekDays: WEEK_DAYS,
       whenTypes: WHEN_TYPES,
       everyOptions: EVERY_OPTIONS,

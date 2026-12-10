@@ -63,6 +63,16 @@ export const SWIM_CHOICES = [
   { label: "No", value: "Guests don't need to know how to swim." },
 ] as const;
 
+/** The languages a host can pick, as the codes itin stores. */
+export const LANGUAGES: { code: string; label: string }[] = [
+  { code: "en", label: "English" },
+  { code: "yo", label: "Yoruba" },
+  { code: "ig", label: "Igbo" },
+  { code: "ha", label: "Hausa" },
+  { code: "pcm", label: "Nigerian Pidgin" },
+  { code: "fr", label: "French" },
+];
+
 export const DIETS = ["Vegetarian", "No pork", "Halal", "Nut allergy", "Cannot accommodate"];
 export const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -120,7 +130,7 @@ export const blankDraft = (): ListingDraft => ({
   agePolicy: "", ageMin: "", fitness: "", swim: "", diet: [], access: "", accessNote: "",
   // Our policy unless the host picks another on "How guests book": a full refund up to 24 hours before.
   refund: "full_refund_until", refundHours: "24",
-  weather: false, safetyAgreed: false, photoRightsAgreed: false, photos: [], cover: 0, quote: "", editingId: null, editingStatus: null,
+  weather: false, languages: [], pickup: false, pickupNote: "", safetyAgreed: false, photoRightsAgreed: false, photos: [], cover: 0, quote: "", editingId: null, editingStatus: null,
 });
 
 const filled = (lines: string[]) => lines.filter((line) => line.trim());
@@ -133,7 +143,7 @@ export function sectionsDone(d: ListingDraft, subsAvailable: SubsAvailable = tru
   return {
     1: basicsWritten(d),
     2: categoriesPicked(d, subsAvailable),
-    3: Boolean(d.city && mainPin(d) && d.cue && d.meetPhoto),
+    3: Boolean(d.city && mainPin(d) && d.cue && d.meetPhoto && (!d.pickup || d.pickupNote.trim())),
     4: Boolean(
       d.whenType === "request" ||
         (d.whenType === "once" && d.date && filled(d.slots).length) ||
@@ -148,9 +158,12 @@ export function sectionsDone(d: ListingDraft, subsAvailable: SubsAvailable = tru
         isChoice(ACCESS_OPTIONS, d.access) &&
         d.safetyAgreed,
     ),
-    8: d.photos.length >= 4 && d.photoRightsAgreed,
+    8: d.photos.length >= MIN_PHOTOS && d.photoRightsAgreed,
   };
 }
+
+/** The fewest photos a listing needs before it can be published. */
+export const MIN_PHOTOS = 5;
 
 export const doneCountOf = (d: ListingDraft, subsAvailable: SubsAvailable = true) =>
   Object.values(sectionsDone(d, subsAvailable)).filter(Boolean).length;
@@ -163,12 +176,16 @@ const CHECKLIST: [BuilderStepNumber, string][] = [
   [5, "Group size and price"],
   [6, "What is and is not included"],
   [7, "Requirements and safety, with the safety rules ticked"],
-  [8, "Four photos or more, with the photo rights ticked"],
+  [8, "Five photos or more, with the photo rights ticked"],
 ];
 
 export function checklistFor(d: ListingDraft, subsAvailable: SubsAvailable = true): ChecklistItem[] {
   const done = sectionsDone(d, subsAvailable);
-  return CHECKLIST.map(([step, label]) => ({ step, label, ok: done[step] }));
+  return CHECKLIST.map(([step, label]) => ({
+    step,
+    label: step === 3 && d.pickup ? "A location on the map, a meeting point, a photo and where you pick guests up" : label,
+    ok: done[step],
+  }));
 }
 
 export const wordCount = (text: string) => (text.trim() ? text.trim().split(/\s+/).length : 0);
@@ -268,11 +285,11 @@ export const metaLine = (d: ListingDraft) =>
 export const photoLabel = (count: number) => (count === 0 ? "No photos yet" : count === 1 ? "1 photo" : `${count} photos`);
 
 export const photoHint = (count: number) =>
-  count >= 4
+  count >= MIN_PHOTOS
     ? "Enough to publish. Six or more get booked more often."
     : count === 0
-      ? "You need at least four to publish."
-      : `You need at least four. You have ${count}.`;
+      ? "You need at least five to publish."
+      : `You need at least five. You have ${count}.`;
 
 /** Every half hour of the day, as "HH:MM". */
 export const TIME_OPTIONS: string[] = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);

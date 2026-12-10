@@ -78,4 +78,23 @@ describe("requirements and safety", () => {
     await userEvent.click(box);
     expect(box).toBeChecked();
   });
+
+  it("asks which languages the host leads in, with the weather switch below", async () => {
+    renderWithProviders(<Requirements />);
+    expect(screen.getByText("Languages you host in")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Languages you host in" }));
+    await userEvent.click(screen.getByRole("option", { name: "Yoruba" }));
+    await userEvent.click(screen.getByRole("option", { name: "Nigerian Pidgin" }));
+    expect(screen.getByRole("option", { name: "Yoruba" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: "Remove Yoruba" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove Nigerian Pidgin" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Remove Yoruba" }));
+    expect(screen.queryByRole("button", { name: "Remove Yoruba" })).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Yoruba" })).toHaveAttribute("aria-selected", "false");
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+
+    expect(screen.queryByRole("switch", { name: "Pickup available" })).not.toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Bad weather could cancel this experience" })).toHaveAttribute("aria-checked", "false");
+  });
 });

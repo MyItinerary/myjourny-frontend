@@ -44,6 +44,9 @@ const draft = (over: Partial<ListingDraft> = {}): ListingDraft => ({
   refund: "full_refund_until",
   refundHours: "24",
   weather: true,
+  languages: ["en", "pcm"],
+  pickup: true,
+  pickupNote: "Hotels in Lekki",
   photos: ["a", "b", "c"],
   cover: 1,
   area: "Lekki",
@@ -94,6 +97,9 @@ describe("toExperiencePayload", () => {
       accessibility: "not_suitable",
       accessibility_note: "Steps down to the water",
       weather_dependent: true,
+      languages: ["en", "pcm"],
+      pickup_available: true,
+      pickup_note: "Hotels in Lekki",
       refund_policy: "full_refund_until",
       free_cancellation_hours: 24,
       area: "Lekki",
@@ -287,5 +293,17 @@ describe("draftFromExperience", () => {
   it("treats an experience with no schedule as on request, and ignores values the builder doesn't offer", () => {
     const d = draftFromExperience({ id: "e2", status: "ACTIVE", title: "Pottery", fitness_level: "extreme", cover_image_url: "c" }, [], { price: null, privatePrice: null });
     expect(d).toMatchObject({ whenType: "request", fitness: "", price: "", priv: "", photos: ["c"], cats: [], subs: [], tags: [], wear: [""], quote: "" });
+  });
+});
+
+describe("pickup", () => {
+  it("is saved as off while the host hasn't said where they can pick up, so the save isn't refused", () => {
+    const payload = toExperiencePayload(draft({ pickupNote: "  " }), TREE, "2026-11-10");
+    expect(payload).toMatchObject({ pickup_available: false, pickup_note: null });
+  });
+
+  it("drops the note once pickup is turned off", () => {
+    const payload = toExperiencePayload(draft({ pickup: false }), TREE, "2026-11-10");
+    expect(payload).toMatchObject({ pickup_available: false, pickup_note: null });
   });
 });

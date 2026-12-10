@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   CATEGORY_TREE,
+  draftsFirst,
   filterListings,
   hasActiveFilters,
   listingsSummary,
@@ -107,7 +108,7 @@ describe("rowActions", () => {
   it("reopens a draft in the builder instead of showing details", () => {
     const draft = SAMPLE_LISTINGS.find((l) => l.status === "Draft")!;
     expect(rowActions(draft)[0].label).toBe("Continue editing");
-    expect(listingHref(draft, "/host/dashboard")).toBe("/host/dashboard/listings/new");
+    expect(listingHref(draft, "/host/dashboard")).toBe(`/host/dashboard/listings/new?id=${draft.id}`);
     expect(listingHref(SAMPLE_LISTINGS[0], "/host/dashboard")).toBe("/host/dashboard/listings/l1");
   });
 
@@ -135,8 +136,8 @@ describe("rowActions", () => {
 
 describe("reference data", () => {
   it("has ten statuses, eight categories with five subcategories each, four rating options", () => {
-    expect(STATUS_OPTIONS).toHaveLength(10);
-    expect(STATUS_OPTIONS.slice(0, 3)).toEqual(["Live", "Incomplete", "Taken down"]);
+    expect(STATUS_OPTIONS).toHaveLength(9);
+    expect(STATUS_OPTIONS.slice(0, 3)).toEqual(["Live", "Taken down", "Draft"]);
     expect(Object.keys(CATEGORY_TREE)).toHaveLength(8);
     expect(Object.values(CATEGORY_TREE).every((subs) => subs.length === 5)).toBe(true);
     expect(RATING_OPTIONS).toHaveLength(4);
@@ -145,5 +146,24 @@ describe("reference data", () => {
   it("formats naira", () => {
     expect(formatNaira(10000)).toBe("₦10,000");
     expect(formatNaira(7500.4)).toBe("₦7,500");
+  });
+});
+
+describe("draftsFirst", () => {
+  const L = (id: string, status: "Live" | "Draft") => ({ ...SAMPLE_LISTINGS[0], id, status });
+  const ids = (list: { id: string }[]) => list.map((l) => l.id);
+
+  it("puts drafts above everything else, keeping the order within each group", () => {
+    const list = [L("a", "Live"), L("b", "Draft"), L("c", "Live"), L("d", "Draft")];
+    expect(ids(draftsFirst(list, null))).toEqual(["b", "d", "a", "c"]);
+  });
+
+  it("puts the one just saved at the very top", () => {
+    const list = [L("a", "Live"), L("b", "Draft"), L("c", "Draft")];
+    expect(ids(draftsFirst(list, "c"))).toEqual(["c", "b", "a"]);
+  });
+
+  it("ignores a saved id that is no longer there", () => {
+    expect(ids(draftsFirst([L("a", "Live"), L("b", "Draft")], "gone"))).toEqual(["b", "a"]);
   });
 });
