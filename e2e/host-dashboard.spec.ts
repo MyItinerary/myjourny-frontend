@@ -270,4 +270,59 @@ test.describe("host bookings", () => {
     await expect(panel.getByText("₦25,500")).toBeVisible();
     await expect(panel.getByRole("button", { name: "Report a no show" })).toHaveCount(0);
   });
+
+  // The session's local date today, as the browser sees it.
+  const todayAt = (time: string) => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}T${time}`;
+  };
+
+  test("reports a no-show on today's session, and says the guide is still paid", async ({ page }) => {
+    const today = { ...BOOKING, requested_datetime: todayAt("00:30:00") };
+    let reported = false;
+    await openAsGuide(page, "/host/dashboard/bookings", {
+      "GET /bookings/guide": (r) =>
+        r.fulfill({ json: { items: [reported ? { ...today, no_show_at: todayAt("01:00:00") } : today], total: 1, limit: 20, page: 1, has_more: false } }),
+      "POST /bookings/guide/ab12cd34-0000-4000-8000-000000000001/no-show": (r) => {
+        reported = true;
+        return r.fulfill({ json: { ...today, no_show_at: todayAt("01:00:00") } });
+      },
+    });
+
+    await page.getByRole("row", { name: /Amaka Eze/ }).click();
+    const panel = page.getByRole("dialog");
+    await panel.getByRole("button", { name: "Report a no show" }).click();
+
+    await expect(page.getByText("Amaka Eze is marked as a no-show. You're still paid for this booking.")).toBeVisible();
+    await expect(panel.getByRole("button", { name: "They did come: undo the no-show" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Report a no show" })).toHaveCount(0);
+  });
+
+  test("checks a guest in by typing their booking code on the scan page", async ({ page }) => {
+    let sent: unknown = null;
+    await openAsGuide(page, "/host/dashboard/bookings/scan", {
+      "POST /bookings/guide/check-in": (r) => {
+        sent = r.request().postDataJSON();
+        return r.fulfill({ json: { ...BOOKING, requested_datetime: todayAt("07:30:00"), checked_in_at: todayAt("07:20:00") } });
+      },
+    });
+
+    await expect(page.getByRole("heading", { name: "Scan tickets" })).toBeVisible();
+    await page.getByLabel("Or type their booking code").fill("ab12 cd34");
+    await page.getByRole("button", { name: "Check in" }).click();
+
+    await expect(page.getByRole("status")).toContainText("Amaka Eze is checked in");
+    expect(sent).toEqual({ code: "AB12CD34" });
+  });
+
+  test("says why a ticket can't be checked in", async ({ page }) => {
+    await openAsGuide(page, "/host/dashboard/bookings/scan", {
+      "POST /bookings/guide/check-in": (r) => r.fulfill({ status: 409, json: { detail: "This guest is already checked in." } }),
+    });
+
+    await page.getByLabel("Or type their booking code").fill("AB12CD34");
+    await page.keyboard.press("Enter");
+
+    await expect(page.getByRole("status")).toHaveText(/This guest is already checked in\./);
+  });
 });

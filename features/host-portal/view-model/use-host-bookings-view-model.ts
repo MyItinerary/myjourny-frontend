@@ -2,6 +2,8 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { apiErrorMessage } from "@/lib/api-error";
+
 import {
   BOOKING_STATUS_OPTIONS,
   BOOKING_WHEN_OPTIONS,
@@ -15,6 +17,7 @@ import {
 } from "../model/booking-table";
 import type { BookingFilters, BookingWhenFilter, HostBooking } from "../model/bookings.types";
 import { useHostBookings } from "../model/bookings-data";
+import { useNoShow } from "../model/check-in-api";
 import { isSample } from "../model/listings-data";
 import type { FilterGroup } from "../model/filter-group.types";
 import type { ListingStatus } from "../model/home.types";
@@ -30,8 +33,12 @@ export type BookingDetail = {
   chip: ListingStatus;
   /** "Accept, 2 places" */
   acceptLabel: string;
-  /** Upcoming bookings can be scanned in or reported as no-shows. */
+  /** On the session day, before they're scanned in. */
   canCheckIn: boolean;
+  /** Once the session has started and they haven't been scanned in. */
+  canReportNoShow: boolean;
+  /** A no-show reported by mistake can be taken back. */
+  canUndoNoShow: boolean;
   scanHref: string;
 };
 
@@ -60,17 +67,25 @@ export type HostBookingsViewModel = {
   onAccept: () => void;
   onSayNo: () => void;
   onReportNoShow: () => void;
+  onUndoNoShow: () => void;
+  /** A no-show is being saved. */
+  savingNoShow: boolean;
 };
 
-// Requests, ticket scanning and no-shows only exist in the design preview so
-// far; these say so rather than pretending.
+// Requests only exist in the design preview; these say so rather than pretending.
 const NOT_CONNECTED = "This will work once your bookings are connected.";
+
+/** The session has started (today or earlier) and they weren't scanned in.
+ * itin checks the start time itself. */
+const noShowPossible = (b: HostBooking) =>
+  !b.checkedIn && !b.noShow && (b.tab === "Completed" || (b.tab === "Upcoming" && (b.when === "today" || b.when === "past")));
 
 export function useHostBookingsViewModel(): HostBookingsViewModel {
   const preview = usePreviewMode();
   const today = useToday();
   const { bookings, loading, hasMore, loadingMore, loadMoreFailed, onLoadMore } = useHostBookings(preview, today);
   const sample = isSample(preview);
+  const noShow = useNoShow();
   // Every real booking is instant, so there are no requests to filter by.
   const statusOptions = sample ? BOOKING_STATUS_OPTIONS : BOOKING_STATUS_OPTIONS.filter((o) => o !== "Requests");
 
@@ -138,13 +153,36 @@ export function useHostBookingsViewModel(): HostBookingsViewModel {
           booking: open,
           chip: bookingChip(open.status),
           acceptLabel: `Accept, ${open.guests} ${open.guests === 1 ? "place" : "places"}`,
-          canCheckIn: sample && open.tab === "Upcoming",
+          canCheckIn: sample ? open.tab === "Upcoming" : open.tab === "Upcoming" && open.when === "today" && !open.checkedIn && !open.noShow,
+          canReportNoShow: sample ? open.tab === "Upcoming" : noShowPossible(open),
+          canUndoNoShow: !sample && !!open.noShow,
           scanHref: `${HOST_PORTAL_BASE}/bookings/scan`,
         }
       : null,
     onCloseDetail: () => setOpenId(null),
     onAccept: () => toast.info(NOT_CONNECTED),
     onSayNo: () => toast.info(NOT_CONNECTED),
-    onReportNoShow: () => toast.info(NOT_CONNECTED),
+    onReportNoShow: () => {
+      if (sample) return void toast.info(NOT_CONNECTED);
+      if (!open || noShow.isPending) return;
+      noShow.mutate(
+        { id: open.id },
+        {
+          onSuccess: () => toast.success(`${open.name} is marked as a no-show. You're still paid for this booking.`),
+          onError: (error) => toast.error(apiErrorMessage(error, "We couldn't save that. Try again.")),
+        },
+      );
+    },
+    onUndoNoShow: () => {
+      if (!open || noShow.isPending) return;
+      noShow.mutate(
+        { id: open.id, undo: true },
+        {
+          onSuccess: () => toast.success("The no-show is taken back."),
+          onError: (error) => toast.error(apiErrorMessage(error, "We couldn't save that. Try again.")),
+        },
+      );
+    },
+    savingNoShow: noShow.isPending,
   };
 }

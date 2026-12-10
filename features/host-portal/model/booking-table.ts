@@ -57,7 +57,8 @@ export function bookingsSummary(bookings: HostBooking[]): string {
 
 /** The status chip reuses the listing chip colours: confirmed is green, waiting is amber, cancelled is red, the rest grey. */
 export function bookingChip(status: BookingStatusLabel): ListingStatus {
-  if (status === "Confirmed") return "Live";
+  if (status === "Confirmed" || status === "Checked in") return "Live";
+  if (status === "No show") return "Rejected";
   if (status === "Waiting on you") return "In review";
   return status === "Cancelled by guest" || status === "Cancelled" ? "Rejected" : "Draft";
 }
