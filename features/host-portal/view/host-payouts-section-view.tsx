@@ -8,7 +8,9 @@ const HEADING = "text-[14.5px] font-medium text-[#333134]";
 export function PayoutsSection({ payouts }: { payouts: NonNullable<HostProfileViewModel["payouts"]> }) {
   const field = "mt-1 h-11 w-full rounded-xl bg-white px-3 text-sm text-[#333134] shadow-[inset_0_0_0_1px_#D9D9D9] outline-none focus:shadow-[inset_0_0_0_2px_#2C0101]";
   const button = "h-10 cursor-pointer rounded-full bg-[#2C0101] px-4 text-[13px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-50";
-  const accountReady = payouts.account?.connected && payouts.account.onboardingCompleted;
+  const paystackConnected = !!payouts.account?.paystackConnected;
+  const stripeConnected = !!payouts.account?.stripeConnected;
+  const stripeReady = !!payouts.account?.stripeReady;
 
   return (
     <div className="mt-[26px] flex flex-col gap-7">
@@ -18,10 +20,10 @@ export function PayoutsSection({ payouts }: { payouts: NonNullable<HostProfileVi
 
         {payouts.accountLoading && <p role="status" className="mb-3 text-sm text-[#6F6B72]">Loading payout account…</p>}
         {payouts.accountError && <p role="alert" className="mb-3 rounded-xl bg-[#FFF0F0] p-3 text-sm text-[#9F2525]">{payouts.accountError}</p>}
-        {payouts.account?.provider === "paystack" && (
+        {paystackConnected && (
           <div className="mb-4 flex items-center gap-3 rounded-xl bg-[#F0FCF5] px-4 py-3 text-[13px] text-[#0C7540]">
             <span className="font-medium">Paystack account connected</span>
-            <span className="ml-auto">{accountReady ? "Ready for payouts" : "Setup incomplete"}</span>
+            <span className="ml-auto">Ready for Naira payouts</span>
           </div>
         )}
 
@@ -75,7 +77,7 @@ export function PayoutsSection({ payouts }: { payouts: NonNullable<HostProfileVi
               {payouts.verifying ? "Verifying…" : "Verify account"}
             </button>
             <button type="button" className={cn(button, "bg-white text-[#333134] shadow-[inset_0_0_0_1px_#D9D9D9]")} onClick={payouts.onSave} disabled={!payouts.resolvedName || !payouts.confirmedName || payouts.saving}>
-              {payouts.saving ? "Saving…" : payouts.account?.provider === "paystack" ? "Change bank account" : "Save bank account"}
+              {payouts.saving ? "Saving…" : paystackConnected ? "Change bank account" : "Save bank account"}
             </button>
           </div>
         </div>
@@ -85,19 +87,24 @@ export function PayoutsSection({ payouts }: { payouts: NonNullable<HostProfileVi
         <h3 className={cn(HEADING, "mb-1")}>Other currencies</h3>
         <p className="mb-4 text-[12.5px] leading-[1.55] text-[#6F6B72]">Use Stripe to receive payouts in currencies other than NGN.</p>
         <div className={cn(CARD, "flex flex-col gap-3 p-[18px]")}>
-          {payouts.account?.provider === "stripe" && (
+          {stripeConnected && (
             <div className="flex flex-wrap items-center gap-2 text-[13px]">
               <span className="font-medium text-[#333134]">Stripe Connect</span>
-              <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-medium", accountReady ? "bg-[#F0FCF5] text-[#0CBA65]" : "bg-[#FDF7EB] text-[#B4760A]")}>
-                {accountReady ? "Ready for payouts" : "Setup pending"}
+              <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-medium", stripeReady ? "bg-[#F0FCF5] text-[#0CBA65]" : "bg-[#FDF7EB] text-[#B4760A]")}>
+                {stripeReady ? "Ready for payouts" : "Setup pending"}
               </span>
-              {!accountReady && <button type="button" onClick={payouts.onRefreshAccount} className="ml-auto cursor-pointer text-[12px] underline">Check status</button>}
+              {!stripeReady && <button type="button" onClick={payouts.onRefreshAccount} className="ml-auto cursor-pointer text-[12px] underline">Check status</button>}
             </div>
           )}
-          {payouts.account?.provider !== "stripe" && <p className="text-[13px] text-[#6F6B72]">Connect a Stripe account to complete onboarding for other currencies.</p>}
-          <button type="button" className={button} onClick={payouts.onStripeSetup} disabled={payouts.startingStripe}>
-            {payouts.startingStripe ? "Opening Stripe…" : payouts.account?.provider === "stripe" ? "Continue Stripe setup" : "Connect Stripe"}
-          </button>
+          {stripeConnected && !stripeReady && (
+            <p className="text-[12.5px] leading-[1.55] text-[#6F6B72]">Stripe still needs some details before it can send you payouts.</p>
+          )}
+          {!stripeConnected && <p className="text-[13px] text-[#6F6B72]">Connect a Stripe account to complete onboarding for other currencies.</p>}
+          {!stripeReady && (
+            <button type="button" className={button} onClick={payouts.onStripeSetup} disabled={payouts.startingStripe}>
+              {payouts.startingStripe ? "Opening Stripe…" : stripeConnected ? "Continue Stripe setup" : "Connect Stripe"}
+            </button>
+          )}
         </div>
       </section>
 

@@ -127,7 +127,7 @@ describe("HostProfileView, payouts", () => {
         vm={vm({
           rows: [],
           payouts: {
-            account: { connected: true, provider: "stripe", onboardingCompleted: false },
+            account: { paystackConnected: false, stripeConnected: true, stripeReady: false },
             accountLoading: false,
             accountError: null,
             banks: [{ name: "Example Bank", code: "000" }],
