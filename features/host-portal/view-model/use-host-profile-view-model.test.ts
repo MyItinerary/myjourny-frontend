@@ -77,6 +77,7 @@ const submitted = {
 };
 
 let guideReads = 0;
+let preferenceReads = 0;
 beforeEach(() => {
   nav.query = "";
   nav.user = { id: "guide-1", fullName: "Tunde Bakare", email: "tunde.bakare@gmail.com" };
@@ -91,6 +92,7 @@ beforeEach(() => {
   toast.success.mockReset();
   toast.error.mockReset();
   guideReads = 0;
+  preferenceReads = 0;
   server.use(
     http.get(apiUrl("/guide/me"), () => {
       guideReads += 1;
@@ -99,7 +101,10 @@ beforeEach(() => {
     http.put(apiUrl("/guide/me"), () => HttpResponse.json(guide)),
     http.get(apiUrl("/guide/verification"), () => HttpResponse.json({ detail: "No verification details found" }, { status: 404 })),
     http.post(apiUrl("/guide/verification"), () => HttpResponse.json(submitted)),
-    http.get(apiUrl("/notifications/preferences"), () => HttpResponse.json(preferences)),
+    http.get(apiUrl("/notifications/preferences"), () => {
+      preferenceReads += 1;
+      return HttpResponse.json(preferences);
+    }),
     http.put(apiUrl("/notifications/preferences"), () => HttpResponse.json(preferences)),
   );
 });
@@ -126,10 +131,12 @@ describe("the design preview (?preview=full)", () => {
     expect(current.profileForm).toBeNull();
   });
 
-  it("asks itin for no profile or verification", async () => {
-    render();
+  it("asks itin for no profile, verification or notification settings, even for a signed-in host", async () => {
+    const result = render();
+    act(() => result.current.onPane("notify"));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(guideReads).toBe(0);
+    expect(preferenceReads).toBe(0);
   });
 
   it("switches pane, and shows what each one has", () => {
@@ -364,6 +371,14 @@ describe("a signed-in host", () => {
     await waitFor(() => expect(result.current.verification?.notes).toBe("Please upload a clearer image."));
     expect(result.current.verification?.status).toBe("rejected");
     expect(result.current.nav.find((n) => n.key === "verify")!.badge).toBe("1 left");
+  });
+
+  it("loads notification settings only once the Notifications pane opens", async () => {
+    const result = render();
+    await waitFor(() => expect(result.current.profileForm?.loading).toBe(false));
+    expect(preferenceReads).toBe(0);
+    act(() => result.current.onPane("notify"));
+    await waitFor(() => expect(preferenceReads).toBe(1));
   });
 
   it("loads backend notification rows and persists a single changed channel", async () => {

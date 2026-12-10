@@ -193,7 +193,7 @@ export function useHostProfileViewModel(): HostProfileViewModel {
   const updateProfile = useUpdateGuideProfile();
   const verificationQuery = useGuideVerification(live);
   const submitVerification = useSubmitGuideVerification();
-  const notificationQuery = useNotificationPreferences();
+  const notificationQuery = useNotificationPreferences(live && pane === "notify");
   const updateNotifications = useUpdateNotificationPreferences();
   const payoutsOpen = pane === "payouts";
   const payoutAccount = usePayoutAccount(payoutsOpen);
