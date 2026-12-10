@@ -109,8 +109,8 @@ describe("useSessionChoice", () => {
   });
 
   it("books unscheduled experiences by date, from tomorrow or the event date", () => {
-    // Midday UTC, so the browser's day (which day() uses) and Lagos's day agree.
-    // Between 23:00 and 00:00 UTC they differ and this test used to fail.
+    // Midday, so the runner's date (day()) and Lagos's agree. The late-evening
+    // case, where they don't, is the next test.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2030-06-01T12:00:00Z"));
     const unscheduled = { timezone: "Africa/Lagos", scheduled: false, sessions: [] };
