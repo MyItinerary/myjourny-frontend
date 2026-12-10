@@ -9,10 +9,19 @@ const state = vi.hoisted(() => ({
   open: true,
   toggle: vi.fn(),
   data: null as unknown,
+  unread: 0,
+  user: { id: "guide-1" } as object | null,
+  socket: vi.fn(),
+  threads: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => state.pathname }));
 vi.mock("../model/rail-store", () => ({ useRailOpen: () => [state.open, state.toggle] }));
 vi.mock("../model/host-sidebar-data", () => ({ useHostSidebarData: () => state.data }));
+vi.mock("@/lib/auth/session-store", () => ({ useSession: () => ({ user: state.user }) }));
+vi.mock("@/features/booking-messages", () => ({
+  useMessagesSocket: (enabled: boolean) => state.socket(enabled),
+  useMessageThreads: (...args: unknown[]) => (state.threads(...args), { data: { unread: state.unread } }),
+}));
 vi.mock("./use-preview-mode", () => ({ usePreviewMode: () => null }));
 
 const data = (overrides: Partial<HostSidebarData["host"]> = {}, counts = { listings: 0, bookings: 0 }): HostSidebarData => ({
@@ -21,6 +30,10 @@ const data = (overrides: Partial<HostSidebarData["host"]> = {}, counts = { listi
 });
 
 beforeEach(() => {
+  state.unread = 0;
+  state.user = { id: "guide-1" };
+  state.socket.mockClear();
+  state.threads.mockClear();
   state.pathname = "/host/dashboard";
   state.open = true;
   state.data = data();
@@ -32,7 +45,7 @@ describe("useHostSidebarViewModel", () => {
     const { result } = renderHook(() => useHostSidebarViewModel());
 
     expect(result.current.items.map((i) => i.label)).toEqual([
-      "Home", "Experiences", "Calendar", "Bookings", "Reviews", "Earnings", "Profile", "Help",
+      "Home", "Experiences", "Calendar", "Bookings", "Messages", "Reviews", "Earnings", "Profile", "Help",
     ]);
     expect(result.current.items.filter((i) => i.active).map((i) => i.key)).toEqual(["bookings"]);
   });
@@ -56,6 +69,21 @@ describe("useHostSidebarViewModel", () => {
     state.data = data();
     const fresh = renderHook(() => useHostSidebarViewModel());
     expect(fresh.result.current.items.every((i) => i.badge === null)).toBe(true);
+  });
+
+  it("keeps the messages socket open and counts unread messages on Messages", () => {
+    state.unread = 4;
+    const { result } = renderHook(() => useHostSidebarViewModel());
+    expect(result.current.items.find((i) => i.key === "messages")?.badge).toBe("4");
+    expect(state.socket).toHaveBeenCalledWith(true);
+    expect(state.threads).toHaveBeenCalledWith("host", true, 1);
+  });
+
+  it("opens nothing before the host is signed in", () => {
+    state.user = null;
+    renderHook(() => useHostSidebarViewModel());
+    expect(state.socket).toHaveBeenCalledWith(false);
+    expect(state.threads).toHaveBeenCalledWith("host", false, 1);
   });
 
   it("passes the rail state and toggle through", () => {

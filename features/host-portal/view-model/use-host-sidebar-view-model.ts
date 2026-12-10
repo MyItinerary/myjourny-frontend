@@ -1,5 +1,8 @@
 import { usePathname } from "next/navigation";
 
+import { useMessageThreads, useMessagesSocket } from "@/features/booking-messages";
+import { useSession } from "@/lib/auth/session-store";
+
 import type { HostNavKey, HostVerification } from "../model/host-portal.types";
 import { useHostSidebarData } from "../model/host-sidebar-data";
 import { activeNavKey, countLabel, HOST_NAV_ITEMS, type HostNavItem } from "../model/nav";
@@ -54,11 +57,17 @@ export function useHostSidebarViewModel(): HostSidebarViewModel {
   const pathname = usePathname();
   const [open, onToggle] = useRailOpen();
   const { counts, host } = useHostSidebarData(usePreviewMode());
+  // The rail is on every host page, so it keeps the messages socket open and
+  // the Messages count current.
+  const signedIn = !!useSession().user;
+  useMessagesSocket(signedIn);
+  const unreadMessages = useMessageThreads("host", signedIn, 1).data?.unread ?? 0;
 
   const active = activeNavKey(pathname);
   const badges: Partial<Record<HostNavKey, string | null>> = {
     listings: countLabel(counts.listings),
     bookings: countLabel(counts.bookings),
+    messages: countLabel(unreadMessages),
   };
 
   return {

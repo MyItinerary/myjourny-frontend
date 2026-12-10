@@ -13,6 +13,7 @@ import { formatSessionWhen } from "@/features/booking";
 import { BookingDayDetailsView, useBookingDayDetailsViewModel } from "@/features/booking-day-details";
 import { ExperienceLocationView, meetingPointLocation } from "@/features/experience-details";
 import { BookingReviewView, useBookingReviewViewModel } from "@/features/reviews";
+import { BookingMessagesView, useBookingMessagesViewModel } from "@/features/booking-messages";
 import { useExperienceDetail } from "@/features/experience-details";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +44,7 @@ export function BookingDetail({ bookingId }: { bookingId: string }) {
   const cancellation = useBookingCancellationViewModel(booking, !!user);
   const review = useBookingReviewViewModel(booking);
   const dayDetails = useBookingDayDetailsViewModel(booking ?? EMPTY_BOOKING_DETAILS);
+  const messages = useBookingMessagesViewModel(user ? booking : null, experience?.host?.display_name);
 
   if (!user) {
     return (
@@ -116,6 +118,8 @@ export function BookingDetail({ bookingId }: { bookingId: string }) {
         </div>
       )}
       <BookingDayDetailsView {...dayDetails} />
+
+      <BookingMessagesView {...messages} />
 
       <BookingReviewView {...review} />
 
