@@ -18,6 +18,8 @@ export type GuideCalendarSession = {
   seats_left: number | null;
   bookings_count: number;
   blocked: boolean;
+  /** Guests the guide has checked in (older itin leaves it out). */
+  checked_in?: number;
 };
 
 export type GuideCalendar = { sessions: GuideCalendarSession[]; blocked_dates: string[] };

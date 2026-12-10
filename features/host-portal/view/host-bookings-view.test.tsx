@@ -59,6 +59,8 @@ const vm = (over: Partial<HostBookingsViewModel> = {}): HostBookingsViewModel =>
   onAccept: vi.fn(),
   onSayNo: vi.fn(),
   onReportNoShow: vi.fn(),
+  onUndoNoShow: vi.fn(),
+  savingNoShow: false,
   ...over,
 });
 

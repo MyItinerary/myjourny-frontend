@@ -14,6 +14,7 @@ import { BookingDayDetailsView, useBookingDayDetailsViewModel } from "@/features
 import { ExperienceLocationView, meetingPointLocation } from "@/features/experience-details";
 import { BookingReviewView, useBookingReviewViewModel } from "@/features/reviews";
 import { BookingMessagesView, useBookingMessagesViewModel } from "@/features/booking-messages";
+import { BookingTicketView, useBookingTicketViewModel } from "@/features/booking-ticket";
 import { useExperienceDetail } from "@/features/experience-details";
 import { cn } from "@/lib/utils";
 
@@ -44,6 +45,7 @@ export function BookingDetail({ bookingId }: { bookingId: string }) {
   const cancellation = useBookingCancellationViewModel(booking, !!user);
   const review = useBookingReviewViewModel(booking);
   const dayDetails = useBookingDayDetailsViewModel(booking ?? EMPTY_BOOKING_DETAILS);
+  const ticket = useBookingTicketViewModel(booking ?? null);
   const messages = useBookingMessagesViewModel(user ? booking : null, experience?.host?.display_name);
 
   if (!user) {
@@ -117,6 +119,7 @@ export function BookingDetail({ bookingId }: { bookingId: string }) {
           <ExperienceLocationView location={meetingLocation} heading="Where to meet" mapOnly />
         </div>
       )}
+      <BookingTicketView {...ticket} />
       <BookingDayDetailsView {...dayDetails} />
 
       <BookingMessagesView {...messages} />

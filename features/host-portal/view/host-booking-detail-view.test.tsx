@@ -40,11 +40,13 @@ const booking = (over: Partial<HostBooking> = {}): HostBooking => ({
 
 const vm = (detailOver: Partial<NonNullable<HostBookingsViewModel["detail"]>> = {}, b: Partial<HostBooking> = {}) =>
   ({
-    detail: { booking: booking(b), chip: "In review", acceptLabel: "Accept, 2 places", canCheckIn: false, scanHref: "/host/dashboard/bookings/scan", ...detailOver },
+    detail: { booking: booking(b), chip: "In review", acceptLabel: "Accept, 2 places", canCheckIn: false, canReportNoShow: false, canUndoNoShow: false, scanHref: "/host/dashboard/bookings/scan", ...detailOver },
     onCloseDetail: vi.fn(),
     onAccept: vi.fn(),
     onSayNo: vi.fn(),
     onReportNoShow: vi.fn(),
+    onUndoNoShow: vi.fn(),
+    savingNoShow: false,
   }) as unknown as HostBookingsViewModel;
 
 describe("BookingDetailView", () => {
@@ -86,7 +88,7 @@ describe("BookingDetailView", () => {
   });
 
   it("lets an upcoming booking be scanned in or reported as a no show", async () => {
-    const props = vm({ canCheckIn: true, chip: "Live" }, { tab: "Upcoming", isRequest: false, status: "Confirmed" });
+    const props = vm({ canCheckIn: true, canReportNoShow: true, chip: "Live" }, { tab: "Upcoming", isRequest: false, status: "Confirmed" });
     const { user } = renderWithProviders(<BookingDetailView vm={props} />);
 
     expect(screen.queryByText("You have 2 hours to answer this")).not.toBeInTheDocument();
@@ -132,5 +134,14 @@ describe("BookingDetailView", () => {
     renderWithProviders(<BookingDetailView vm={vm({}, { notes: "" })} />);
     expect(await screen.findByText("Their phone number")).toBeInTheDocument();
     expect(screen.queryByText("Food and access notes")).not.toBeInTheDocument();
+  });
+
+  it("offers to undo a no-show, and nothing else, once it's reported", async () => {
+    const props = vm({ canUndoNoShow: true, chip: "Rejected" }, { tab: "Upcoming", isRequest: false, status: "No show" });
+    const { user } = renderWithProviders(<BookingDetailView vm={props} />);
+    await user.click(await screen.findByRole("button", { name: "They did come: undo the no-show" }));
+    expect(screen.queryByRole("button", { name: "Report a no show" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Scan their ticket" })).toBeNull();
+    expect(props.onUndoNoShow).toHaveBeenCalled();
   });
 });

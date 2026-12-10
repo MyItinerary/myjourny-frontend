@@ -62,4 +62,11 @@ describe("BookingDetail session time", () => {
 
     expect(screen.getByText("Sat, June 1 at 9:00 AM – Mon, June 3")).toBeInTheDocument();
   });
+
+  it("shows the ticket QR once the booking has one", () => {
+    booking.current = { ...base, requested_datetime: "2030-06-01T08:00:00", check_in_token: "a.b.c" };
+    renderWithProviders(<BookingDetail bookingId="b-1" />);
+    expect(screen.getByRole("heading", { name: "Your ticket" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Ticket QR code for booking ABCDEF12" })).toBeInTheDocument();
+  });
 });

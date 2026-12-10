@@ -220,3 +220,38 @@ test("a declined request says the booking is still on and lets the guest ask aga
   await expect(page.getByText("The full refund window has passed, so cancelling now gets no refund.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Ask again" })).toBeVisible();
 });
+
+test("a paid booking shows the ticket QR the host scans, with the booking code", async ({ page }) => {
+  await page.addInitScript(SIGNED_IN);
+  await mockApi(page, {
+    "GET /bookings/ab12cd34-0000-4000-8000-000000000003": (r) =>
+      r.fulfill({
+        json: {
+          id: "ab12cd34-0000-4000-8000-000000000003",
+          user_id: "user-1",
+          guide_id: "guide-1",
+          experience_id: "exp-3",
+          status: "confirmed",
+          payment_status: "paid",
+          payout_status: "pending",
+          requested_datetime: "2030-06-01T08:00:00",
+          session_timezone: "Africa/Lagos",
+          party_size: 2,
+          price_total: "15000.00",
+          currency: "NGN",
+          line_items: [],
+          check_in_token: "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhYjEyIn0.c2lnbmF0dXJl",
+          created_at: "2030-05-01T10:00:00",
+          updated_at: "2030-05-01T10:00:00",
+        },
+      }),
+    "GET /bookings/ab12cd34-0000-4000-8000-000000000003/cancellation": (r) => r.fulfill({ json: null }),
+    "GET /experiences/exp-3": (r) => r.fulfill({ json: { id: "exp-3", title: "Lekki market walk", status: "ACTIVE" } }),
+  });
+
+  await page.goto("/bookings/ab12cd34-0000-4000-8000-000000000003");
+
+  const ticket = page.getByRole("region", { name: "Your ticket" });
+  await expect(ticket.getByRole("img", { name: "Ticket QR code for booking AB12CD34" })).toBeVisible();
+  await expect(ticket.getByText("AB12CD34", { exact: true })).toBeVisible();
+});
