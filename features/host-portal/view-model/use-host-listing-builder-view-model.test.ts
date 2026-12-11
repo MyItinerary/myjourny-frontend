@@ -505,7 +505,7 @@ function fillEverything(r: ReturnType<typeof useHostListingBuilderViewModel>) {
   r.onField("price", "15000"); r.onField("maxG", "8"); r.onField("refund", "non_refundable");
   r.onListSet("inc", 0, "Breakfast"); r.onListSet("exc", 0, "Transport");
   r.onField("fitness", "moderate"); r.onField("agePolicy", "all_ages"); r.onField("access", "not_suitable");
-  r.onField("photos", ["1", "2", "3", "4"].map((n) => `${CLOUDINARY}${n}.jpg`));
+  r.onField("photos", ["1", "2", "3", "4", "5"].map((n) => `${CLOUDINARY}${n}.jpg`));
   r.onField("safetyAgreed", true);
   r.onField("photoRightsAgreed", true);
 }
@@ -608,6 +608,30 @@ describe("editing an experience", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Your changes are live"));
     expect(put).toMatchObject({ title: "Lagoon kayak and breakfast", status: "ACTIVE" });
     expect(patched).toEqual({ amount: 15000 });
+  });
+
+  it("keeps an unsaved new experience, and unsent changes, when another one is opened", async () => {
+    server.use(
+      http.get(apiUrl("/guide/experiences/e1"), () => HttpResponse.json(KAYAK)),
+      http.get(apiUrl("/experiences/e1/pricing"), () => HttpResponse.json({ prices: [] })),
+    );
+    const writing = render();
+    act(() => writing.result.current.onField("title", "Half written walk"));
+    writing.unmount();
+
+    nav.id = "e1";
+    const editing = render();
+    await waitFor(() => expect(editing.result.current.draft.title).toBe("Lagoon kayak"));
+    act(() => editing.result.current.onField("title", "Lagoon kayak at dawn"));
+    editing.unmount();
+
+    nav.id = null;
+    const fresh = render();
+    expect(fresh.result.current.draft.title).toBe("Half written walk");
+    fresh.unmount();
+
+    nav.id = "e1";
+    expect(render().result.current.draft.title).toBe("Lagoon kayak at dawn");
   });
 
   it("starts a new experience fresh after an unfinished edit", async () => {

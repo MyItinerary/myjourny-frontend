@@ -37,6 +37,9 @@ export type GuideExperience = {
   age_policy?: string | null;
   min_age?: number | null;
   weather_dependent?: boolean;
+  languages?: string[] | null;
+  pickup_available?: boolean;
+  pickup_note?: string | null;
   // Read back into the builder when the guide edits it.
   latitude?: number | null;
   longitude?: number | null;

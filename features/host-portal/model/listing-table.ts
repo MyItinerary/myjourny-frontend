@@ -10,7 +10,6 @@ import { formatNaira } from "./money";
 
 export const STATUS_OPTIONS: ListingStatus[] = [
   "Live",
-  "Incomplete",
   "Taken down",
   "Draft",
   "In review",
@@ -73,6 +72,13 @@ export function sortListings(listings: HostListing[], key: ListingSortKey, dir: 
   });
 }
 
+/** The table as first opened: drafts above everything else, the one just saved (`lastSaved`) at the very top,
+ * and the rest in the order they were already in. Once the host sorts a column, that order wins instead. */
+export function draftsFirst(listings: HostListing[], lastSaved: string | null): HostListing[] {
+  const rank = (l: HostListing) => (l.id === lastSaved ? 0 : l.status === "Draft" ? 1 : 2);
+  return listings.map((l, i) => ({ l, i })).sort((a, b) => rank(a.l) - rank(b.l) || a.i - b.i).map(({ l }) => l);
+}
+
 /** "All 8 listings", "1 listing", "3 listings" */
 export function resultLine(shown: number, total: number): string {
   if (shown === total) return `All ${total} experiences`;
@@ -114,4 +120,4 @@ export const priceLabel = formatNaira;
 
 /** Where a click on the listing itself goes: a draft reopens in the builder, anything else shows its details. */
 export const listingHref = (listing: HostListing, base: string) =>
-  listing.status === "Draft" ? `${base}/listings/new` : `${base}/listings/${listing.id}`;
+  listing.status === "Draft" ? `${base}/listings/new?id=${listing.id}` : `${base}/listings/${listing.id}`;

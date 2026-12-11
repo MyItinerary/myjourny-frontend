@@ -33,6 +33,10 @@ export type HostBooking = {
   /** "2 places · ₦20,000" */
   money: string;
   guests: number;
+  /** YYYY-MM-DD of the experience, "" when not set; for ordering. */
+  sortDate?: string;
+  /** What the host receives, as a number. */
+  netValue?: number;
   /** What they pay and what the host receives, formatted. */
   gross: string;
   net: string;

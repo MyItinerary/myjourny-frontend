@@ -1,4 +1,4 @@
-// MyJourny Review (internally "helios"): reads the bot's earlier review
+// MJ Scout (internally "helios"): reads the bot's earlier review
 // threads so a re-review doesn't repeat itself, counts open blockers for the
 // `ai-review` check, and handles replies to the bot's comments. Loaded from a
 // trusted copy of the default branch, never from the PR checkout.
