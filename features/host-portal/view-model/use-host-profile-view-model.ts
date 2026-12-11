@@ -15,6 +15,7 @@ import {
 } from "@/lib/queries/notification-preferences";
 
 import { formatAmount, sessionDate } from "../model/earnings";
+import { useHostAccess, type HostAccess } from "../model/host-access";
 import { isSample } from "../model/listings-data";
 import { payoutProviders, useHostPayoutHistory, usePaystackBanks, usePayoutAccount, useResolvePaystackAccount, useSavePaystackRecipient } from "../model/payouts-data";
 import type { PaystackRecipientInput } from "../model/payouts.types";
@@ -25,7 +26,7 @@ import {
   PANE_COPY,
   PROFILE_PANES,
 } from "../model/profile-copy";
-import { useGuideProfile, useGuideVerification, useHostProfile, useSubmitGuideVerification, useUpdateGuideProfile } from "../model/profile-data";
+import { identitySent, useGuideProfile, useGuideVerification, useHostProfile, useSubmitGuideVerification, useUpdateGuideProfile, useUploadVerificationDocument } from "../model/profile-data";
 import type { GuideProfile, GuideProfileUpdate, HostProfile, ProfilePaneKey, ProfileRow } from "../model/profile.types";
 import { HOST_PORTAL_BASE } from "../model/nav";
 import type { HostPageHeader } from "./use-host-home-view-model";
@@ -71,11 +72,15 @@ export type HostProfileViewModel = {
     submittedOn: string | null;
     documentType: string;
     documentNumber: string;
+    /** The name of the ID file just uploaded, ready to send. */
+    documentFile: string | null;
+    uploading: boolean;
     formError: string | null;
     saving: boolean;
     canSubmit: boolean;
     onDocumentTypeChange: (value: string) => void;
     onDocumentNumberChange: (value: string) => void;
+    onDocumentFile: (file: File) => void;
     onSubmit: () => void;
   } | null;
   notifications: {
@@ -121,6 +126,14 @@ export type HostProfileViewModel = {
 };
 
 const NOT_CONNECTED = "This will work once your profile is connected.";
+const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+/** Where an account is closed or deleted. */
+const ACCOUNT_SECURITY = "/profile?tab=security";
+
+const CHIPS: Partial<Record<HostAccess, string>> = { approved: "Live", pending: "In review", rejected: "Not approved" };
+
+/** Whether a row's button does anything for a signed-in host. */
+const rowWorks = (pane: ProfilePaneKey, row: ProfileRow) => !!row.link || (pane === "security" && row.label === "Password");
 
 const isPane = (value: string | null): value is ProfilePaneKey => PROFILE_PANES.some((p) => p.key === value);
 
@@ -174,8 +187,11 @@ export function useHostProfileViewModel(): HostProfileViewModel {
   const profile = useHostProfile(previewMode, user);
   const live = !!user && !sample;
 
+  const access = useHostAccess();
+  // Tax and documents has nothing behind it yet, so only the design preview shows it.
+  const panes = live ? PROFILE_PANES.filter((p) => p.key !== "tax") : PROFILE_PANES;
   const fromUrl = params.get("pane");
-  const [pane, setPane] = useState<ProfilePaneKey>(isPane(fromUrl) ? fromUrl : "personal");
+  const [pane, setPane] = useState<ProfilePaneKey>(isPane(fromUrl) && panes.some((p) => p.key === fromUrl) ? fromUrl : "personal");
   const [bankCode, setBankCode] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [resolved, setResolved] = useState<{ accountNumber: string; bankCode: string; name: string } | null>(null);
@@ -184,6 +200,7 @@ export function useHostProfileViewModel(): HostProfileViewModel {
   const [drafts, setDrafts] = useState<Partial<Record<DraftKey, string>>>({});
   const [verificationTypeOverride, setVerificationTypeOverride] = useState<string | null>(null);
   const [verificationNumber, setVerificationNumber] = useState("");
+  const [verificationFile, setVerificationFile] = useState<{ name: string; url: string } | null>(null);
   const [verificationFormError, setVerificationFormError] = useState<string | null>(null);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const resolvedName = resolved?.accountNumber === accountNumber && resolved.bankCode === bankCode ? resolved.name : null;
@@ -193,6 +210,7 @@ export function useHostProfileViewModel(): HostProfileViewModel {
   const updateProfile = useUpdateGuideProfile();
   const verificationQuery = useGuideVerification(live);
   const submitVerification = useSubmitGuideVerification();
+  const uploadDocument = useUploadVerificationDocument();
   const notificationQuery = useNotificationPreferences(live && pane === "notify");
   const updateNotifications = useUpdateNotificationPreferences();
   const payoutsOpen = pane === "payouts";
@@ -304,9 +322,23 @@ export function useHostProfileViewModel(): HostProfileViewModel {
         submittedOn: verificationQuery.data?.submitted_at ? sessionDate(verificationQuery.data.submitted_at) : null,
         documentType: verificationType,
         documentNumber: verificationNumber,
+        documentFile: verificationFile?.name ?? null,
+        uploading: uploadDocument.isPending,
         formError: verificationFormError,
         saving: submitVerification.isPending,
-        canSubmit: !!verificationType.trim() && !!verificationNumber.trim() && !submitVerification.isPending,
+        canSubmit:
+          !!verificationType.trim() && (!!verificationNumber.trim() || !!verificationFile) && !submitVerification.isPending && !uploadDocument.isPending,
+        onDocumentFile: (file: File) => {
+          setVerificationFormError(null);
+          if (file.size > MAX_DOCUMENT_BYTES) {
+            setVerificationFormError("Choose a file of 10 MB or less.");
+            return;
+          }
+          uploadDocument.mutate(file, {
+            onSuccess: (url) => setVerificationFile({ name: file.name, url }),
+            onError: (error) => setVerificationFormError(apiErrorMessage(error, "Couldn't upload that file. Please try again.")),
+          });
+        },
         onDocumentTypeChange: (value: string) => {
           setVerificationTypeOverride(value);
           setVerificationFormError(null);
@@ -318,16 +350,21 @@ export function useHostProfileViewModel(): HostProfileViewModel {
         onSubmit: () => {
           const idDocumentType = verificationType.trim();
           const idDocumentNumber = verificationNumber.trim();
-          if (!idDocumentType || !idDocumentNumber) {
-            setVerificationFormError("Enter the document type and number to submit.");
+          if (!idDocumentType || (!idDocumentNumber && !verificationFile)) {
+            setVerificationFormError("Enter the document type, then its number or a photo of it.");
             return;
           }
           setVerificationFormError(null);
           submitVerification.mutate(
-            { id_document_type: idDocumentType, id_document_number: idDocumentNumber },
+            {
+              id_document_type: idDocumentType,
+              ...(idDocumentNumber ? { id_document_number: idDocumentNumber } : {}),
+              ...(verificationFile ? { id_document_url: verificationFile.url } : {}),
+            },
             {
               onSuccess: () => {
                 setVerificationNumber("");
+                setVerificationFile(null);
                 setVerificationTypeOverride(null);
                 toast.success("Verification details submitted.");
               },
@@ -355,22 +392,29 @@ export function useHostProfileViewModel(): HostProfileViewModel {
     // A live host's verification is the form below; the design preview keeps its rows.
     if (key === "verify" && verification) return [];
     const rows = profile.rows[key];
-    return editedPane === key ? rows.filter((row) => !EDITED_ROWS[editedPane].includes(row.label)) : rows;
+    const shown = editedPane === key ? rows.filter((row) => !EDITED_ROWS[editedPane].includes(row.label)) : rows;
+    if (!live) return shown;
+    const phone = verificationQuery.data?.phone_number;
+    return (
+      shown
+        .map((row) => (key === "personal" && row.label === "Phone number" && phone ? { ...row, value: phone, muted: false } : row))
+        // An empty row with a button that does nothing is left out; a filled one just loses the button.
+        .filter((row) => rowWorks(key, row) || !row.muted)
+        .map((row) => (rowWorks(key, row) ? row : { ...row, action: "" }))
+    );
   };
 
   // The badge waits for a real answer: nothing while loading or when the check failed.
-  const verifyLeft = live
-    ? verificationQuery.isSuccess && (!verificationQuery.data || verificationQuery.data.status === "rejected")
-    : profile.verifyLeft > 0;
+  const verifyLeft = live ? verificationQuery.isSuccess && !identitySent(verificationQuery.data) : profile.verifyLeft > 0;
 
   return {
     header: {
       title: "Your profile",
-      chip: profile.setup ? "Not live yet" : "Live",
+      chip: live ? CHIPS[access] : profile.setup ? "Not live yet" : "Live",
       subtitle: "This is what guests see before they book",
       actions: [],
     },
-    nav: PROFILE_PANES.map((p) => ({
+    nav: panes.map((p) => ({
       ...p,
       active: p.key === pane,
       badge: p.key !== "verify" || !verifyLeft ? null : live ? "1 left" : `${profile.verifyLeft} left`,
@@ -467,7 +511,7 @@ export function useHostProfileViewModel(): HostProfileViewModel {
         }
       : null,
     tax: pane === "tax" ? { statements: profile.statements, documents: profile.documents, onAction: soon } : null,
-    danger: pane === "security" ? { text: closingCopy(profile.closing), onStart: soon } : null,
+    danger: pane === "security" ? { text: closingCopy(profile.closing), onStart: live ? () => router.push(ACCOUNT_SECURITY) : soon } : null,
     passwordDialog,
   };
 }
