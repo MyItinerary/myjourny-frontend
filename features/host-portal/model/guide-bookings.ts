@@ -15,6 +15,9 @@ const amount = (value?: string | number | null) => (value == null || value === "
 /** The reference guests see on their booking and emails: the first 8 of its id. */
 export const bookingRef = (id: string) => id.replace(/-/g, "").slice(0, 8).toUpperCase();
 
+/** Payment statuses that mean the guest's money was taken. */
+const MONEY_TAKEN = ["paid", "partial", "refunded"];
+
 /** Bookings the guide should see: paid for, so not abandoned checkouts. */
 export const isPaid = (b: GuideBooking) => b.payment_status !== "unpaid";
 
@@ -86,7 +89,7 @@ export function toHostBooking(b: GuideBooking, today: string): HostBooking {
     status,
     checkedIn: !!b.checked_in_at,
     cancelling: !!b.cancellation_requested_at,
-    paid: b.payment_status !== "unpaid",
+    paid: MONEY_TAKEN.includes(b.payment_status),
     startsAt: utcMs(b.requested_datetime),
     endsAt: utcMs(b.session_end_at),
     noShow: !!b.no_show_at,

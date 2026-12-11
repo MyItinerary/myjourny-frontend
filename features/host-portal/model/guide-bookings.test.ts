@@ -100,6 +100,12 @@ describe("toHostBooking", () => {
 });
 
 describe("helpers", () => {
+  it("only says the guest paid when the payment status says money was taken", () => {
+    const paid = (payment_status: string) => toHostBooking(booking({ payment_status }), TODAY).paid;
+    expect(["paid", "partial", "refunded"].map(paid)).toEqual([true, true, true]);
+    expect(["unpaid", "", "processing"].map(paid)).toEqual([false, false, false]);
+  });
+
   it("matches the reference guests see, and skips unpaid checkouts", () => {
     expect(bookingRef("ab12cd34-0000-0000-0000-000000000000")).toBe("AB12CD34");
     expect([isPaid(booking()), isPaid(booking({ payment_status: "unpaid" }))]).toEqual([true, false]);
