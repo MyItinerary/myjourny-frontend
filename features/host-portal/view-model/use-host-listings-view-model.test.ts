@@ -119,10 +119,12 @@ describe("search and filters", () => {
 });
 
 describe("sorting", () => {
-  it("starts on the next date, flips direction on the same column, and restarts on a new one", () => {
+  it("starts with no column sorted, then sorts by one, flips direction on the same column, and restarts on a new one", () => {
     const result = render();
-    expect(result.current.columns.find((c) => c.key === "next")!.direction).toBe("asc");
+    expect(result.current.columns.every((c) => c.direction === null)).toBe(true);
 
+    act(() => result.current.onSort("next"));
+    expect(result.current.columns.find((c) => c.key === "next")!.direction).toBe("asc");
     act(() => result.current.onSort("next"));
     expect(result.current.columns.find((c) => c.key === "next")!.direction).toBe("desc");
 
@@ -193,7 +195,7 @@ describe("row actions", () => {
     act(() => result.current.onRowAction(listing, "details"));
     expect(nav.push).toHaveBeenCalledWith("/host/dashboard/listings/l1");
     act(() => result.current.onRowAction(SAMPLE_LISTINGS[3], "details"));
-    expect(nav.push).toHaveBeenLastCalledWith("/host/dashboard/listings/new");
+    expect(nav.push).toHaveBeenLastCalledWith(`/host/dashboard/listings/new?id=${SAMPLE_LISTINGS[3].id}`);
   });
 
   it("opens the builder for Edit", () => {

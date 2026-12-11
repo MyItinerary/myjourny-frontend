@@ -26,7 +26,7 @@ const DAY_NAMES: Record<string, string> = {
   mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun",
 };
 
-/** Archived, hidden or paused by the host, live, taken down by us (with a note), or not finished. */
+/** Archived, hidden or paused by the host, live, taken down by us (with a note), or a draft: saved, not live. */
 export function listingStatusOf(
   exp: Pick<GuideExperience, "status" | "review_note" | "hidden_at" | "paused_at" | "archived_at">,
 ): ListingStatus {
@@ -35,7 +35,7 @@ export function listingStatusOf(
   if (exp.paused_at) return "Paused";
   if (exp.status === "ACTIVE") return "Live";
   if (exp.status === "DRAFT") return "Draft";
-  return exp.review_note ? "Taken down" : "Incomplete";
+  return exp.review_note ? "Taken down" : "Draft";
 }
 
 /** "a photo and a map pin" */
@@ -47,7 +47,7 @@ export function missingLine(keys: string[]): string {
 /** Under the title: why it isn't live, or nothing. */
 function noteOf(exp: GuideExperience, status: ListingStatus): string | undefined {
   if (status === "Taken down") return `Taken down: ${exp.review_note}`;
-  if (status === "Incomplete") {
+  if (status === "Draft") {
     return exp.missing_for_publish?.length
       ? `Still needs ${missingLine(exp.missing_for_publish)}`
       : "Ready: publish it from the editor";
@@ -177,7 +177,7 @@ export function toListingDetail(exp: GuideExperience): ListingDetail {
             body: `${exp.review_note} Fix it and publish it again, and it goes straight back up.`,
             button: act("Fix the experience", "fix"),
           }
-        : status === "Incomplete"
+        : status === "Draft"
           ? {
               kind: "review",
               title: "Not live yet",

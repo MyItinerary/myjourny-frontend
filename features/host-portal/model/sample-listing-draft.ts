@@ -48,7 +48,7 @@ export const SAMPLE_DRAFT: ListingDraft = {
   agePolicy: "adult_required_under",
   ageMin: "12",
   access: "partly_accessible",
-  photos: ["/images/home/cities/lagos.jpg", "/images/home/cities/abuja.jpg", "/images/home/cities/calabar.jpg", "/images/home/cities/ibadan.jpg"],
+  photos: ["/images/home/cities/lagos.jpg", "/images/home/cities/abuja.jpg", "/images/home/cities/calabar.jpg", "/images/home/cities/ibadan.jpg", "/images/home/cities/kaduna.jpg"],
   cover: 0,
   quote: "See you at the yellow gate.",
   safetyAgreed: true,

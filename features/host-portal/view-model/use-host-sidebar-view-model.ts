@@ -1,4 +1,6 @@
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+
+import { useLogout } from "@/lib/queries/auth";
 
 import { useMessageThreads, useMessagesSocket } from "@/features/booking-messages";
 import { useSession } from "@/lib/auth/session-store";
@@ -35,6 +37,9 @@ export type HostSidebarItem = HostNavItem & {
 export type HostSidebarViewModel = {
   open: boolean;
   onToggle: () => void;
+  /** Signs the host out and goes to the login page. */
+  onLogout: () => void;
+  loggingOut: boolean;
   items: HostSidebarItem[];
   host: {
     name: string;
@@ -55,6 +60,8 @@ const initialsOf = (name: string) =>
 
 export function useHostSidebarViewModel(): HostSidebarViewModel {
   const pathname = usePathname();
+  const router = useRouter();
+  const logout = useLogout();
   const [open, onToggle] = useRailOpen();
   const { counts, host } = useHostSidebarData(usePreviewMode());
   // The rail is on every host page, so it keeps the messages socket open and
@@ -73,6 +80,9 @@ export function useHostSidebarViewModel(): HostSidebarViewModel {
   return {
     open,
     onToggle,
+    // Awaited, not a mutate callback: signing out unmounts this rail, which would drop the callback.
+    onLogout: () => void logout.mutateAsync().then(() => router.push("/login")),
+    loggingOut: logout.isPending,
     items: HOST_NAV_ITEMS.map((item) => ({ ...item, active: item.key === active, badge: badges[item.key] ?? null })),
     host: {
       name: host.name,

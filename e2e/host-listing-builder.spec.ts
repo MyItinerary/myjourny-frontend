@@ -37,7 +37,7 @@ const KAYAK = {
   age_policy: "all_ages",
   accessibility: "not_suitable",
   refund_policy: "non_refundable",
-  images: [PHOTO(1), PHOTO(2), PHOTO(3), PHOTO(4)],
+  images: [PHOTO(1), PHOTO(2), PHOTO(3), PHOTO(4), PHOTO(5)],
   missing_for_publish: [],
 };
 

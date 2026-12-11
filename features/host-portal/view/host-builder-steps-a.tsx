@@ -1,9 +1,12 @@
 import { MapPin, Upload, X } from "lucide-react";
 import { useId } from "react";
 
+import { cn } from "@/lib/utils";
+
 import type { HostListingBuilderViewModel } from "../view-model/use-host-listing-builder-view-model";
 import { LocationPicker } from "./host-builder-location-view";
 import { ChoiceCard, Field, inputClass, Pill, StepHeading } from "./host-builder-parts";
+import { SwitchRow } from "./host-builder-switch-row";
 
 type Props = { vm: HostListingBuilderViewModel };
 
@@ -173,6 +176,24 @@ export function StepWhere({ vm }: Props) {
           </button>
         </div>
       )}
+      <div className="mt-6 rounded-[14px] bg-white p-4 shadow-[inset_0_0_0_1px_#E7E7E7]">
+        <SwitchRow
+          title="Pickup available"
+          hint="Turn this on if you can collect guests from where they are staying. Guests see it before they pay."
+          on={draft.pickup}
+          onToggle={() => onField("pickup", !draft.pickup)}
+        />
+        {draft.pickup && (
+          <input
+            aria-label="Where can you pick guests up?"
+            placeholder="Where can you pick guests up? e.g. Any hotel in Victoria Island"
+            maxLength={100}
+            value={draft.pickupNote}
+            onChange={(e) => onField("pickupNote", e.target.value)}
+            className={cn(inputClass, "mt-3")}
+          />
+        )}
+      </div>
     </div>
   );
 }

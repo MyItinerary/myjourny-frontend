@@ -73,6 +73,8 @@ export function toHostBooking(b: GuideBooking, today: string): HostBooking {
     line: `${listing} · ${dateLabel}${time ? `, ${time}` : ""}`,
     money: `${places(guests)} · ${formatNaira(gross)}`,
     guests,
+    sortDate: date,
+    netValue: tab === "Cancelled" ? 0 : net,
     gross: formatNaira(gross),
     net: formatNaira(net),
     status,

@@ -217,8 +217,8 @@ function EmptyHome({ vm }: { vm: HostHomeViewModel }) {
               {vm.pitch.cta}
             </Link>
           </div>
-          <div className="relative h-[190px] w-full shrink-0 overflow-hidden rounded-2xl md:w-[260px]">
-            <Image src="/images/home/cities/lagos.jpg" alt="" fill sizes="260px" className="object-cover" />
+          <div className="relative h-[190px] w-full shrink-0 md:w-[260px]">
+            <Image src="/images/host-portal/home-wallet.png" alt="" fill sizes="260px" className="object-contain" />
           </div>
         </section>
         {vm.setup && <HostSetupCardView setup={vm.setup} className="mb-[34px]" />}

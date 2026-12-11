@@ -17,7 +17,7 @@ export const PANE_COPY: Record<ProfilePaneKey, { title: string; sub: string }> =
     title: "Verification",
     sub: "You host as an individual, which is all most hosts ever need. A registered business adds one badge and opens up company bookings.",
   },
-  notify: { title: "Notifications", sub: "Pick where each thing reaches you. Booking requests always reach WhatsApp, whatever else you turn off." },
+  notify: { title: "Notifications", sub: "Pick where each thing reaches you." },
   payouts: { title: "Payouts", sub: "Connect a Nigerian bank account for Naira, or finish Stripe setup for other currencies." },
   tax: { title: "Tax and documents", sub: "We do not file anything for you. We give you the paper you need when someone asks for it." },
   security: { title: "Login and security", sub: "How you get in, and where you are currently signed in." },
