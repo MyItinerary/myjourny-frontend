@@ -24,8 +24,7 @@ app/
 ├── login/, login/forgot-password/{check-email,reset,success}/
 ├── onboarding/                    # signup + preference quiz (budget, pace, interests, vibe, who-with, ...)
 ├── bookings/[id]/{success,cancel}/  # post-checkout redirect landing pages
-├── profile/, profile/preferences/{budget,energy,interests,social,vibe}/
-└── api/auth/session/route.ts       # sets/clears a non-sensitive session-presence cookie
+└── profile/, profile/preferences/{budget,energy,interests,social,vibe}/
 features/<feature>/                # MVVM: model/ (API + types), view-model/ (behaviour), view/ (UI), index.ts
 lib/                               # shared infra: api-client, api-error, utils (+ legacy lib/queries)
 components/ui|shared|icons|motion/ # shared presentational primitives (+ legacy components/<feature>/)
@@ -38,7 +37,7 @@ New code follows **MVVM in feature folders**. Routes stay thin: `page.tsx` handl
 
 Google OAuth (`@react-oauth/google`, obtains a Google ID token client-side, exchanged with `itin`'s `/auth/google`) plus email/password against `/auth/register` and `/auth/login`.
 
-**Token storage:** access + refresh JWTs live in `localStorage`. Route-edge logic (redirecting an already-authenticated user away from `/login`) uses a separate, non-sensitive httpOnly cookie that only flags session presence as a boolean — the real JWTs never travel as cookies, only via the `Authorization` header. That's a deliberate, sound design choice worth preserving as new routes are added. See the platform security assessment (`myjourny-docs/security/security-assessment.md`) for the localStorage-XSS tradeoff this still carries.
+**Token storage:** access + refresh JWTs live in `localStorage`. Redirecting an already signed-in user away from `/login` happens in the browser (`lib/auth/redirect-signed-in.tsx`), from the same stored sign-in everything else reads, so the two can't disagree. The JWTs never travel as cookies, only via the `Authorization` header. See the platform security assessment (`myjourny-docs/security/security-assessment.md`) for the localStorage-XSS tradeoff this still carries.
 
 **Token refresh** is implemented here: a response interceptor catches `401`s, de-dupes concurrent refresh calls into one in-flight request, retries the original request once, and only forces logout if the refresh itself fails.
 

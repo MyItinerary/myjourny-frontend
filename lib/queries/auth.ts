@@ -64,10 +64,6 @@ async function fetchMe(): Promise<MeResponse> {
   return data;
 }
 
-function notifySessionRoute() {
-  fetch("/api/auth/session", { method: "POST" }).catch(() => {});
-}
-
 // Register/login/google-auth all return tokens only, no user — set a
 // placeholder immediately (so `apiClient` is authorized for the follow-up
 // call) then fill in the real user from /auth/me.
@@ -89,7 +85,6 @@ export async function completeAuth(tokens: Tokens, placeholderEmail: string | nu
     // block sign-in — the placeholder is still enough for useSession() to
     // treat this as authenticated; the next /auth/me query will retry.
   }
-  notifySessionRoute();
 }
 
 export function useRegister() {
@@ -232,7 +227,6 @@ export function useCreateTempUser() {
         },
         { id: data.user_id, email: null, fullName: "Guest User", avatarUrl: null }
       );
-      notifySessionRoute();
     },
   });
 }
@@ -269,7 +263,6 @@ export function useLogout() {
       }
       clearAuth();
       clearPreferences();
-      await fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
     },
   });
 }

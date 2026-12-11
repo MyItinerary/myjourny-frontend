@@ -22,8 +22,9 @@ apiClient.interceptors.request.use((config) => {
 function redirectToLogin() {
   clearAuth();
   if (typeof window !== "undefined") {
-    fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
-    window.location.href = "/login";
+    // Signing back in returns them to the page they were on.
+    const { pathname, search } = window.location;
+    window.location.href = pathname.startsWith("/login") ? "/login" : `/login?next=${encodeURIComponent(pathname + search)}`;
   }
 }
 
