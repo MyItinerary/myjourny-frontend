@@ -59,7 +59,7 @@ export function bookingsSummary(bookings: HostBooking[]): string {
 export function bookingChip(status: BookingStatusLabel): ListingStatus {
   if (status === "Confirmed" || status === "Checked in") return "Live";
   if (status === "No show") return "Rejected";
-  if (status === "Waiting on you") return "In review";
+  if (status === "Waiting on you" || status === "Cancelling") return "In review";
   return status === "Cancelled by guest" || status === "Cancelled" ? "Rejected" : "Draft";
 }
 

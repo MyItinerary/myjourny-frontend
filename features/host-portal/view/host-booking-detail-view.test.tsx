@@ -40,13 +40,20 @@ const booking = (over: Partial<HostBooking> = {}): HostBooking => ({
 
 const vm = (detailOver: Partial<NonNullable<HostBookingsViewModel["detail"]>> = {}, b: Partial<HostBooking> = {}) =>
   ({
-    detail: { booking: booking(b), chip: "In review", acceptLabel: "Accept, 2 places", canCheckIn: false, canReportNoShow: false, canUndoNoShow: false, scanHref: "/host/dashboard/bookings/scan", ...detailOver },
+    detail: { booking: booking(b), chip: "In review", acceptLabel: "Accept, 2 places", canCheckIn: false, canReportNoShow: false, canUndoNoShow: false, canComplete: false, canCancel: false, cancel: null, scanHref: "/host/dashboard/bookings/scan", ...detailOver },
     onCloseDetail: vi.fn(),
     onAccept: vi.fn(),
     onSayNo: vi.fn(),
     onReportNoShow: vi.fn(),
     onUndoNoShow: vi.fn(),
     savingNoShow: false,
+    onComplete: vi.fn(),
+    completing: false,
+    onStartCancel: vi.fn(),
+    onCancelReason: vi.fn(),
+    onConfirmCancel: vi.fn(),
+    onKeepBooking: vi.fn(),
+    cancellingBooking: false,
   }) as unknown as HostBookingsViewModel;
 
 describe("BookingDetailView", () => {
@@ -143,5 +150,38 @@ describe("BookingDetailView", () => {
     expect(screen.queryByRole("button", { name: "Report a no show" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Scan their ticket" })).toBeNull();
     expect(props.onUndoNoShow).toHaveBeenCalled();
+  });
+
+  it("marks a booking complete and starts a cancel", async () => {
+    const props = vm({ canComplete: true, canCancel: true, chip: "Live" }, { tab: "Upcoming", isRequest: false, status: "Confirmed" });
+    const { user } = renderWithProviders(<BookingDetailView vm={props} />);
+    await user.click(await screen.findByRole("button", { name: "Mark as complete" }));
+    await user.click(screen.getByRole("button", { name: "Cancel booking" }));
+    expect(props.onComplete).toHaveBeenCalled();
+    expect(props.onStartCancel).toHaveBeenCalled();
+  });
+
+  it("asks why before cancelling, says what happens to the money, and can back out", async () => {
+    const note = "MyJourny refunds Amaka Eze in full and lets them know. You won't be paid for this booking.";
+    const props = vm(
+      { canCancel: true, chip: "Live", cancel: { reason: "Boat repairs", canConfirm: true, note } },
+      { tab: "Upcoming", isRequest: false, status: "Confirmed" },
+    );
+    const { user } = renderWithProviders(<BookingDetailView vm={props} />);
+    const form = await screen.findByRole("form", { name: "Cancel this booking" });
+    expect(within(form).getByText(note)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel booking" })).toBeNull();
+    await user.type(within(form).getByLabelText("Why are you cancelling?"), "!");
+    expect(props.onCancelReason).toHaveBeenCalledWith("Boat repairs!");
+    await user.click(within(form).getByRole("button", { name: "Cancel the booking" }));
+    expect(props.onConfirmCancel).toHaveBeenCalled();
+    await user.click(within(form).getByRole("button", { name: "Keep it" }));
+    expect(props.onKeepBooking).toHaveBeenCalled();
+  });
+
+  it("won't cancel without a reason", async () => {
+    const props = vm({ canCancel: true, chip: "Live", cancel: { reason: "", canConfirm: false, note: "" } }, { tab: "Upcoming", isRequest: false, status: "Confirmed" });
+    renderWithProviders(<BookingDetailView vm={props} />);
+    expect(await screen.findByRole("button", { name: "Cancel the booking" })).toBeDisabled();
   });
 });

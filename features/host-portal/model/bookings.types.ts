@@ -6,6 +6,7 @@ export type BookingStatusLabel =
   | "Confirmed"
   | "Checked in"
   | "No show"
+  | "Cancelling"
   | "Completed"
   | "Paid out"
   | "Cancelled by guest"
@@ -44,6 +45,13 @@ export type HostBooking = {
   checkedIn?: boolean;
   /** Reported as a no-show (they keep no refund; the guide is still paid). */
   noShow?: boolean;
+  /** A cancellation is with MyJourny for the refund. */
+  cancelling?: boolean;
+  /** Whether money was paid (so cancelling goes through a refund). */
+  paid?: boolean;
+  /** Session start and end as UTC times in ms, when known. */
+  startsAt?: number | null;
+  endsAt?: number | null;
   isRequest: boolean;
   /** "You have 2 hours to answer this", for requests. */
   deadline: string | null;

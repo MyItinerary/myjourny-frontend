@@ -145,6 +145,69 @@ function Detail({ detail, vm }: { detail: BookingDetail; vm: HostBookingsViewMod
           )}
         </div>
       )}
+      {(detail.canComplete || detail.canCancel) && !detail.cancel && (
+        <div className="flex flex-wrap gap-[9px] pb-[26px]">
+          {detail.canComplete && (
+            <button
+              type="button"
+              onClick={vm.onComplete}
+              disabled={vm.completing}
+              className="h-[42px] cursor-pointer rounded-full bg-[#333134] px-4 text-[13px] font-medium text-white disabled:opacity-60"
+            >
+              {vm.completing ? "Saving…" : "Mark as complete"}
+            </button>
+          )}
+          {detail.canCancel && (
+            <button
+              type="button"
+              onClick={vm.onStartCancel}
+              className="h-[42px] cursor-pointer rounded-full bg-white px-4 text-[13px] font-medium text-[#F5032D] shadow-[inset_0_0_0_1px_#FACDD3]"
+            >
+              Cancel booking
+            </button>
+          )}
+        </div>
+      )}
+
+      {detail.cancel && (
+        <form
+          aria-label="Cancel this booking"
+          className={cn(NOTE_CARD, "mb-[26px] flex flex-col gap-3 p-4")}
+          onSubmit={(e) => {
+            e.preventDefault();
+            vm.onConfirmCancel();
+          }}
+        >
+          <p className="text-[13px] leading-[1.6] text-pretty text-[#333134]">{detail.cancel.note}</p>
+          <label htmlFor="cancel-reason" className="text-[13px] font-medium text-[#333134]">
+            Why are you cancelling?
+          </label>
+          <textarea
+            id="cancel-reason"
+            value={detail.cancel.reason}
+            onChange={(e) => vm.onCancelReason(e.target.value)}
+            rows={3}
+            placeholder="For example: the boat is being repaired that day."
+            className="rounded-xl bg-white p-3 text-[13.5px] text-[#333134] shadow-[inset_0_0_0_1px_#E7E7E7] outline-none focus:shadow-[inset_0_0_0_1.5px_#333134]"
+          />
+          <div className="flex flex-wrap gap-[9px]">
+            <button
+              type="submit"
+              disabled={!detail.cancel.canConfirm}
+              className="h-[42px] cursor-pointer rounded-full bg-[#F5032D] px-4 text-[13px] font-medium text-white disabled:cursor-default disabled:opacity-50"
+            >
+              {vm.cancellingBooking ? "Cancelling…" : "Cancel the booking"}
+            </button>
+            <button
+              type="button"
+              onClick={vm.onKeepBooking}
+              className="h-[42px] cursor-pointer rounded-full bg-white px-4 text-[13px] font-medium text-[#333134] shadow-[inset_0_0_0_1px_#E7E7E7]"
+            >
+              Keep it
+            </button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

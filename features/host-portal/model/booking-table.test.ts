@@ -79,6 +79,7 @@ describe("reference data", () => {
     expect(bookingChip("Confirmed")).toBe("Live");
     expect(bookingChip("Checked in")).toBe("Live");
     expect(bookingChip("No show")).toBe("Rejected");
+    expect(bookingChip("Cancelling")).toBe("In review");
     expect(bookingChip("Waiting on you")).toBe("In review");
     expect(bookingChip("Cancelled by guest")).toBe("Rejected");
     expect(bookingChip("Paid out")).toBe("Draft");
