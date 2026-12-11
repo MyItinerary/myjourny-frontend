@@ -103,7 +103,26 @@ export function VerificationSection({ verification }: { verification: NonNullabl
                   className="h-11 rounded-xl px-3 font-normal shadow-[inset_0_0_0_1px_#D9D9D9] outline-none focus:shadow-[inset_0_0_0_2px_#333134]"
                 />
               </label>
-              <p className="-mt-2 text-xs text-[#8A858D]">Your document number is sent securely for review.</p>
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-[#333134]">
+                Photo or scan of the document
+                <input
+                  type="file"
+                  aria-label="Photo or scan of the document"
+                  accept="application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif"
+                  disabled={verification.saving || verification.uploading}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) verification.onDocumentFile(file);
+                    event.target.value = "";
+                  }}
+                  className="text-[13px] font-normal text-[#6F6B72] file:mr-3 file:h-9 file:cursor-pointer file:rounded-full file:border-0 file:bg-[#F4F2EE] file:px-4 file:text-[13px] file:font-medium file:text-[#333134]"
+                />
+              </label>
+              {verification.uploading && <p role="status" className="-mt-2 text-xs text-[#6F6B72]">Uploading…</p>}
+              {verification.documentFile && !verification.uploading && (
+                <p role="status" className="-mt-2 text-xs text-[#6F6B72]">{verification.documentFile} is ready to send.</p>
+              )}
+              <p className="-mt-2 text-xs text-[#8A858D]">Send the number, a photo or both. PDF or image, up to 10 MB. It&apos;s sent securely for review.</p>
               {verification.formError && <p role="alert" className="text-sm text-[#F5032D]">{verification.formError}</p>}
               <div>
                 <button

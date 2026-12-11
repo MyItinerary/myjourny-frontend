@@ -13,8 +13,11 @@ import {
   useHostProfile,
   useSubmitGuideVerification,
   useUpdateGuideProfile,
-  verificationSubmitted,
+  identitySent,
+  setupProgress,
+  useUploadVerificationDocument,
 } from "./profile-data";
+import type { GuideVerification, SetupTask } from "./profile.types";
 import { SAMPLE_PROFILE } from "./sample-profile";
 
 const profile = {
@@ -152,15 +155,45 @@ describe("useHostProfile", () => {
   });
 });
 
-describe("verificationSubmitted", () => {
-  const task = (pane: "verify" | "public", done: boolean) => ({ title: "", body: "", pane, done });
+const check = (fields: Partial<GuideVerification>) =>
+  ({ status: "pending", id_document_number: null, id_document_url: null, ...fields }) as GuideVerification;
 
-  it("is true once the identity step is done, or nothing is left to set up", () => {
-    expect(verificationSubmitted({ setup: [task("verify", true), task("public", false)] })).toBe(true);
-    expect(verificationSubmitted({ setup: null })).toBe(true);
+describe("identitySent", () => {
+  it("is true once an ID number or file is in, or the host is approved", () => {
+    expect(identitySent(check({ id_document_number: "B1" }))).toBe(true);
+    expect(identitySent(check({ id_document_url: "https://files.example.com/id.pdf" }))).toBe(true);
+    expect(identitySent(check({ status: "approved" }))).toBe(true);
   });
 
-  it("is false while the identity step is still to do", () => {
-    expect(verificationSubmitted({ setup: [task("verify", false), task("public", true)] })).toBe(false);
+  it("is false for an application with no ID yet, one turned down, or none at all", () => {
+    expect(identitySent(check({}))).toBe(false);
+    expect(identitySent(check({ status: "rejected", id_document_number: "B1" }))).toBe(false);
+    expect(identitySent(null)).toBe(false);
+  });
+});
+
+describe("setupProgress", () => {
+  const tasks: SetupTask[] = (["verify", "public", "payouts"] as const).map((pane) => ({ title: pane, body: "", pane, done: false }));
+  const ticked = (done: Parameters<typeof setupProgress>[1]) => setupProgress(tasks, done).map((t) => t.done);
+
+  it("ticks off each step the host has done", () => {
+    expect(ticked({ verification: check({ id_document_number: "B1" }), about: "I run walks.", payoutsConnected: true })).toEqual([true, true, true]);
+    expect(ticked({ verification: null, about: "  ", payoutsConnected: false })).toEqual([false, false, false]);
+  });
+});
+
+describe("useUploadVerificationDocument", () => {
+  it("sends the file and returns its link", async () => {
+    let sent = "";
+    server.use(
+      http.post(apiUrl("/guide/verification/document/upload"), ({ request }) => {
+        sent = request.headers.get("content-type") ?? "";
+        return HttpResponse.json({ id_document_url: "https://files.example.com/id.pdf" }, { status: 201 });
+      }),
+    );
+    const { result } = renderHookWithProviders(() => useUploadVerificationDocument());
+
+    await expect(result.current.mutateAsync(new File(["id"], "id.pdf", { type: "application/pdf" }))).resolves.toBe("https://files.example.com/id.pdf");
+    expect(sent).toContain("multipart/form-data");
   });
 });

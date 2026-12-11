@@ -62,8 +62,8 @@ export function GuideApplicationReview({ verificationType, onDone }: GuideApplic
               3
             </span>
             <p className="font-sans text-xs leading-relaxed text-[#333134] sm:text-sm">
-              <span className="font-bold text-[#130404]">Once verified:</span> you can start creating
-              listings: photos, pricing, availability.
+              <span className="font-bold text-[#130404]">Once verified:</span> you can publish your
+              experiences, so travellers can book them.
             </p>
           </li>
 

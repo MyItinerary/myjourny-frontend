@@ -40,6 +40,8 @@ vi.mock("../model/payouts-data", async (importOriginal) => ({
   useSavePaystackRecipient: () => ({ isPending: false, mutate: payoutMocks.save }),
   useCreateStripeOnboarding: () => ({ isPending: false, mutate: payoutMocks.stripe }),
 }));
+const access = vi.hoisted(() => ({ current: "approved" as string }));
+vi.mock("../model/host-access", () => ({ useHostAccess: () => access.current }));
 const toast = vi.hoisted(() => ({ info: vi.fn(), success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
@@ -80,6 +82,7 @@ let guideReads = 0;
 let preferenceReads = 0;
 beforeEach(() => {
   nav.query = "";
+  access.current = "approved";
   nav.user = { id: "guide-1", fullName: "Tunde Bakare", email: "tunde.bakare@gmail.com" };
   nav.push.mockReset();
   payoutMocks.account = { connected: false, provider: null, onboarding_completed: false };
@@ -234,14 +237,90 @@ describe("Stripe onboarding", () => {
 });
 
 describe("a signed-in host", () => {
-  it("shows the account's own details, not live yet, beside the profile editor", async () => {
+  it("shows the account's own details beside the profile editor, with no buttons that do nothing", async () => {
     const result = render();
 
-    expect(result.current.header.chip).toBe("Not live yet");
-    expect(result.current.rows.map((row) => row.label)).toEqual(["Legal name", "Phone number", "Email address", "Home address"]);
+    expect(result.current.rows.map((row) => [row.label, row.action])).toEqual([["Legal name", ""], ["Email address", ""]]);
     expect(result.current.rows[0].value).toBe("Tunde Bakare");
     await waitFor(() => expect(result.current.profileForm?.fields[0].value).toBe("Tunde Ade"));
     expect(result.current.profileForm?.fields.map((field) => field.key)).toEqual(["display_name", "city"]);
+  });
+
+  it.each([
+    ["approved", "Live"],
+    ["pending", "In review"],
+    ["rejected", "Not approved"],
+  ])("says where an %s host stands", (status, chip) => {
+    access.current = status;
+    expect(render().current.header.chip).toBe(chip);
+  });
+
+  it("shows the phone number given in the application", async () => {
+    server.use(http.get(apiUrl("/guide/verification"), () => HttpResponse.json({ ...submitted, phone_number: "+2348012345678" })));
+    const result = render();
+
+    await waitFor(() => expect(result.current.rows.find((row) => row.label === "Phone number")?.value).toBe("+2348012345678"));
+  });
+
+  it("has no Tax and documents pane yet, even from the address", () => {
+    nav.query = "pane=tax";
+    const result = render();
+
+    expect(result.current.pane).toBe("personal");
+    expect(result.current.nav.map((n) => n.key)).not.toContain("tax");
+  });
+
+  it("sends closing the account to account settings", () => {
+    const result = render();
+    act(() => result.current.onPane("security"));
+    act(() => result.current.danger!.onStart());
+
+    expect(nav.push).toHaveBeenCalledWith("/profile?tab=security");
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
+  it("still asks for an ID from an applicant who hasn't sent one", async () => {
+    server.use(http.get(apiUrl("/guide/verification"), () => HttpResponse.json({ ...submitted, id_document_type: null, id_document_number: null })));
+    const result = render();
+
+    await waitFor(() => expect(result.current.nav.find((n) => n.key === "verify")!.badge).toBe("1 left"));
+  });
+
+  it("sends an uploaded ID document in place of a number", async () => {
+    let body: unknown;
+    server.use(
+      http.post(apiUrl("/guide/verification/document/upload"), () => HttpResponse.json({ id_document_url: "https://files.example.com/id.pdf" }, { status: 201 })),
+      http.post(apiUrl("/guide/verification"), async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(submitted);
+      }),
+    );
+    const result = render();
+    act(() => result.current.onPane("verify"));
+    await waitFor(() => expect(result.current.verification?.loading).toBe(false));
+
+    act(() => result.current.verification!.onDocumentTypeChange("passport"));
+    expect(result.current.verification!.canSubmit).toBe(false);
+    act(() => result.current.verification!.onDocumentFile(new File(["id"], "id.pdf", { type: "application/pdf" })));
+    await waitFor(() => expect(result.current.verification?.documentFile).toBe("id.pdf"));
+    act(() => result.current.verification!.onSubmit());
+
+    await waitFor(() => expect(body).toEqual({ id_document_type: "passport", id_document_url: "https://files.example.com/id.pdf" }));
+  });
+
+  it("refuses a file over 10 MB, and says why an upload failed", async () => {
+    server.use(http.post(apiUrl("/guide/verification/document/upload"), () => HttpResponse.json({ detail: "Uploads are not configured" }, { status: 503 })));
+    const result = render();
+    act(() => result.current.onPane("verify"));
+    await waitFor(() => expect(result.current.verification?.loading).toBe(false));
+
+    const huge = new File(["id"], "id.pdf", { type: "application/pdf" });
+    Object.defineProperty(huge, "size", { value: 11 * 1024 * 1024 });
+    act(() => result.current.verification!.onDocumentFile(huge));
+    expect(result.current.verification!.formError).toBe("Choose a file of 10 MB or less.");
+
+    act(() => result.current.verification!.onDocumentFile(new File(["id"], "id.pdf", { type: "application/pdf" })));
+    await waitFor(() => expect(result.current.verification?.formError).toBe("Uploads are not configured"));
   });
 
   it("keeps the editor loading, so Save does nothing, until itin sends the profile", () => {
@@ -259,7 +338,7 @@ describe("a signed-in host", () => {
 
     expect(result.current.profileForm?.fields.map((field) => field.key)).toEqual(["headline", "about", "languages", "specialities"]);
     expect(result.current.profileForm?.fields[2].value).toBe("English, Yoruba");
-    expect(result.current.rows.map((row) => row.label)).toEqual(["Profile photo", "Years doing this", "Community tab"]);
+    expect(result.current.rows).toEqual([]);
     expect(result.current.preview).toMatchObject({ name: "Tunde Ade", line: "Lagos local guide · Lagos", bio: "I know the city well." });
   });
 

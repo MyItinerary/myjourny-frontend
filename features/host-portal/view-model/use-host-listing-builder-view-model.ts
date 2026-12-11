@@ -263,6 +263,7 @@ const REVIEW_LINK_HINTS: Record<string, string> = {
   Instagram: "Paste your Instagram profile link",
 };
 const NOT_APPROVED = "You can publish once your guide application is approved.";
+const NO_PHOTOS_YET = "You can add photos once your guide application is approved. Everything else can be filled in now.";
 
 /** What itin said was wrong, in a sentence. A publish missing details answers
  * with { message, missing } rather than a string. */
@@ -430,6 +431,11 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
   const upload = async (files: File[], onDone: (urls: string[]) => void) => {
     const images = files.filter((f) => f.type.startsWith("image/"));
     if (!images.length) return;
+    // itin only takes photos from an approved guide.
+    if (access === "pending" || access === "rejected") {
+      toast.info(NO_PHOTOS_YET);
+      return;
+    }
     setUploading((n) => n + images.length);
     const urls = await Promise.all(
       images.map(async (file) => {

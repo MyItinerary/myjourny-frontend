@@ -21,13 +21,15 @@ export function RowList({ vm }: { vm: HostProfileViewModel }) {
             <p className={cn("mt-[5px] text-[13.5px] leading-[1.55]", row.muted ? "text-[#A09DA3]" : "text-[#6F6B72]")}>{row.value}</p>
             {row.help && <p className="mt-1.5 max-w-[420px] text-[12.5px] leading-[1.55] text-pretty text-[#A09DA3]">{row.help}</p>}
           </div>
-          <button
-            type="button"
-            onClick={() => vm.onRowAction(row)}
-            className="shrink-0 cursor-pointer text-[13.5px] font-medium text-[#333134] underline"
-          >
-            {row.action}
-          </button>
+          {row.action && (
+            <button
+              type="button"
+              onClick={() => vm.onRowAction(row)}
+              className="shrink-0 cursor-pointer text-[13.5px] font-medium text-[#333134] underline"
+            >
+              {row.action}
+            </button>
+          )}
         </div>
       ))}
     </>
