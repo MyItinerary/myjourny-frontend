@@ -39,6 +39,22 @@ describe("GuideApplicationStep1", () => {
     expect(within(screen.getByRole("list", { name: "Password rules" })).getAllByRole("listitem")).toHaveLength(4);
   });
 
+  it("asks which city they guide in, and passes what they type on", async () => {
+    const p = props();
+    const { user } = renderWithProviders(<GuideApplicationStep1 {...p} />);
+    const city = screen.getByLabelText("Which city will you guide in?");
+    expect(city).toHaveValue("");
+    expect(city).toHaveAttribute("placeholder", "Lagos");
+    expect(screen.getByText("Guests see it on your profile. You can change it later.")).toBeInTheDocument();
+    await user.type(city, "A");
+    expect(p.setField).toHaveBeenCalledWith("city", "A");
+  });
+
+  it("shows the city mistake under the field", () => {
+    renderWithProviders(<GuideApplicationStep1 {...props({ errors: { city: "Enter the city you'll guide in" } })} />);
+    expect(screen.getByLabelText("Which city will you guide in?")).toHaveAccessibleDescription("Enter the city you'll guide in");
+  });
+
   it("switches to running it as a business", async () => {
     const p = props();
     const { user } = renderWithProviders(<GuideApplicationStep1 {...p} />);

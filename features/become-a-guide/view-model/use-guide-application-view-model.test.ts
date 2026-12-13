@@ -23,6 +23,7 @@ async function fillStep1(result: Result, account = true) {
     result.current.setField("lastName", "Okafor");
     result.current.setField("dateOfBirth", "15/08/1995");
     result.current.setField("phoneNumber", "8012345678");
+    result.current.setField("city", "Ibadan");
     if (account) {
       result.current.setField("email", "amara@example.com");
       result.current.setField("password", "Lagos2026!");
@@ -74,6 +75,7 @@ describe("useGuideApplicationViewModel", () => {
       lastName: "Enter your last name",
       dateOfBirth: "Enter your date of birth",
       phoneNumber: "Enter your phone number",
+      city: "Enter the city you'll guide in",
       email: "Enter your email address",
       password: "Create a password",
     });
@@ -244,6 +246,7 @@ describe("useGuideApplicationViewModel", () => {
       act(() => {
         result.current.setField("dateOfBirth", "15/08/1995");
         result.current.setField("phoneNumber", "8012345678");
+        result.current.setField("city", "Ibadan");
       });
       await next(result);
       expect(result.current.step).toBe(2);

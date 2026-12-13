@@ -131,6 +131,25 @@ export function GuideApplicationStep1({
           <FieldError id="phone-error" message={errors.phoneNumber} />
         </div>
 
+        <Field
+          label="Which city will you guide in?"
+          htmlFor="city"
+          hint="Guests see it on your profile. You can change it later."
+          error={errors.city}
+        >
+          <input
+            id="city"
+            autoComplete="address-level2"
+            placeholder="Lagos"
+            maxLength={100}
+            value={formData.city}
+            onChange={(e) => setField("city", e.target.value)}
+            aria-invalid={!!errors.city || undefined}
+            aria-describedby={describedBy("city", errors.city)}
+            className={inputClass(!!errors.city)}
+          />
+        </Field>
+
         {signedInEmail ? null : (
           <>
             <Field label="Email address" htmlFor="email" error={errors.email}>

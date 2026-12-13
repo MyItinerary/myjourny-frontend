@@ -83,6 +83,8 @@ export function validateAccountStep(data: GuideApplicationFormData, signedIn: bo
   if (!data.phoneNumber.trim()) errors.phoneNumber = "Enter your phone number";
   else if (!isValidPhoneNumber(data.countryCode, data.phoneNumber)) errors.phoneNumber = "Enter a valid phone number";
 
+  if (!data.city.trim()) errors.city = "Enter the city you'll guide in";
+
   if (!signedIn) {
     if (!data.email.trim()) errors.email = "Enter your email address";
     else if (!isValidEmail(data.email)) errors.email = "Enter a valid email address, like name@example.com";
