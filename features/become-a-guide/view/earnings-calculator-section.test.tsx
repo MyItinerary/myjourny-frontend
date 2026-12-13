@@ -39,6 +39,14 @@ describe("EarningsCalculatorSection", () => {
     expect(screen.getByRole("button", { name: "Private chef" })).toBeInTheDocument();
   });
 
+  it("says the guide pays the transfer fee on their payout", () => {
+    render(<EarningsCalculatorSection {...defaultProps} />);
+
+    expect(
+      screen.getByText(/the bank transfer fee for your payout comes out of your payout/),
+    ).toBeInTheDocument();
+  });
+
   it("handles profession selection and slider inputs", () => {
     render(<EarningsCalculatorSection {...defaultProps} />);
 

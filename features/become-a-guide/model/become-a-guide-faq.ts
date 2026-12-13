@@ -10,7 +10,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "commission",
     question: "What commission do you take?",
     answer:
-      "We take 15%, published. Processing fees come out of our share, not yours. You keep 85% of every booking.",
+      "We take 15%, published. Guests pay the payment fee and any tax when they book. You keep 85% of every booking, less the bank transfer fee for your payout.",
   },
   {
     id: "payout-timeline",

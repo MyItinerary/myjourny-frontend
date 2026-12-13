@@ -8,6 +8,7 @@ describe("FAQ_ITEMS", () => {
     expect(FAQ_ITEMS[0].question).toBe("What does it cost to list?");
     expect(FAQ_ITEMS[0].answer).toBe("Nothing, and it never will.");
     expect(FAQ_ITEMS[1].question).toBe("What commission do you take?");
+    expect(FAQ_ITEMS[1].answer).toContain("less the bank transfer fee for your payout");
     expect(FAQ_ITEMS[2].question).toBe("When do I get paid?");
     expect(FAQ_ITEMS[3].question).toBe("Do I need a registered business?");
     expect(FAQ_ITEMS[4].question).toBe("What if I have never run a group experience?");
