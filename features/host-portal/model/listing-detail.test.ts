@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { BANNER_TONE, capitalise, dateFill, payout, stars } from "./listing-detail";
 
+describe("payout for a flat group ticket", () => {
+  it("is the one price for the whole group, not the price times the guests", () => {
+    expect(payout({ guests: 8, price: 50000, priceUnit: "per_booking" })).toMatchObject({ line: "₦50,000 for the group", gross: "₦50,000" });
+  });
+});
+
 describe("payout", () => {
   it("takes our 15 percent from a full group", () => {
     expect(payout({ guests: 8, price: 10000 })).toEqual({

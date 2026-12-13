@@ -28,8 +28,9 @@ describe("LISTING_TEMPLATES", () => {
 
   it("matches the money line on each card to the group size and price it fills in", () => {
     for (const { card, fill } of LISTING_TEMPLATES) {
-      const gross = Number(fill.maxG) * Number(fill.price);
-      expect(card.money).toBe(`${fill.maxG} guests × ₦${Number(fill.price).toLocaleString("en-US")} = ₦${gross.toLocaleString("en-US")}`);
+      const price = Number(fill.pricing!.tickets[0].amount);
+      const gross = Number(fill.maxG) * price;
+      expect(card.money).toBe(`${fill.maxG} guests × ₦${price.toLocaleString("en-US")} = ₦${gross.toLocaleString("en-US")}`);
     }
   });
 

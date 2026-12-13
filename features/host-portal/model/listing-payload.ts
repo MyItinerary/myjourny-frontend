@@ -3,6 +3,8 @@ import type { Category } from "@/lib/queries/categories";
 import type { GuideExperience } from "./guide-listings.types";
 import { ACCESS_OPTIONS, AGE_POLICIES, blankDraft, FITNESS_LEVELS, isChoice, mainPin, needsAge, REFUND_POLICIES } from "./listing-draft";
 import type { ListingDraft } from "./listing-draft.types";
+import { pricingFromApi } from "./listing-pricing";
+import type { ApiPricing } from "./listing-pricing.types";
 
 /** What itin's `POST /experiences/` and `PUT /experiences/{id}` take from the builder. */
 export type ExperiencePayload = {
@@ -55,8 +57,6 @@ export type ExperiencePayload = {
   host_note: string | null;
 };
 
-/** The builder's two ticket prices, as itin stores them. */
-export type ListingPrices = { price: number | null; privatePrice: number | null };
 
 const lines = (list: string[], max: number) =>
   list
@@ -196,21 +196,12 @@ export function toDraftPayload(d: ListingDraft, tree: Category[], today: string,
   };
 }
 
-/** The adult ticket price, or null when the host hasn't set one yet. */
-export const draftPrice = (d: Pick<ListingDraft, "price">): number | null => {
-  const value = d.price.trim();
-  return value && Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null;
-};
-
-/** The private group price, or null when the host left it blank. */
-export const privatePrice = (d: Pick<ListingDraft, "priv">) => (Number(d.priv) > 0 ? Number(d.priv) : null);
-
 const DAY_LABEL: Record<string, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
 const orBlank = (list: string[] | null | undefined) => (list?.length ? list : [""]);
 const asText = (value: number | null | undefined) => (value == null ? "" : String(value));
 
 /** A draft for editing one of the guide's listings, with its ticket prices. */
-export function draftFromExperience(exp: GuideExperience, tree: Category[], prices: ListingPrices): ListingDraft {
+export function draftFromExperience(exp: GuideExperience, tree: Category[], pricing: ApiPricing): ListingDraft {
   const { cats, subs } = namesFromTags(tree, exp.interest_tags ?? []);
   const photos = exp.images?.length ? exp.images : exp.cover_image_url ? [exp.cover_image_url] : [];
   const whenType = exp.schedule_type === "one_off" ? "once" : exp.schedule_type === "recurring" ? "recurring" : "request";
@@ -239,8 +230,7 @@ export function draftFromExperience(exp: GuideExperience, tree: Category[], pric
     dur: exp.duration_minutes ? String(exp.duration_minutes / 60) : "",
     minG: asText(exp.group_size_min),
     maxG: asText(exp.group_size_max),
-    price: asText(prices.price),
-    priv: asText(prices.privatePrice),
+    pricing: pricingFromApi(pricing),
     inc: orBlank(exp.whats_included),
     exc: orBlank(exp.whats_not_included),
     bring: orBlank(exp.what_to_bring_items),

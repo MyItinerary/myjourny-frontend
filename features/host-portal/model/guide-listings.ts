@@ -1,6 +1,7 @@
 import type { ListingStatus } from "./home.types";
 import type { CategoryNames, GuideExperience } from "./guide-listings.types";
 import type { DetailAction, ListingDetail } from "./listing-detail.types";
+import { unitText } from "./listing-pricing";
 import type { HostListing } from "./listings.types";
 
 // What each publish-checklist key asks the host for, in their words.
@@ -88,6 +89,7 @@ export function toHostListing(exp: GuideExperience, names: CategoryNames): HostL
     subcat: (subcategory && names[subcategory]) || "",
     status,
     price: exp.price_from ?? 0,
+    priceUnit: unitText(exp.price_unit),
     next: cadenceOf(exp),
     bookings: "-",
     rating: exp.rating ? exp.rating.toFixed(1) : "-",
@@ -133,6 +135,7 @@ export function toListingDetail(exp: GuideExperience): ListingDetail {
     area: exp.city ?? "",
     guests: max ?? 0,
     price: exp.price_from ?? 0,
+    priceUnit: exp.price_unit ?? "",
     payNote: min ? `Smallest group you will run is ${min}.` : "",
     cadence: cadenceOf(exp),
     stats: [],

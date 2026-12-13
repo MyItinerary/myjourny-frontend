@@ -119,23 +119,38 @@ describe("date and time", () => {
 });
 
 describe("group size and price", () => {
-  it("works out what the host keeps and ignores letters", async () => {
+  it("works out what the host keeps from the main ticket and ignores letters", async () => {
     renderWithProviders(<Harness which="price" />);
-    await userEvent.type(screen.getByLabelText(/^Price per person/), "9,0a00");
+    await userEvent.type(screen.getByLabelText("Ticket 1 price"), "9,0a00");
     await userEvent.type(screen.getByLabelText(/^Maximum guests/), "8");
     await userEvent.type(screen.getByLabelText(/^Minimum guests/), "2");
-    expect(screen.queryByLabelText(/Price for the private group/)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Yes" }));
-    await userEvent.type(screen.getByLabelText(/Price for the private group/), "50000");
 
+    expect(screen.getByLabelText("Ticket 1 price")).toHaveValue("9000");
     expect(screen.getByText("8 guests at ₦9,000 = ₦72,000")).toBeInTheDocument();
     expect(screen.getByText("₦61,200")).toBeInTheDocument();
     expect(screen.getByText(/Our commission, 15 percent/)).toBeInTheDocument();
+    expect(screen.getByText(/Worked out from your Adult, per person ticket/)).toBeInTheDocument();
+  });
 
-    await userEvent.click(screen.getByRole("button", { name: "No" }));
-    expect(screen.queryByLabelText(/Price for the private group/)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Yes" }));
-    expect(screen.getByLabelText(/Price for the private group/)).toHaveValue("");
+  it("titles the earnings box as the host's own figure", () => {
+    renderWithProviders(<Harness which="price" />);
+    expect(screen.getByText("Your earnings from a full group (only you see this)")).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing else taken/)).not.toBeInTheDocument();
+  });
+
+  it("lets the host add a second ticket, an add-on and a group discount", async () => {
+    renderWithProviders(<Harness which="price" />);
+    await userEvent.type(screen.getByLabelText("Ticket 1 price"), "9000");
+    await userEvent.click(screen.getByRole("button", { name: "Add a ticket" }));
+    await userEvent.type(screen.getByLabelText("Ticket 2 name"), "Child");
+    await userEvent.click(screen.getByRole("button", { name: "Add an add-on" }));
+    await userEvent.type(screen.getByLabelText("Add-on 1 name"), "Lunch");
+    await userEvent.click(screen.getByRole("button", { name: "Add a group discount" }));
+    await userEvent.type(screen.getByLabelText("Discount 1 from guests"), "4");
+
+    expect(screen.getByLabelText("Ticket 2 name")).toHaveValue("Child");
+    expect(screen.getByLabelText("Add-on 1 name")).toHaveValue("Lunch");
+    expect(screen.getByLabelText("Discount 1 from guests")).toHaveValue("4");
   });
 
   it("explains our cancellation policy instead of asking for one", () => {

@@ -131,6 +131,21 @@ describe("fromStored", () => {
     expect(d).not.toHaveProperty("checked");
   });
 
+  it("turns a draft saved with a per-person price and a private group price into tickets", () => {
+    const d = fromStored({ title: "Walk", price: "12000", priv: "60000" });
+    expect(d.pricing.tickets.map((t) => [t.label, t.amount, t.unit])).toEqual([
+      ["Adult", "12000", "per_person"],
+      ["Private group", "60000", "per_booking"],
+    ]);
+    expect(d).not.toHaveProperty("price");
+    expect(d).not.toHaveProperty("priv");
+  });
+
+  it("keeps the tickets of a current draft, and starts a draft with no price on one empty Adult ticket", () => {
+    expect(fromStored({ pricing: { tickets: [], addons: [], discounts: [] }, price: "5" } as never).pricing.tickets).toEqual([]);
+    expect(fromStored({ title: "Walk" }).pricing.tickets).toMatchObject([{ label: "Adult", amount: "" }]);
+  });
+
   it("leaves a current draft as it is", () => {
     expect(fromStored({ cats: ["Water activity"], locations: [] })).toMatchObject({ cats: ["Water activity"], locations: [] });
   });
