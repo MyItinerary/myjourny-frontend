@@ -43,6 +43,9 @@ describe("VerificationSection", () => {
         canSubmit: false,
         onDocumentTypeChange: vi.fn(),
         onDocumentNumberChange: vi.fn(),
+        onDocumentFile: vi.fn(),
+        documentFile: null,
+        uploading: false,
         onSubmit: vi.fn(),
       }} />,
     );
@@ -51,6 +54,32 @@ describe("VerificationSection", () => {
     expect(screen.getByText("Submitted 20 Nov 2026")).toBeInTheDocument();
     expect(screen.getByText("Please submit a clearer document.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Resubmit for review" })).toBeDisabled();
+  });
+});
+
+describe("VerificationSection's document upload", () => {
+  const verification = {
+    loading: false, error: null, status: null, notes: null, submittedOn: null, documentType: "passport", documentNumber: "",
+    documentFile: null, uploading: false, formError: null, saving: false, canSubmit: false,
+    onDocumentTypeChange: vi.fn(), onDocumentNumberChange: vi.fn(), onDocumentFile: vi.fn(), onSubmit: vi.fn(),
+  };
+
+  it("hands over the file the host picks", async () => {
+    const onDocumentFile = vi.fn();
+    const { user } = renderWithProviders(<VerificationSection verification={{ ...verification, onDocumentFile }} />);
+    const file = new File(["id"], "passport.pdf", { type: "application/pdf" });
+
+    await user.upload(screen.getByLabelText("Photo or scan of the document"), file);
+
+    expect(onDocumentFile).toHaveBeenCalledWith(file);
+  });
+
+  it("says when the file is uploading, then ready to send", () => {
+    const { rerender } = renderWithProviders(<VerificationSection verification={{ ...verification, uploading: true }} />);
+    expect(screen.getByText("Uploading…")).toBeInTheDocument();
+
+    rerender(<VerificationSection verification={{ ...verification, documentFile: "passport.pdf" }} />);
+    expect(screen.getByText("passport.pdf is ready to send.")).toBeInTheDocument();
   });
 });
 

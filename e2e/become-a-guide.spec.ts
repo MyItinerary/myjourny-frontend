@@ -51,12 +51,12 @@ test.describe("become a guide application", () => {
       email: "amara@example.com",
     });
 
-    // Signed in already: straight on to the dashboard, which nudges them to get verified.
-    // "In review" waits until they've sent their verification details.
+    // Signed in already: straight on to the dashboard, which says they're in review and
+    // nudges them to get verified.
     await page.getByRole("button", { name: "Go to your dashboard" }).click();
     await expect(page).toHaveURL(/\/host\/dashboard$/);
     await expect(page.getByRole("heading", { name: "Finish setting up" })).toBeVisible();
-    await expect(page.getByText("Your guide application is in review")).toHaveCount(0);
+    await expect(page.getByText("Your guide application is in review")).toBeVisible();
   });
 
   test("completes registered business application with CAC number", async ({ page }) => {

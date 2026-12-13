@@ -45,6 +45,8 @@ export type GuideVerification = {
   id_document_type: string | null;
   id_document_number: string | null;
   id_document_url: string | null;
+  /** From the application. */
+  phone_number?: string | null;
   submitted_at: string;
   reviewed_at: string | null;
   notes: string | null;

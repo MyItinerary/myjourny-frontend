@@ -7,6 +7,19 @@ import { useHostHomeViewModel } from "./use-host-home-view-model";
 const state = vi.hoisted(() => ({
   preview: null as string | null,
   firstName: "Tunde" as string | null,
+  fetched: true,
+  about: null as string | null,
+  verification: null as Record<string, unknown> | null,
+  bank: false,
+}));
+vi.mock("../model/profile-data", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../model/profile-data")>()),
+  useGuideProfile: () => ({ data: { about: state.about }, isFetched: state.fetched }),
+  useGuideVerification: () => ({ data: state.verification, isFetched: state.fetched }),
+}));
+vi.mock("../model/payouts-data", () => ({
+  usePayoutAccount: () => ({ data: { bank: state.bank }, isFetched: state.fetched }),
+  payoutProviders: (account: { bank: boolean }) => ({ paystack: { connected: account.bank }, stripe: { ready: false } }),
 }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(state.preview ? `preview=${state.preview}` : "") }));
 vi.mock("@/lib/auth/session-store", () => ({ useSession: () => ({ user: { fullName: "Tunde Bakare", email: "tunde@example.com" } }) }));
@@ -22,6 +35,10 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 8, 19, 14, 10));
   state.preview = null;
   state.firstName = "Tunde";
+  state.fetched = true;
+  state.about = null;
+  state.verification = null;
+  state.bank = false;
 });
 afterEach(() => vi.useRealTimers());
 
@@ -69,6 +86,27 @@ describe("useHostHomeViewModel", () => {
       ["Fill in your profile details", "/host/dashboard/profile?pane=public"],
       ["Add your bank details", "/host/dashboard/profile?pane=payouts"],
     ]);
+  });
+
+  it("ticks off what the host has already done", () => {
+    state.verification = { status: "pending", id_document_number: "B1", id_document_url: null };
+    state.bank = true;
+    const { result } = renderHook(() => useHostHomeViewModel());
+
+    expect(result.current.setup).toMatchObject({ count: "2 of 3 done" });
+    expect(result.current.setup!.tasks.map((t) => t.done)).toEqual([true, false, true]);
+  });
+
+  it("drops the card once everything is done", () => {
+    state.verification = { status: "approved" };
+    state.about = "I run walks.";
+    state.bank = true;
+    expect(renderHook(() => useHostHomeViewModel()).result.current.setup).toBeNull();
+  });
+
+  it("waits for itin before showing the card, so a finished host never sees it flash", () => {
+    state.fetched = false;
+    expect(renderHook(() => useHostHomeViewModel()).result.current.setup).toBeNull();
   });
 
   it("leaves the setup card out for a host with nothing left to set up", () => {

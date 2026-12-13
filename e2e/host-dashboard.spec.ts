@@ -96,12 +96,15 @@ test.describe("host dashboard access", () => {
     await expect(page.getByRole("link", { name: "Switch to guest" })).toHaveAttribute("href", "/");
   });
 
-  test("lets a guide in review look around, with no in-review banner before they've sent verification details", async ({ page }) => {
+  test("lets a guide in review look around, and tells them they're in review", async ({ page }) => {
     await signIn(page);
     await mockApi(page, { "GET /auth/me": me("guide", "pending") });
     await page.goto("/host/dashboard/listings");
     await expect(page.getByRole("heading", { name: "Nothing here yet" })).toBeVisible();
-    await expect(page.getByText("Your guide application is in review")).toHaveCount(0);
+    await expect(page.getByText("Your guide application is in review")).toBeVisible();
+
+    await page.goto("/host/dashboard/profile");
+    await expect(page.getByText("In review", { exact: true })).toBeVisible();
   });
 });
 
