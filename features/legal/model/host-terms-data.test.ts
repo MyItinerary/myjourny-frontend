@@ -5,7 +5,7 @@ import { hostTermsData } from "./host-terms-data";
 describe("hostTermsData", () => {
   it("contains Guide Terms title, lastUpdated, and agreement text", () => {
     expect(hostTermsData.title).toBe("Guide Terms");
-    expect(hostTermsData.lastUpdated).toBe("9 November 2026");
+    expect(hostTermsData.lastUpdated).toBe("13 December 2026");
     expect(hostTermsData.companyAgreementText).toContain("Myjourny and Experiences LLC (RC 9460304)");
     expect(hostTermsData.agreementNoticeText).toContain("Terms of Use (Guests)");
   });
@@ -15,6 +15,9 @@ describe("hostTermsData", () => {
     expect(hostTermsData.shortVersion?.items.length).toBe(6);
     expect(hostTermsData.shortVersion?.items[0].text).toContain("You run the experience");
     expect(hostTermsData.shortVersion?.items[1].text).toContain("You keep **85%**. We take **15%**");
+    expect(hostTermsData.shortVersion?.items[1].text).toContain(
+      "The bank transfer fee for your payout comes out of your payout.",
+    );
     expect(hostTermsData.shortVersion?.items[5].text).toBe("We never sell ranking or placement.");
   });
 

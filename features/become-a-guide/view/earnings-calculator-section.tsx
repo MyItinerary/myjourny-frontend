@@ -174,7 +174,7 @@ export function EarningsCalculatorSection({
                 Running this once a week earns {earnings.formattedMonthly} a month.
               </p>
               <p className="mt-1 font-sans text-xs text-[#D9D4CC]">
-                We take 15%. Card and transfer fees come out of our share, not yours.
+                We take 15%. Guests pay the payment fee when they book, and the bank transfer fee for your payout comes out of your payout.
               </p>
             </div>
           </div>

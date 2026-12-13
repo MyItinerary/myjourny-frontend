@@ -2,7 +2,7 @@ import type { TermsData } from "./terms.types";
 
 export const hostTermsData: TermsData = {
   title: "Guide Terms",
-  lastUpdated: "9 November 2026",
+  lastUpdated: "13 December 2026",
   companyAgreementText:
     'These terms are an agreement between Myjourny and Experiences LLC (RC 9460304), "Myjourny", "we", or "us", and you, the person or business that lists experiences or events on Myjourny, "the guide" or "you". If you list as a business, the person accepting these terms confirms they have authority to bind it.',
   agreementNoticeText:
@@ -17,7 +17,7 @@ export const hostTermsData: TermsData = {
       },
       {
         id: "short-2",
-        text: "You keep **85%**. We take **15%**. Listing is free. Card and transfer fees come out of our share.",
+        text: "You keep **85%**. We take **15%**. Listing is free. Guests pay the payment fee and any tax when they book. The bank transfer fee for your payout comes out of your payout.",
       },
       {
         id: "short-3",
@@ -258,12 +258,12 @@ export const hostTermsData: TermsData = {
         {
           number: "6.2",
           boldPrefix: "Our commission is 15%",
-          text: "of the booking price, which is the price the guest paid for your experience, including any add-ons, before any tax that is separately due.",
+          text: "of the booking price, which is the price the guest paid for your experience, including any add-ons, before any tax or payment fee that the guest pays on top.",
         },
         {
           number: "6.3",
-          boldPrefix: "Payment processing fees come out of our 15%,",
-          text: "not out of your payout. You receive 85% of the booking price.",
+          boldPrefix: "Who pays which fees.",
+          text: "Guests pay the payment fee and any tax when they book, on top of the booking price. We pay our own costs out of our 15%. The bank transfer fee for sending your payout comes out of your payout, so you receive 85% of the booking price less that fee.",
         },
         {
           number: "6.4",
