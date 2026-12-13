@@ -29,6 +29,20 @@ describe("place search", () => {
     expect(new URL(asked).searchParams.get("countrycodes")).toBe("ng");
   });
 
+  it("searches the country given, and everywhere when it isn't one we list", async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get("https://nominatim.openstreetmap.org/search", ({ request }) => {
+        asked.push(request.url);
+        return HttpResponse.json([]);
+      }),
+    );
+    await searchPlaces("accra mall", "", "gh");
+    await searchPlaces("kampala", "", "");
+    expect(new URL(asked[0]).searchParams.get("countrycodes")).toBe("gh");
+    expect(new URL(asked[1]).searchParams.has("countrycodes")).toBe(false);
+  });
+
   it("searches all of Nigeria when no city is given, and reads the city and neighbourhood a place is in", async () => {
     let asked = "";
     server.use(

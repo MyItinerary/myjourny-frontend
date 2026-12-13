@@ -659,7 +659,8 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     place: {
       query,
       country: draft.country,
-      countries: COUNTRIES.map((c) => c.name),
+      // A listing saved in a country we don't list (say, from Helm) keeps it in the dropdown.
+      countries: COUNTRIES.some((c) => c.name === draft.country) ? COUNTRIES.map((c) => c.name) : [...COUNTRIES.map((c) => c.name), draft.country],
       onCountry: (country) => update((d) => ({ ...d, country })),
       open: placeOpen && typing && searched,
       results: results.map((r) => ({ ...r, picked: draft.locations.some((l) => samePlace(l, r)) })),

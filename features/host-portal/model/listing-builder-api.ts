@@ -23,7 +23,7 @@ export async function searchPlaces(query: string, city: string, country = "ng"):
   const url = new URL("https://nominatim.openstreetmap.org/search");
   url.searchParams.set("format", "jsonv2");
   url.searchParams.set("limit", "5");
-  url.searchParams.set("countrycodes", country);
+  if (country) url.searchParams.set("countrycodes", country);
   url.searchParams.set("addressdetails", "1");
   url.searchParams.set("q", city ? `${query}, ${city}` : query);
   const response = await fetch(url.toString(), { headers: { Accept: "application/json" } });

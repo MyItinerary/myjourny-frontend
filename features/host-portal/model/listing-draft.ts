@@ -92,8 +92,8 @@ export const COUNTRIES: { name: string; code: string }[] = [
   { name: "United States", code: "us" },
 ];
 
-/** The ISO code for place search; Nigeria's when the country isn't one we list. */
-export const countryCode = (country: string) => COUNTRIES.find((c) => c.name === country)?.code ?? "ng";
+/** The ISO code for place search; empty (search anywhere) when the country isn't one we list. */
+export const countryCode = (country: string) => COUNTRIES.find((c) => c.name === country)?.code ?? "";
 
 export const DIETS = ["Vegetarian", "No pork", "Halal", "Nut allergy", "Cannot accommodate"];
 export const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];

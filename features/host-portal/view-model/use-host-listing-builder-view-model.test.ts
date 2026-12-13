@@ -858,3 +858,15 @@ describe("the Filled preview", () => {
     expect(result.current.draft.title).toBe("");
   });
 });
+
+describe("the country picker", () => {
+  it("lists the countries we support, and keeps a listing's own country when it isn't one of them", () => {
+    const { result } = render();
+    expect(result.current.place.country).toBe("Nigeria");
+    expect(result.current.place.countries).toContain("Ghana");
+    expect(result.current.place.countries).not.toContain("Uganda");
+    act(() => result.current.place.onCountry("Uganda"));
+    expect(result.current.place.country).toBe("Uganda");
+    expect(result.current.place.countries).toContain("Uganda");
+  });
+});
