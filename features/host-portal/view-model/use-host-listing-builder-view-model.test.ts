@@ -126,6 +126,13 @@ describe("if a guest cancels", () => {
     expect(picked(result.current)).toEqual([24]);
   });
 
+  it("shows our 24 hours as picked for a listing with no refund policy saved, since saving it sets 24 hours", () => {
+    const { result } = render();
+    act(() => result.current.onField("refund", ""));
+    expect(picked(result.current)).toEqual([24]);
+    expect(result.current.cancellation.teamNote).toBeNull();
+  });
+
   it("says when our team set the policy, picks nothing, and lets a pick replace it", () => {
     const { result } = render();
     act(() => result.current.onField("refund", "custom"));

@@ -395,9 +395,10 @@ export const CANCEL_NOTICES: CancelNotice[] = [
   { hours: 168, label: "7 days before", sub: "Guests cancel at least a week ahead to get their money back." },
 ];
 
-/** The notice the draft saves, never under 24 hours; null when the listing has no full-refund window. */
+/** The notice the draft saves, never under 24 hours; null when the listing has no full-refund window.
+ * A listing with no refund policy saved yet follows ours, a full refund up to 24 hours before, as saving it does. */
 export function cancelHoursOf(d: Pick<ListingDraft, "refund" | "refundHours">): number | null {
-  if (d.refund !== "full_refund_until") return null;
+  if (d.refund !== "full_refund_until" && d.refund !== "") return null;
   const hours = Math.round(Number(d.refundHours));
   return Number.isFinite(hours) && hours > MIN_CANCEL_HOURS ? hours : MIN_CANCEL_HOURS;
 }

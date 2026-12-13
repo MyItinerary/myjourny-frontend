@@ -246,6 +246,11 @@ describe("how long before a guest can cancel", () => {
     expect(cancelHoursOf({ refund: "full_refund_until", refundHours: "48" })).toBe(48);
   });
 
+  it("treats a listing with no refund policy saved as our 24 hours, which is what saving it sets", () => {
+    expect(cancelHoursOf({ refund: "", refundHours: "" })).toBe(24);
+    expect(cancelNoticesFor({ refund: "", refundHours: "" })).toBe(CANCEL_NOTICES);
+  });
+
   it("has no notice for a listing without a full-refund window", () => {
     expect(cancelHoursOf({ refund: "non_refundable", refundHours: "24" })).toBeNull();
     expect(cancelHoursOf({ refund: "custom", refundHours: "" })).toBeNull();
