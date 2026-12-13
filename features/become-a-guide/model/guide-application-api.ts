@@ -48,7 +48,7 @@ function applicationPayload(data: GuideApplicationFormData) {
     full_name: fullNameOf(data.firstName, data.lastName),
     date_of_birth: dateOfBirthToIso(data.dateOfBirth),
     phone_number: fullPhoneNumber(data.countryCode, data.phoneNumber),
-    city: data.city,
+    city: data.city.trim(),
     applicant_type: data.verificationType,
     website: normalizeWebsite(data.website),
     // An individual can host under a brand name too; itin keeps it in the same place.

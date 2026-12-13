@@ -25,6 +25,7 @@ test.describe("become a guide application", () => {
     await page.getByLabel("Last name").fill("Okafor");
     await page.getByLabel("Date of birth").fill("15/08/1995");
     await page.getByLabel("Phone number").fill("8012345678");
+    await page.getByLabel("Which city will you guide in?").fill("Ibadan");
     await page.getByLabel("Email address").fill("amara@example.com");
     await page.getByLabel("Password", { exact: true }).fill("SecurePass123!");
     await page.getByRole("button", { name: "Continue" }).click();
@@ -42,6 +43,7 @@ test.describe("become a guide application", () => {
 
     expect(capturedPayload).toMatchObject({
       full_name: "Amara Okafor",
+      city: "Ibadan",
       date_of_birth: "1995-08-15",
       phone_number: "+2348012345678",
       applicant_type: "individual",
@@ -80,6 +82,7 @@ test.describe("become a guide application", () => {
     await page.getByLabel("Last name").fill("Adeleke");
     await page.getByLabel("Date of birth").fill("20/05/1990");
     await page.getByLabel("Phone number").fill("8123456789");
+    await page.getByLabel("Which city will you guide in?").fill("Ibadan");
     await page.getByLabel("Email address").fill("info@lagostours.ng");
     await page.getByLabel("Password", { exact: true }).fill("BusinessPass123!");
     await page.getByRole("button", { name: "Continue" }).click();
@@ -100,6 +103,7 @@ test.describe("become a guide application", () => {
 
     expect(capturedPayload).toMatchObject({
       full_name: "Tunde Adeleke",
+      city: "Ibadan",
       date_of_birth: "1990-05-20",
       applicant_type: "business",
       business_name: "Lagos Cultural Tours Ltd",
@@ -119,6 +123,7 @@ test.describe("become a guide application", () => {
     await page.getByLabel("Last name").fill("Okafor");
     await page.getByLabel("Date of birth").fill("15/08/1995");
     await page.getByLabel("Phone number").fill("8012345678");
+    await page.getByLabel("Which city will you guide in?").fill("Ibadan");
     await page.getByLabel("Email address").fill("amara@example.com");
     await page.getByLabel("Password", { exact: true }).fill("SecurePass123!");
     await page.getByRole("button", { name: "Continue" }).click();
@@ -169,6 +174,7 @@ test.describe("become a guide application", () => {
     await expect(page.getByLabel("Email address")).toHaveCount(0);
     await page.getByLabel("Date of birth").fill("15/08/1995");
     await page.getByLabel("Phone number").fill("8012345678");
+    await page.getByLabel("Which city will you guide in?").fill("Ibadan");
     await page.getByRole("button", { name: "Continue" }).click();
 
     // No email or password: it's the same login.

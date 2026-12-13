@@ -8,7 +8,7 @@ export interface GuideApplicationFormData {
   dateOfBirth: string;
   countryCode: string;
   phoneNumber: string;
-  /** Not asked any more; still sent, because itin's application expects one. */
+  /** The city they guide in. Saved as the guide profile's city. */
   city: string;
   verificationType: VerificationType;
   website: string;
@@ -29,7 +29,7 @@ export const DEFAULT_APPLICATION_DATA: GuideApplicationFormData = {
   dateOfBirth: "",
   countryCode: "+234",
   phoneNumber: "",
-  city: "Lagos",
+  city: "",
   verificationType: "individual",
   website: "",
   businessName: "",
