@@ -10,7 +10,7 @@ describe("ValuePropsSection", () => {
     expect(screen.getByText(/Keep 85% of every booking\./i)).toBeInTheDocument();
     expect(screen.getByText("You keep 85%")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "One clear fee" })).toBeInTheDocument();
-    expect(screen.getByText(/We take 15%, and that's it\./)).toBeInTheDocument();
+    expect(screen.getByText(/you only pay the bank transfer fee on your payout/)).toBeInTheDocument();
 
     expect(screen.getByText("Paid in 24h")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "24h payout" })).toBeInTheDocument();

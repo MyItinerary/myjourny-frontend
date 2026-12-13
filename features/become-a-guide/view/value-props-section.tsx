@@ -19,7 +19,7 @@ type ValueProp = {
 const VALUE_PROPS: ValueProp[] = [
   {
     title: "One clear fee",
-    body: "We take 15%, and that's it. Payment processing comes out of our share, not yours.",
+    body: "We take 15%. Guests pay the payment fee when they book, and you only pay the bank transfer fee on your payout.",
     art: `${ART}/one-clear-fee.png`,
     badge: "You keep 85%",
     badgeTone: "blue",
