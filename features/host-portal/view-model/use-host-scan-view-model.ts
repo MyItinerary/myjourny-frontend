@@ -28,7 +28,7 @@ export type HostScanViewModel = {
   backHref: string;
 };
 
-const NOT_A_TICKET = "That isn't a MyJourny ticket. Ask the guest for their booking code instead.";
+const NOT_A_TICKET = "That isn't a Myjourny ticket. Ask the guest for their booking code instead.";
 
 export function useHostScanViewModel(): HostScanViewModel {
   const today = useToday() ?? "";

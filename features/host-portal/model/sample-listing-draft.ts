@@ -1,4 +1,5 @@
 import { blankDraft } from "./listing-draft";
+import { blankTicket } from "./listing-pricing";
 import type { ListingDraft } from "./listing-draft.types";
 
 // The design's sample experience, filled in from start to finish, for the
@@ -36,7 +37,7 @@ export const SAMPLE_DRAFT: ListingDraft = {
   dur: "2",
   minG: "2",
   maxG: "8",
-  price: "10000",
+  pricing: { tickets: [blankTicket({ label: "Adult", guest: "adult", amount: "10000" })], addons: [], discounts: [] },
   refund: "full_refund_until",
   refundHours: "24",
   inc: ["Ten edited photos each, sent within two days", "A cold drink halfway"],

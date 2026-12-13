@@ -188,7 +188,7 @@ export function useHostBookingsViewModel(): HostBookingsViewModel {
                   reason: cancelling.reason,
                   canConfirm: cancelling.reason.trim().length >= 3 && !cancelBooking.isPending,
                   note: open.paid
-                    ? `MyJourny refunds ${open.name} in full and lets them know. You won't be paid for this booking.`
+                    ? `Myjourny refunds ${open.name} in full and lets them know. You won't be paid for this booking.`
                     : `${open.name} hasn't paid, so the booking is cancelled straight away and they're told.`,
                 }
               : null,
@@ -239,7 +239,7 @@ export function useHostBookingsViewModel(): HostBookingsViewModel {
             setCancelling(null);
             toast.success(
               result.request
-                ? `Cancelled. MyJourny will refund ${open.name} in full and let them know.`
+                ? `Cancelled. Myjourny will refund ${open.name} in full and let them know.`
                 : `Cancelled. ${open.name} has been told.`,
             );
           },

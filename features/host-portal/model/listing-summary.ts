@@ -11,6 +11,7 @@ import { LANGUAGES,
   wordCount,
 } from "./listing-draft";
 import type { ListingDraft } from "./listing-draft.types";
+import { addonReady, discountReady, ticketReady, unitText } from "./listing-pricing";
 import { orderedPhotos } from "./listing-payload";
 
 /** One line of what the host entered: "Title", "Lagos Island photowalk". Empty values read "Not added". */
@@ -18,6 +19,11 @@ export type SummaryRow = { label: string; value: string };
 
 const NOT_ADDED = "Not added";
 const or = (value: string) => value.trim() || NOT_ADDED;
+/** "Adult ₦10,000 per person, Child ₦5,000 per person" */
+const tickets = (d: ListingDraft) => {
+  const ready = d.pricing.tickets.filter(ticketReady);
+  return ready.length ? ready.map((t) => `${t.label.trim()} ${formatNaira(Number(t.amount))} ${unitText(t.unit)}`).join(", ") : NOT_ADDED;
+};
 const list = (items: string[]) => or(items.map((i) => i.trim()).filter(Boolean).join(", "));
 const labelOf = <T extends string>(choices: readonly { key: T; label: string }[], key: string) => choices.find((c) => c.key === key)?.label ?? NOT_ADDED;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -71,8 +77,9 @@ export function draftSummary(d: ListingDraft): Record<number, SummaryRow[]> {
     4: schedule(d),
     5: [
       { label: "Guests", value: d.minG && d.maxG ? `${d.minG} to ${d.maxG}` : d.maxG ? `Up to ${d.maxG}` : NOT_ADDED },
-      { label: "Price per person", value: Number(d.price) ? formatNaira(Number(d.price)) : NOT_ADDED },
-      { label: "Private group", value: Number(d.priv) ? formatNaira(Number(d.priv)) : "No" },
+      { label: "Tickets", value: tickets(d) },
+      { label: "Add-ons", value: d.pricing.addons.filter(addonReady).length ? list(d.pricing.addons.filter(addonReady).map((a) => `${a.label.trim()} ${formatNaira(Number(a.amount))}`)) : "None" },
+      { label: "Discounts", value: d.pricing.discounts.filter((x) => discountReady(x, d.pricing.tickets)).length ? `${d.pricing.discounts.filter((x) => discountReady(x, d.pricing.tickets)).length} set` : "None" },
     ],
     6: [
       { label: "Included", value: list(d.inc) },

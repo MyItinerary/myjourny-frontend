@@ -141,22 +141,73 @@ describe("bringing in reviews", () => {
   });
 });
 
-describe("the private group option", () => {
-  it("starts off, shows the price once on, and clears it when turned off", () => {
+describe("the pricing editor", () => {
+  const tickets = (r: { current: { pricing: { tickets: { key: string }[] } } }) => r.current.pricing.tickets;
+
+  it("starts with one Adult ticket, which can't be removed while it is the only one", () => {
     const { result } = render();
-    expect(result.current.privateGroup.on).toBe(false);
-    act(() => result.current.privateGroup.onChange(true));
-    act(() => result.current.onField("priv", "50000"));
-    expect(result.current.privateGroup.on).toBe(true);
-    act(() => result.current.privateGroup.onChange(false));
-    expect(result.current.privateGroup.on).toBe(false);
-    expect(result.current.draft.priv).toBe("");
+    expect(result.current.pricing.tickets).toMatchObject([{ label: "Adult", unit: "per_person", amount: "" }]);
+    act(() => result.current.pricing.onRemoveTicket(tickets(result)[0].key));
+    expect(result.current.pricing.tickets).toHaveLength(1);
   });
 
-  it("counts a private price already on the draft as yes", () => {
+  it("adds, edits and removes tickets and add-ons", () => {
     const { result } = render();
-    act(() => result.current.onField("priv", "65000"));
-    expect(result.current.privateGroup.on).toBe(true);
+    act(() => result.current.pricing.onAddTicket());
+    const second = tickets(result)[1].key;
+    act(() => result.current.pricing.onTicket(second, { label: "Private group", amount: "50000", unit: "per_booking" }));
+    expect(result.current.draft.pricing.tickets[1]).toMatchObject({ label: "Private group", amount: "50000", unit: "per_booking" });
+    act(() => result.current.pricing.onAddAddon());
+    const addon = result.current.pricing.addons[0].key;
+    act(() => result.current.pricing.onAddon(addon, { label: "Lunch", amount: "3000" }));
+    expect(result.current.draft.pricing.addons).toMatchObject([{ label: "Lunch", amount: "3000", unit: "per_booking" }]);
+    act(() => result.current.pricing.onRemoveAddon(addon));
+    act(() => result.current.pricing.onRemoveTicket(second));
+    expect(result.current.draft.pricing.addons).toEqual([]);
+    expect(result.current.draft.pricing.tickets).toHaveLength(1);
+  });
+
+  it("offers a group discount once a ticket is charged per person, and a day rate only for a repeating experience", () => {
+    const { result } = render();
+    expect(result.current.pricing.canGroupDiscount).toBe(false);
+    expect(result.current.pricing.groupHint).toMatch(/charged per person/);
+    expect(result.current.pricing.canDayRate).toBe(false);
+    act(() => result.current.pricing.onTicket(tickets(result)[0].key, { amount: "10000" }));
+    expect(result.current.pricing.canGroupDiscount).toBe(true);
+    expect(result.current.pricing.groupHint).toBeNull();
+    expect(result.current.pricing.canDayRate).toBe(false);
+    expect(result.current.pricing.dayRateHint).toMatch(/repeat/);
+    act(() => result.current.onField("whenType", "recurring"));
+    expect(result.current.pricing.canDayRate).toBe(true);
+  });
+
+  it("adds a day rate on the first priced ticket, toggles its days, and drops it with its ticket", () => {
+    const { result } = render();
+    act(() => result.current.onField("whenType", "recurring"));
+    act(() => result.current.pricing.onTicket(tickets(result)[0].key, { amount: "10000" }));
+    act(() => result.current.pricing.onAddTicket());
+    const second = tickets(result)[1].key;
+    act(() => result.current.pricing.onTicket(second, { label: "Child", amount: "5000" }));
+    act(() => result.current.pricing.onAddDiscount("day_of_week"));
+    const rate = result.current.pricing.discounts[0];
+    expect(rate).toMatchObject({ kind: "day_of_week", ticketKey: tickets(result)[0].key });
+    act(() => result.current.pricing.onDiscount(rate.key, { ticketKey: second }));
+    act(() => result.current.pricing.onToggleDay(rate.key, 6));
+    act(() => result.current.pricing.onToggleDay(rate.key, 5));
+    act(() => result.current.pricing.onToggleDay(rate.key, 6));
+    expect(result.current.draft.pricing.discounts[0].days).toEqual([5]);
+    act(() => result.current.pricing.onRemoveTicket(second));
+    expect(result.current.draft.pricing.discounts).toEqual([]);
+  });
+
+  it("adds and removes a group discount", () => {
+    const { result } = render();
+    act(() => result.current.pricing.onAddDiscount("group"));
+    const key = result.current.pricing.discounts[0].key;
+    act(() => result.current.pricing.onDiscount(key, { minGuests: "4", percentOff: "10" }));
+    expect(result.current.draft.pricing.discounts[0]).toMatchObject({ kind: "group", minGuests: "4", percentOff: "10" });
+    act(() => result.current.pricing.onRemoveDiscount(key));
+    expect(result.current.draft.pricing.discounts).toEqual([]);
   });
 });
 
@@ -371,7 +422,7 @@ describe("filling it in", () => {
 
   it("prices a seat and shows what the host keeps", () => {
     const { result } = render();
-    act(() => result.current.onField("price", "9000"));
+    act(() => result.current.pricing.onTicket(result.current.pricing.tickets[0].key, { amount: "9000" }));
     act(() => result.current.onField("maxG", "8"));
     expect(result.current.derived.price.net).toBe("₦61,200");
     expect(result.current.derived.commissionPercent).toBe(15);
@@ -551,7 +602,7 @@ function fillEverything(r: ReturnType<typeof useHostListingBuilderViewModel>) {
   r.onField("locations", [{ name: "Freedom Park", lat: 6.45, lng: 3.39 }]);
   r.onField("cue", "The blue gate"); r.onField("meetPhoto", `${CLOUDINARY}gate.jpg`);
   r.onField("whenType", "request");
-  r.onField("price", "15000"); r.onField("maxG", "8"); r.onField("refund", "non_refundable");
+  r.pricing.onTicket(r.pricing.tickets[0].key, { amount: "15000" }); r.onField("maxG", "8"); r.onField("refund", "non_refundable");
   r.onListSet("inc", 0, "Breakfast"); r.onListSet("exc", 0, "Transport");
   r.onField("fitness", "moderate"); r.onField("agePolicy", "all_ages"); r.onField("access", "not_suitable");
   r.onField("photos", ["1", "2", "3", "4", "5"].map((n) => `${CLOUDINARY}${n}.jpg`));
@@ -582,7 +633,7 @@ describe("review and publish", () => {
       status: "ACTIVE",
       latitude: 6.45,
       fitness_level: "moderate",
-      prices: [{ label: "Adult", amount: 15000, pricing_unit: "per_person" }],
+      prices: [{ label: "Adult", amount: 15000, pricing_unit: "per_person", guest_type: "adult" }],
     });
     expect(nav.push).toHaveBeenCalledWith("/host/dashboard/listings");
     expect(result.current.draft.title).toBe("");
@@ -632,7 +683,7 @@ describe("editing an experience", () => {
     let patched: unknown = null;
     server.use(
       http.get(apiUrl("/guide/experiences/e1"), () => HttpResponse.json(KAYAK)),
-      http.get(apiUrl("/experiences/e1/pricing"), () => HttpResponse.json({ prices: [{ id: "p1", amount: "12000.00" }] })),
+      http.get(apiUrl("/experiences/e1/pricing"), () => HttpResponse.json({ prices: [{ id: "p1", label: "Adult", amount: "12000.00", pricing_unit: "per_person", guest_type: "adult" }] })),
       http.put(apiUrl("/experiences/e1"), async ({ request }) => {
         put = (await request.json()) as Record<string, unknown>;
         return HttpResponse.json({ ...KAYAK, status: "ACTIVE" });
@@ -649,14 +700,15 @@ describe("editing an experience", () => {
     expect(result.current.loadingListing).toBe(false);
     expect(result.current.editing).toBe(true);
     expect(result.current.header).toMatchObject({ chip: "Editing" });
-    expect(result.current.draft).toMatchObject({ days: ["Sat"], slots: ["07:30"], price: "12000", fitness: "moderate" });
+    expect(result.current.draft).toMatchObject({ days: ["Sat"], slots: ["07:30"], fitness: "moderate" });
+    expect(result.current.draft.pricing.tickets).toMatchObject([{ id: "p1", amount: "12000" }]);
 
     act(() => fillEverything(result.current));
     act(() => result.current.onPublish());
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Your changes are live"));
     expect(put).toMatchObject({ title: "Lagoon kayak and breakfast", status: "ACTIVE" });
-    expect(patched).toEqual({ amount: 15000 });
+    expect(patched).toEqual({ label: "Adult", amount: 15000, pricing_unit: "per_person", guest_type: "adult" });
   });
 
   it("keeps an unsaved new experience, and unsent changes, when another one is opened", async () => {
@@ -813,7 +865,7 @@ describe("starting from a template", () => {
     const { result } = render();
 
     expect(result.current.draft.title).toBe("Golden hour portrait walk");
-    expect(result.current.draft.price).toBe("10000");
+    expect(result.current.draft.pricing.tickets).toMatchObject([{ label: "Adult", amount: "10000" }]);
     expect(nav.replace).toHaveBeenCalledWith("/host/dashboard/listings/new");
     expect(toast).not.toHaveBeenCalled();
   });

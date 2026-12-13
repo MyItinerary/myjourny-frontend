@@ -24,11 +24,13 @@ export const BANNER_TONE: Record<DetailBannerKind, "amber" | "grey" | "blue" | "
 };
 
 /** What one full group pays, what we keep, and what the host does. */
-export function payout(detail: Pick<ListingDetail, "guests" | "price">) {
-  const gross = detail.guests * detail.price;
+export function payout(detail: Pick<ListingDetail, "guests" | "price"> & { priceUnit?: string }) {
+  // A flat ticket is one price for the whole group, not per guest.
+  const flat = detail.priceUnit === "per_booking";
+  const gross = flat ? detail.price : detail.guests * detail.price;
   const commission = Math.round(gross * COMMISSION_RATE);
   return {
-    line: `${detail.guests} guests at ${formatNaira(detail.price)}`,
+    line: flat ? `${formatNaira(detail.price)} for the group` : `${detail.guests} guests at ${formatNaira(detail.price)}`,
     gross: formatNaira(gross),
     commission: formatNaira(commission),
     net: formatNaira(gross - commission),

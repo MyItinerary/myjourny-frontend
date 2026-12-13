@@ -25,6 +25,8 @@ export type GuideExperience = {
   recurrence_days?: string[] | null;
   start_times?: string[] | null;
   price_from?: number | null;
+  /** How the cheapest ticket is charged: per_person, per_booking or per_day. */
+  price_unit?: string | null;
   rating?: number | null;
   review_count?: number;
   cover_image_url?: string | null;

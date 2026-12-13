@@ -48,6 +48,8 @@ export type ListingRow = {
   listing: HostListing;
   selected: boolean;
   price: string;
+  /** "per person", under the price. */
+  priceUnit: string;
   actions: { action: ListingRowAction; label: string; danger: boolean }[];
   /** Where the listing's name leads: its details, or the builder for a draft. */
   href: string;
@@ -311,6 +313,7 @@ export function useHostListingsViewModel(): HostListingsViewModel {
       listing,
       selected: selected.includes(listing.id),
       price: priceLabel(listing.price),
+      priceUnit: listing.priceUnit ?? "",
       actions: rowActions(listing),
       href: listingHref(listing, HOST_PORTAL_BASE),
     })),

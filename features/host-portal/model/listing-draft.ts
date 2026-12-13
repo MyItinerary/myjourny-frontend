@@ -1,4 +1,5 @@
 import { COMMISSION_RATE } from "./earnings";
+import { blankPricing, mainTicket, pricingReady, unitText } from "./listing-pricing";
 import { formatNaira } from "./money";
 import type {
   Accessibility,
@@ -147,7 +148,7 @@ export const blankDraft = (): ListingDraft => ({
   title: "", hook: "", desc: "", cats: [], subs: [], tags: [],
   country: "Nigeria", currency: "NGN", city: "Lagos", area: "", locations: [], cue: "", meetPhoto: "",
   whenType: "", date: "", days: [], every: 1, until: "", slots: [], dur: "",
-  minG: "", maxG: "", price: "", priv: "",
+  minG: "", maxG: "", pricing: blankPricing(),
   inc: [""], exc: [""], bring: [""], wear: [""],
   agePolicy: "", ageMin: "", fitness: "", swim: "", diet: [], access: "", accessNote: "",
   // Our policy unless the host picks another on "How guests book": a full refund up to 24 hours before.
@@ -171,7 +172,7 @@ export function sectionsDone(d: ListingDraft, subsAvailable: SubsAvailable = tru
         (d.whenType === "once" && d.date && filled(d.slots).length) ||
         (d.whenType === "recurring" && d.days.length && filled(d.slots).length),
     ),
-    5: Boolean(Number(d.price) && Number(d.maxG)),
+    5: Boolean(pricingReady(d.pricing) && Number(d.maxG)),
     6: filled(d.inc).length > 0 && filled(d.exc).length > 0,
     7: Boolean(
       isChoice(FITNESS_LEVELS, d.fitness) &&
@@ -288,16 +289,20 @@ export const slotSummary = (d: ListingDraft) =>
   d.days.length ? `${d.days.join(", ")} at ${filled(d.slots).join(" and ")}` : "No days picked yet";
 
 export function priceBreakdown(d: ListingDraft): PriceBreakdown {
-  const price = Number(d.price);
+  const ticket = mainTicket(d.pricing);
+  const price = ticket ? Number(ticket.amount) : 0;
   const seats = Number(d.maxG);
-  const gross = price * seats;
+  // A flat ticket is one price for the whole group; the others are per guest.
+  const flat = ticket?.unit === "per_booking";
+  const gross = flat ? price : price * seats;
   const commission = Math.round(gross * COMMISSION_RATE);
   return {
-    line: price && seats ? `${seats} guests at ${formatNaira(price)} = ${formatNaira(gross)}` : "Fill in a group size and a price",
+    line: !price ? "Add a ticket price" : flat ? `${formatNaira(price)} for the group` : seats ? `${seats} guests at ${formatNaira(price)} = ${formatNaira(gross)}` : "Fill in a group size",
     gross: formatNaira(gross),
     commission: formatNaira(commission),
     net: formatNaira(gross - commission),
     perSeat: formatNaira(Math.round(price * (1 - COMMISSION_RATE))),
+    ticket: ticket ? `${ticket.label.trim()}, ${unitText(ticket.unit)}` : "",
   };
 }
 

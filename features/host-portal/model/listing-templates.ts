@@ -1,6 +1,10 @@
 import type { ExampleListing } from "./home-copy.types";
 import { blankDraft } from "./listing-draft";
 import type { ListingDraft } from "./listing-draft.types";
+import { blankTicket } from "./listing-pricing";
+import type { DraftPricing } from "./listing-pricing.types";
+
+const adultOnly = (amount: string): DraftPricing => ({ tickets: [blankTicket({ label: "Adult", guest: "adult", amount })], addons: [], discounts: [] });
 
 /** A ready-made listing a new host can start from: the card on Home, and what it fills in. */
 export type ListingTemplate = {
@@ -30,7 +34,7 @@ export const LISTING_TEMPLATES: ListingTemplate[] = [
       dur: "2",
       minG: "2",
       maxG: "8",
-      price: "10000",
+      pricing: adultOnly("10000"),
       refund: "full_refund_until",
       refundHours: "24",
       inc: ["Ten edited photos each, sent within two days", "Posing tips the whole way"],
@@ -61,7 +65,7 @@ export const LISTING_TEMPLATES: ListingTemplate[] = [
       dur: "3",
       minG: "2",
       maxG: "6",
-      price: "12000",
+      pricing: adultOnly("12000"),
       refund: "full_refund_until",
       refundHours: "48",
       inc: ["Everything we buy at the market", "A full meal", "The recipes, written down"],
@@ -93,7 +97,7 @@ export const LISTING_TEMPLATES: ListingTemplate[] = [
       dur: "3",
       minG: "2",
       maxG: "5",
-      price: "18000",
+      pricing: adultOnly("18000"),
       refund: "full_refund_until",
       refundHours: "48",
       inc: ["Life jackets", "Tea and bread on the boat"],

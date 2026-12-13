@@ -34,7 +34,7 @@ const vm = (over: Partial<GuideApplicationViewModel> = {}): GuideApplicationView
 describe("GuideApplicationView", () => {
   it("shows step 1 in the card, with the logo and step count", () => {
     renderWithProviders(<GuideApplicationView {...vm()} />);
-    expect(screen.getByRole("img", { name: "MyJourny" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Myjourny" })).toBeInTheDocument();
     expect(screen.getByText("Step 1 of 2")).toBeInTheDocument();
     expect(screen.getByLabelText("First name")).toBeInTheDocument();
   });

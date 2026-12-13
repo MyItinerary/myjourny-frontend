@@ -1,3 +1,5 @@
+import type { DraftPricing } from "./listing-pricing.types";
+
 /** A place the host picked. No pin when they typed it rather than picking it from the search. */
 export type DraftLocation = { name: string; lat: number | null; lng: number | null };
 
@@ -39,8 +41,8 @@ export type ListingDraft = {
   dur: string;
   minG: string;
   maxG: string;
-  price: string;
-  priv: string;
+  /** Ticket types, add-ons and discounts. */
+  pricing: DraftPricing;
   inc: string[];
   exc: string[];
   bring: string[];
@@ -122,6 +124,8 @@ export type PriceBreakdown = {
   commission: string;
   net: string;
   perSeat: string;
+  /** The ticket the figures are worked from: "Adult, per person". */
+  ticket: string;
 };
 
 export type BookingType = "instant" | "request";
