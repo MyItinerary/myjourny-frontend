@@ -70,7 +70,7 @@ test.describe("host reviews", () => {
       },
     });
 
-    await expect(page.getByRole("navigation", { name: "Host portal" }).getByRole("link", { name: "Reviews" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("navigation", { name: "Guide portal" }).getByRole("link", { name: "Reviews" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("region", { name: "Your rating" })).toContainText("4.5");
     const reviews = page.getByRole("list", { name: "Reviews", exact: true });
     await expect(reviews).toContainText("Chiamaka O.");

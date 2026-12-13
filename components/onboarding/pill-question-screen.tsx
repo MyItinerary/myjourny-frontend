@@ -105,10 +105,10 @@ export function PillQuestionScreen({
     <div className="flex h-dvh flex-col bg-gradient-to-b from-[rgba(244,242,238,0.87)] to-white">
       {/* Figma "Header": 95px, logo left, round close button right. */}
       <header className="flex h-16 shrink-0 items-center justify-between px-4 sm:px-8 lg:h-[95px] lg:px-[160px]">
-        <Link href="/" aria-label="MyJourny home" className="shrink-0">
+        <Link href="/" aria-label="Myjourny home" className="shrink-0">
           <Image
             src="/logo/myjourny-logo.svg"
-            alt="MyJourny"
+            alt="Myjourny"
             width={198}
             height={34}
             priority
