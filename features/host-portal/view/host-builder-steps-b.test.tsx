@@ -136,6 +136,7 @@ describe("group size and price", () => {
     renderWithProviders(<Harness which="price" />);
     expect(screen.getByText("Your earnings from a full group (only you see this)")).toBeInTheDocument();
     expect(screen.queryByText(/Nothing else taken/)).not.toBeInTheDocument();
+    expect(screen.getByText(/less the bank transfer fee/)).toBeInTheDocument();
   });
 
   it("lets the host add a second ticket, an add-on and a group discount", async () => {

@@ -138,7 +138,7 @@ export function StepPrice({ vm }: Props) {
           <div className="flex justify-between border-t border-[#E9E1D2] pt-2 font-medium"><dt>You keep</dt><dd className="text-[#F5032D]">{derived.price.net}</dd></div>
         </dl>
         <p className="mt-3 text-xs leading-[1.55] text-[#6F6B72]">
-          That is {derived.price.perSeat} per seat, in your bank within 24 hours of the walk finishing. No listing fee.
+          That is {derived.price.perSeat} per seat, in your bank within 24 hours of the walk finishing, less the bank transfer fee. No listing fee.
         </p>
       </div>
       <p className="mt-6 rounded-[14px] bg-[#FAF9F7] p-4 text-[13px] leading-[1.6] text-[#6F6B72] shadow-[inset_0_0_0_1px_#E9E1D2]">
