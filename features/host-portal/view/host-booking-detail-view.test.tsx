@@ -162,7 +162,7 @@ describe("BookingDetailView", () => {
   });
 
   it("asks why before cancelling, says what happens to the money, and can back out", async () => {
-    const note = "MyJourny refunds Amaka Eze in full and lets them know. You won't be paid for this booking.";
+    const note = "Myjourny refunds Amaka Eze in full and lets them know. You won't be paid for this booking.";
     const props = vm(
       { canCancel: true, chip: "Live", cancel: { reason: "Boat repairs", canConfirm: true, note } },
       { tab: "Upcoming", isRequest: false, status: "Confirmed" },

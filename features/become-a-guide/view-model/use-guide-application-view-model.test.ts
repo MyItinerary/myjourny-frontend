@@ -100,7 +100,7 @@ describe("useGuideApplicationViewModel", () => {
 
     act(() => result.current.setField("dateOfBirth", `01/01/${new Date().getFullYear() - 17}`));
     await next(result);
-    expect(result.current.errors.dateOfBirth).toBe("You need to be at least 18 to host on MyJourny");
+    expect(result.current.errors.dateOfBirth).toBe("You need to be at least 18 to guide on Myjourny");
   });
 
   it("ticks password rules as they're met, and clears a field's mistake once it changes", async () => {
@@ -199,7 +199,7 @@ describe("useGuideApplicationViewModel", () => {
 
   it("offers to log in when the email already has an account, keeping the form but not the password", async () => {
     server.use(
-      http.post(apiUrl("/auth/register/guide"), () => HttpResponse.json({ detail: "This email is already registered with MyJourny." }, { status: 409 })),
+      http.post(apiUrl("/auth/register/guide"), () => HttpResponse.json({ detail: "This email is already registered with Myjourny." }, { status: 409 })),
     );
     const { result } = renderHookWithProviders(() => useGuideApplicationViewModel());
     await fillStep1(result);

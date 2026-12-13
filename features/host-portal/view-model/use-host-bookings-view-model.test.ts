@@ -300,7 +300,7 @@ describe("completing and cancelling real bookings", () => {
     expect(sent).toEqual({ status: "completed" });
   });
 
-  it("cancels a paid booking with a reason and says MyJourny refunds the guest", async () => {
+  it("cancels a paid booking with a reason and says Myjourny refunds the guest", async () => {
     serve({ requested_datetime: hoursFromNow(48) });
     let sent: unknown = null;
     server.use(
@@ -315,7 +315,7 @@ describe("completing and cancelling real bookings", () => {
     act(() => result.current.onCancelReason("  The boat is being repaired  "));
     expect(result.current.detail!.cancel!.canConfirm).toBe(true);
     act(() => result.current.onConfirmCancel());
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cancelled. MyJourny will refund Amaka Eze in full and let them know."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cancelled. Myjourny will refund Amaka Eze in full and let them know."));
     expect(sent).toEqual({ reason: "The boat is being repaired" });
     expect(result.current.detail!.cancel).toBeNull();
   });

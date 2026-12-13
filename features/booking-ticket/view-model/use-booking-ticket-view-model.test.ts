@@ -14,7 +14,7 @@ describe("useBookingTicketViewModel", () => {
 
   it("explains a no-show and where to go if it's wrong", () => {
     const { result } = renderHook(() => useBookingTicketViewModel({ id: ID, no_show_at: "2026-12-10T09:00:00" }));
-    expect(result.current.note).toMatch(/contact MyJourny support/);
+    expect(result.current.note).toMatch(/contact Myjourny support/);
   });
 
   it("shows nothing before the booking loads", () => {

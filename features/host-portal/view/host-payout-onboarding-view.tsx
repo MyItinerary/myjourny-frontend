@@ -21,7 +21,7 @@ export function HostPayoutOnboardingView({ vm }: { vm: HostPayoutOnboardingViewM
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#FCFCFC] px-5 py-12">
       <section className="w-full max-w-[520px] rounded-3xl bg-white p-7 shadow-[inset_0_0_0_1px_#E7E7E7] sm:p-9">
-        <p className="text-[12px] font-medium uppercase tracking-[0.12em] text-[#6F6B72]">MyJourny payouts</p>
+        <p className="text-[12px] font-medium uppercase tracking-[0.12em] text-[#6F6B72]">Myjourny payouts</p>
         <h1 className="mt-3 font-heading text-2xl font-extrabold text-[#333134]">Stripe account status</h1>
         <p className="mt-2 text-sm leading-[1.6] text-[#6F6B72]">{STATUS[vm.status]}</p>
 
