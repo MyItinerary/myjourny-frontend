@@ -276,8 +276,23 @@ describe("meetingLandmark", () => {
     expect(meetingLandmark({ ...base, meeting_landmark: " The blue gate ", meeting_photo_url: "https://img/gate.jpg" })).toEqual({
       text: "The blue gate",
       photoUrl: "https://img/gate.jpg",
+      stops: [],
     });
     expect(meetingLandmark({ ...base, meeting_photo_url: "https://img/gate.jpg" })).toBeNull();
+  });
+
+  it("leads with the main meeting point and lists every place when there are several", () => {
+    const locations = [{ name: "Tafawa Balewa Square", latitude: 6.45, longitude: 3.39 }, { name: " Jankara Market " }, { name: " " }];
+    expect(meetingLandmark({ ...base, meeting_landmark: "Tafawa Balewa Square, Jankara Market", locations })).toEqual({
+      text: "Tafawa Balewa Square",
+      photoUrl: null,
+      stops: ["Tafawa Balewa Square", "Jankara Market"],
+    });
+  });
+
+  it("lists no places for one location, and falls back to it with no landmark", () => {
+    expect(meetingLandmark({ ...base, meeting_landmark: "The blue gate", locations: [{ name: "The blue gate" }] })?.stops).toEqual([]);
+    expect(meetingLandmark({ ...base, locations: [{ name: "The blue gate" }] })).toEqual({ text: "The blue gate", photoUrl: null, stops: [] });
   });
 });
 

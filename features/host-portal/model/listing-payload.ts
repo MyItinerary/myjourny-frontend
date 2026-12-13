@@ -1,8 +1,9 @@
 import type { Category } from "@/lib/queries/categories";
 
-import type { GuideExperience } from "./guide-listings.types";
+import type { ExperienceLocationDto, GuideExperience } from "./guide-listings.types";
 import { ACCESS_OPTIONS, AGE_POLICIES, blankDraft, FITNESS_LEVELS, isChoice, mainPin, needsAge, REFUND_POLICIES } from "./listing-draft";
 import type { ListingDraft } from "./listing-draft.types";
+import { locationsFromExperience, locationsPayload } from "./listing-locations";
 
 /** What itin's `POST /experiences/` and `PUT /experiences/{id}` take from the builder. */
 export type ExperiencePayload = {
@@ -33,6 +34,8 @@ export type ExperiencePayload = {
   meeting_landmark: string | null;
   meeting_instructions: string | null;
   meeting_photo_url: string | null;
+  /** Every place the experience goes, main meeting point first. */
+  locations: ExperienceLocationDto[];
   whats_included: string[];
   whats_not_included: string[];
   what_to_bring_items: string[];
@@ -116,6 +119,7 @@ export function toExperiencePayload(d: ListingDraft, tree: Category[], today: st
   const age = isChoice(AGE_POLICIES, d.agePolicy) ? d.agePolicy : null;
   // A draft with no refund setting follows our policy: a full refund up to 24 hours before.
   const refund = d.refund === "custom" || isChoice(REFUND_POLICIES, d.refund) ? d.refund : "full_refund_until";
+  const locations = locationsPayload(d.locations);
   return {
     title: d.title.trim(),
     status: "ACTIVE",
@@ -141,10 +145,11 @@ export function toExperiencePayload(d: ListingDraft, tree: Category[], today: st
     start_times: once || recurring ? slots : null,
     cover_image_url: photos[0] ?? null,
     images: photos,
-    // itin keeps one line for this: every location, by name.
-    meeting_landmark: text(d.locations.map((l) => l.name).join(", "), 120),
+    // The one line older apps (and Helm) read: every location, by name, main meeting point first.
+    meeting_landmark: text(locations.map((l) => l.name).join(", "), 120),
     meeting_instructions: text(d.cue, 1000),
     meeting_photo_url: text(d.meetPhoto),
+    locations,
     whats_included: lines(d.inc, 10),
     whats_not_included: lines(d.exc, 10),
     what_to_bring_items: lines(d.bring, 15),
@@ -227,7 +232,7 @@ export function draftFromExperience(exp: GuideExperience, tree: Category[], pric
     currency: exp.currency ?? "NGN",
     city: exp.city ?? "Lagos",
     area: exp.area ?? "",
-    locations: exp.meeting_landmark ? [{ name: exp.meeting_landmark, lat: exp.latitude ?? null, lng: exp.longitude ?? null }] : [],
+    locations: locationsFromExperience(exp),
     cue: exp.meeting_instructions ?? "",
     meetPhoto: exp.meeting_photo_url ?? "",
     whenType,

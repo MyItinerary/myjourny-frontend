@@ -16,6 +16,8 @@ const place = (over: Partial<Place> = {}): Place => ({
   results: [],
   noMatch: false,
   selected: [],
+  full: false,
+  maxLocations: 10,
   suggestions: [],
   needsPin: false,
   onQuery: vi.fn(),
@@ -27,20 +29,17 @@ const place = (over: Partial<Place> = {}): Place => ({
 });
 
 describe("LocationPicker", () => {
-  it("lists search results with a checkbox each, and picks one without closing", async () => {
+  it("lists search results with a checkbox each, marking the ones already picked", async () => {
     const onToggle = vi.fn();
-    const onClose = vi.fn();
     const result = { name: "Freedom Park", area: "Lagos Island", lat: 6.45, lng: 3.39, picked: true };
-    render(<LocationPicker place={place({ query: "free", open: true, results: [result, { ...result, name: "Freedom Square", picked: false }], onToggle, onClose })} />);
+    render(<LocationPicker place={place({ query: "free", open: true, results: [result, { ...result, name: "Freedom Square", picked: false }], onToggle })} />);
 
     const list = screen.getByRole("listbox", { name: "Search results" });
-    expect(list).toHaveAttribute("aria-multiselectable", "true");
     expect(within(list).getByRole("option", { name: /Freedom Park/ })).toHaveAttribute("aria-selected", "true");
     expect(within(list).getByRole("option", { name: /Freedom Square/ })).toHaveAttribute("aria-selected", "false");
 
     await userEvent.click(within(list).getByRole("option", { name: /Freedom Square/ }));
     expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ name: "Freedom Square" }));
-    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("closes the results when focus leaves the search, not when it moves into the list", () => {
@@ -56,13 +55,18 @@ describe("LocationPicker", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("shows the locations picked as chips with a close button, and the suggestions below", async () => {
+  it("numbers the locations picked, main meeting point first, with remove and make-main buttons, and the suggestions below", async () => {
     const onRemove = vi.fn();
+    const onMakeMain = vi.fn();
     const onPick = vi.fn();
     render(
       <LocationPicker
         place={place({
-          selected: [{ key: "a", name: "Lekki Phase 1", pinned: true, onRemove }, { key: "b", name: "the old fig tree", pinned: false, onRemove: vi.fn() }],
+          selected: [
+            { key: "a", number: 1, name: "Lekki Phase 1", pinned: true, main: true, onRemove, onMakeMain: null },
+            { key: "b", number: 2, name: "the old fig tree", pinned: false, main: false, onRemove: vi.fn(), onMakeMain: null },
+            { key: "c", number: 3, name: "Freedom Park", pinned: true, main: false, onRemove: vi.fn(), onMakeMain },
+          ],
           suggestions: [{ key: "Abeokuta", name: "Abeokuta", onPick }],
           needsPin: false,
         })}
@@ -70,14 +74,29 @@ describe("LocationPicker", () => {
     );
 
     const yours = screen.getByRole("list", { name: "Your locations" });
-    expect(within(yours).getAllByRole("listitem")[0]).toHaveClass("bg-[#F4F2EE]");
-    expect(within(yours).getByText("not on the map")).toBeInTheDocument();
+    expect(yours.tagName).toBe("OL");
+    const rows = within(yours).getAllByRole("listitem");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      expect.stringMatching(/^1Lekki Phase 1Main meeting point/),
+      expect.stringMatching(/^2the old fig treenot on the map/),
+      expect.stringMatching(/^3Freedom ParkMake main/),
+    ]);
+    expect(within(rows[0]).queryByRole("button", { name: /Make .* the main meeting point/ })).not.toBeInTheDocument();
+    await userEvent.click(within(yours).getByRole("button", { name: "Make Freedom Park the main meeting point" }));
+    expect(onMakeMain).toHaveBeenCalled();
     await userEvent.click(within(yours).getByRole("button", { name: "Remove Lekki Phase 1" }));
     expect(onRemove).toHaveBeenCalled();
 
     expect(screen.getByText("Suggestions")).toBeInTheDocument();
     await userEvent.click(within(screen.getByRole("group", { name: "Suggestions" })).getByRole("button", { name: "Abeokuta" }));
     expect(onPick).toHaveBeenCalled();
+  });
+
+  it("stops the search and the suggestions once a listing has as many places as it can take", () => {
+    render(<LocationPicker place={place({ full: true, suggestions: [{ key: "Abeokuta", name: "Abeokuta", onPick: vi.fn() }] })} />);
+    expect(screen.getByLabelText("Locations")).toBeDisabled();
+    expect(screen.getByText(/You've added 10 places, the most a listing can have/)).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Suggestions" })).not.toBeInTheDocument();
   });
 
   it("offers to use what was typed when nothing matches", async () => {

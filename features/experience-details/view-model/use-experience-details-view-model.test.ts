@@ -48,7 +48,7 @@ describe("useExperienceDetailsViewModel", () => {
     );
     expect(result.current.fit.map((item) => item.value)).toEqual(["Easy"]);
     expect(result.current.lists.map((section) => section.title)).toEqual(["Highlights"]);
-    expect(result.current.landmark).toEqual({ text: "The blue gate", photoUrl: null });
+    expect(result.current.landmark).toEqual({ text: "The blue gate", photoUrl: null, stops: [] });
     expect(result.current.description.paragraphs).toEqual(["One.", "Two."]);
     expect(result.current.description.long).toBe(false);
   });

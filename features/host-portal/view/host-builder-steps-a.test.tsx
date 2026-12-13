@@ -56,19 +56,28 @@ describe("category and tags", () => {
 });
 
 describe("where you meet", () => {
-  it("picks several search results from the dropdown, keeping it open, and shows them as chips", async () => {
+  it("picks a search result, clears and closes the search, and lists the places picked by number", async () => {
     renderWithProviders(<Harness which="where" />);
     await userEvent.type(screen.getByLabelText("Locations"), "freedom");
     const list = await screen.findByRole("listbox", { name: "Search results" });
     await userEvent.click(within(list).getByRole("option", { name: /Freedom Park/ }));
 
-    expect(within(screen.getByRole("listbox", { name: "Search results" })).getByRole("option", { name: /Freedom Park/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("listbox", { name: "Search results" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Locations")).toHaveValue("");
     const yours = screen.getByRole("list", { name: "Your locations" });
-    expect(within(yours).getByText("Freedom Park")).toBeInTheDocument();
-    expect(screen.getByLabelText("Locations")).toHaveValue("freedom");
+    expect(within(yours).getByRole("listitem")).toHaveTextContent(/^1Freedom ParkMain meeting point/);
     expect(screen.queryByText(/Guests will be sent to/)).not.toBeInTheDocument();
 
-    await userEvent.click(within(yours).getByRole("button", { name: "Remove Freedom Park" }));
+    await userEvent.click(within(screen.getByRole("group", { name: "Suggestions" })).getByRole("button", { name: "Lekki Phase 1" }));
+    expect(within(screen.getByRole("list", { name: "Your locations" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      expect.stringMatching(/^1Freedom ParkMain meeting point/),
+      expect.stringMatching(/^2Lekki Phase 1Make main/),
+    ]);
+    await userEvent.click(screen.getByRole("button", { name: "Make Lekki Phase 1 the main meeting point" }));
+    expect(within(screen.getByRole("list", { name: "Your locations" })).getAllByRole("listitem")[0]).toHaveTextContent(/^1Lekki Phase 1Main meeting point/);
+
+    await userEvent.click(screen.getByRole("button", { name: "Remove Freedom Park" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove Lekki Phase 1" }));
     expect(screen.queryByRole("list", { name: "Your locations" })).not.toBeInTheDocument();
   });
 

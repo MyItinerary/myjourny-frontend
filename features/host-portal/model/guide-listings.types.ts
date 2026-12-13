@@ -35,6 +35,8 @@ export type GuideExperience = {
   whats_not_included?: string[] | null;
   meeting_instructions?: string | null;
   meeting_landmark?: string | null;
+  /** Every place the experience goes, main meeting point first (itin#156). Older listings have none. */
+  locations?: ExperienceLocationDto[] | null;
   fitness_level?: string | null;
   age_policy?: string | null;
   min_age?: number | null;
@@ -75,3 +77,12 @@ export type GuideBulkResult = {
 
 /** Interest category slug -> its name, for the Category column. */
 export type CategoryNames = Record<string, string>;
+
+/** One place an experience goes, as itin stores it. */
+export type ExperienceLocationDto = {
+  name: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  city?: string | null;
+  area?: string | null;
+};
