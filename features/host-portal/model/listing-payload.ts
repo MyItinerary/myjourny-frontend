@@ -1,7 +1,7 @@
 import type { Category } from "@/lib/queries/categories";
 
 import type { GuideExperience } from "./guide-listings.types";
-import { ACCESS_OPTIONS, AGE_POLICIES, blankDraft, FITNESS_LEVELS, isChoice, mainPin, needsAge, REFUND_POLICIES } from "./listing-draft";
+import { ACCESS_OPTIONS, AGE_POLICIES, blankDraft, cancelHoursOf, FITNESS_LEVELS, isChoice, mainPin, needsAge, REFUND_POLICIES } from "./listing-draft";
 import type { ListingDraft } from "./listing-draft.types";
 import { locationsFromExperience, locationsPayload } from "./listing-locations";
 import { pricingFromApi } from "./listing-pricing";
@@ -164,7 +164,8 @@ export function toExperiencePayload(d: ListingDraft, tree: Category[], today: st
     pickup_available: d.pickup && Boolean(d.pickupNote.trim()),
     pickup_note: d.pickup ? text(d.pickupNote, 100) : null,
     refund_policy: refund,
-    free_cancellation_hours: refund === "full_refund_until" ? (number(d.refundHours) ?? 24) : null,
+    // Never under 24 hours: that is the shortest notice we let a guide set.
+    free_cancellation_hours: cancelHoursOf({ refund, refundHours: d.refundHours }),
     area: text(d.area, 120),
     tags: d.tags.slice(0, 12),
     swim_requirement: text(d.swim, 100),

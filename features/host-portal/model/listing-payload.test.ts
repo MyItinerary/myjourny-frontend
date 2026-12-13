@@ -341,6 +341,12 @@ describe("country, currency and a custom cancellation policy", () => {
     expect(d).toMatchObject({ country: "South Africa", currency: "ZAR" });
   });
 
+  it("never saves less than 24 hours of notice", () => {
+    expect(toExperiencePayload(draft({ refundHours: "6" }), TREE, "2026-12-01")).toMatchObject({ free_cancellation_hours: 24 });
+    expect(toExperiencePayload(draft({ refundHours: "" }), TREE, "2026-12-01")).toMatchObject({ free_cancellation_hours: 24 });
+    expect(toExperiencePayload(draft({ refundHours: "72" }), TREE, "2026-12-01")).toMatchObject({ free_cancellation_hours: 72 });
+  });
+
   it("keeps the custom policy Helm set instead of turning it into a 24 hour full refund", () => {
     const exp = { id: "e4", status: "ACTIVE" as const, title: "Dinner", refund_policy: "custom", free_cancellation_hours: null };
     const d = draftFromExperience(exp, [], NO_PRICING);

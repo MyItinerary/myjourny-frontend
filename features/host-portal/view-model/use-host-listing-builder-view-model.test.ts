@@ -90,13 +90,59 @@ describe("the step navigator", () => {
 });
 
 describe("how guests book", () => {
-  it("asks no cancellation terms: a new draft follows our 24-hour policy", () => {
+  it("asks no cancellation terms on this step: a new draft follows our 24-hour policy", () => {
     const { result } = render();
     expect(result.current.booking).not.toHaveProperty("tiers");
     expect(result.current.draft).toMatchObject({ refund: "full_refund_until", refundHours: "24" });
     expect(result.current.steps[9].done).toBe(false);
     act(() => result.current.booking.onType("request"));
     expect(result.current.steps[9].done).toBe(true);
+  });
+});
+
+describe("if a guest cancels", () => {
+  const picked = (r: ReturnType<typeof useHostListingBuilderViewModel>) => r.cancellation.notices.filter((n) => n.selected).map((n) => n.hours);
+
+  it("offers 24 hours or longer, with our 24 hours picked on a new draft", () => {
+    const { result } = render();
+    expect(result.current.cancellation.notices.map((n) => n.hours)).toEqual([24, 48, 72, 168]);
+    expect(picked(result.current)).toEqual([24]);
+    expect(result.current.cancellation.teamNote).toBeNull();
+  });
+
+  it("saves the notice the guide picks", () => {
+    const { result } = render();
+    act(() => result.current.cancellation.notices[3].onPick());
+    expect(result.current.draft).toMatchObject({ refund: "full_refund_until", refundHours: "168" });
+    expect(picked(result.current)).toEqual([168]);
+  });
+
+  it("shows a longer notice the listing already has, and treats a shorter one as 24 hours", () => {
+    const { result } = render();
+    act(() => result.current.onField("refundHours", "96"));
+    expect(result.current.cancellation.notices.map((n) => n.hours)).toEqual([24, 48, 72, 96, 168]);
+    expect(picked(result.current)).toEqual([96]);
+    act(() => result.current.onField("refundHours", "6"));
+    expect(picked(result.current)).toEqual([24]);
+  });
+
+  it("shows our 24 hours as picked for a listing with no refund policy saved, since saving it sets 24 hours", () => {
+    const { result } = render();
+    act(() => result.current.onField("refund", ""));
+    expect(picked(result.current)).toEqual([24]);
+    expect(result.current.cancellation.teamNote).toBeNull();
+  });
+
+  it("says when our team set the policy, picks nothing, and lets a pick replace it", () => {
+    const { result } = render();
+    act(() => result.current.onField("refund", "custom"));
+    expect(result.current.cancellation.teamNote).toMatch(/policy our team set/);
+    expect(picked(result.current)).toEqual([]);
+    act(() => result.current.onField("refund", "non_refundable"));
+    expect(result.current.cancellation.teamNote).toMatch(/set to no refunds/);
+    act(() => result.current.cancellation.notices[1].onPick());
+    expect(result.current.draft).toMatchObject({ refund: "full_refund_until", refundHours: "48" });
+    expect(result.current.cancellation.teamNote).toBeNull();
   });
 
   it("breaks down each step for the review, with a way back to edit it", () => {
