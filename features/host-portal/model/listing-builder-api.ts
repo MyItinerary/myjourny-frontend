@@ -5,7 +5,9 @@ import { type Category, useInterestCategories } from "@/lib/queries/categories";
 
 import type { GuideExperience } from "./guide-listings.types";
 import type { PlaceResult } from "./listing-draft.types";
-import type { ExperiencePayload, ListingPrices } from "./listing-payload";
+import type { ExperiencePayload } from "./listing-payload";
+import { planPricingChanges, toNewPricing } from "./listing-pricing";
+import type { ApiPricing, DraftPricing } from "./listing-pricing.types";
 
 /** The interest categories with their subcategories, for the builder's
  * pickers. `ready` once the request has finished, either way. */
@@ -72,62 +74,50 @@ export async function uploadPhoto(file: File): Promise<string> {
   return ((await response.json()) as { secure_url: string }).secure_url;
 }
 
-type Ticket = { id: string; amount: string | number; pricing_unit?: string };
-type Pricing = { prices: Ticket[] };
-
-const PRIVATE = "per_booking";
-const adultTicket = (prices: Ticket[]) => prices.find((t) => t.pricing_unit !== PRIVATE);
-const privateTicket = (prices: Ticket[]) => prices.find((t) => t.pricing_unit === PRIVATE);
-const amountOf = (ticket: Ticket | undefined) => (ticket ? Number(ticket.amount) : null);
-
-/** The listing and its ticket prices, for editing. */
-export async function fetchListingForEdit(id: string): Promise<{ experience: GuideExperience; prices: ListingPrices }> {
+/** The listing and its pricing, for editing. */
+export async function fetchListingForEdit(id: string): Promise<{ experience: GuideExperience; pricing: ApiPricing }> {
   const [{ data: experience }, { data: pricing }] = await Promise.all([
     apiClient.get<GuideExperience>(`/guide/experiences/${id}`),
-    apiClient.get<Pricing>(`/experiences/${id}/pricing`),
+    apiClient.get<ApiPricing>(`/experiences/${id}/pricing`),
   ]);
-  return {
-    experience,
-    prices: { price: amountOf(adultTicket(pricing.prices)), privatePrice: amountOf(privateTicket(pricing.prices)) },
-  };
+  return { experience, pricing };
 }
 
-const newTickets = (price: number, privatePrice: number | null) => [
-  { label: "Adult", amount: price, pricing_unit: "per_person" },
-  ...(privatePrice ? [{ label: "Private group", amount: privatePrice, pricing_unit: PRIVATE }] : []),
-];
-
-/** An experience sells an "Adult" ticket per person and, if the host set one,
- * a "Private group" ticket per booking. `PUT /experiences/{id}` takes no
- * prices, so editing changes the tickets directly. A cleared private price
- * archives its ticket, since past bookings still point at it. */
-async function savePrices(id: string, price: number, privatePrice: number | null) {
-  const { data } = await apiClient.get<Pricing>(`/experiences/${id}/pricing`);
-  const adult = adultTicket(data.prices);
-  if (!adult) await apiClient.post(`/experiences/${id}/prices`, newTickets(price, null)[0]);
-  else if (Number(adult.amount) !== price) await apiClient.patch(`/experiences/${id}/prices/${adult.id}`, { amount: price });
-
-  const group = privateTicket(data.prices);
-  if (privatePrice && !group) await apiClient.post(`/experiences/${id}/prices`, newTickets(price, privatePrice)[1]);
-  else if (privatePrice && group && Number(group.amount) !== privatePrice)
-    await apiClient.patch(`/experiences/${id}/prices/${group.id}`, { amount: privatePrice });
-  else if (!privatePrice && group) await apiClient.patch(`/experiences/${id}/prices/${group.id}`, { is_active: false });
+/** Brings a saved listing's pricing in line with the draft. `PUT /experiences/{id}` takes no
+ * pricing, so each ticket, add-on and discount is created, changed or removed on its own. One
+ * that bookings still point at can't be deleted, so it is archived instead. */
+async function savePricing(id: string, draft: DraftPricing) {
+  const { data: saved } = await apiClient.get<ApiPricing>(`/experiences/${id}/pricing`);
+  const createdTickets = new Map<string, string>();
+  for (const change of planPricingChanges(draft, saved)) {
+    const base = `/experiences/${id}/${change.part}`;
+    if (change.op === "create") {
+      const body = { ...change.body, ...(change.ticketKey ? { experience_price_id: createdTickets.get(change.ticketKey) ?? draft.tickets.find((t) => t.key === change.ticketKey)?.id } : {}) };
+      const { data } = await apiClient.post<{ id: string }>(base, body);
+      if (change.part === "prices") createdTickets.set(change.key, data.id);
+    } else if (change.op === "update") {
+      await apiClient.patch(`${base}/${change.id}`, change.body);
+    } else {
+      try {
+        await apiClient.delete(`${base}/${change.id}`);
+      } catch (error) {
+        if ((error as { response?: { status?: number } }).response?.status !== 409 || change.part === "price-rules") throw error;
+        await apiClient.patch(`${base}/${change.id}`, { is_active: false });
+      }
+    }
+  }
 }
 
-/** `price` null: no tickets yet (a listing saved for later), so none are made or changed. */
-export type SaveListing = { id: string | null; payload: ExperiencePayload; price: number | null; privatePrice: number | null };
+export type SaveListing = { id: string | null; payload: ExperiencePayload; pricing: DraftPricing };
 
 /** Publishes a new listing, or saves changes to one already in itin. */
 export function useSaveListing() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, payload, price, privatePrice }: SaveListing): Promise<GuideExperience> => {
-      if (!id) {
-        const prices = price === null ? [] : newTickets(price, privatePrice);
-        return (await apiClient.post<GuideExperience>("/experiences/", { ...payload, prices })).data;
-      }
+    mutationFn: async ({ id, payload, pricing }: SaveListing): Promise<GuideExperience> => {
+      if (!id) return (await apiClient.post<GuideExperience>("/experiences/", { ...payload, ...toNewPricing(pricing) })).data;
       const { data } = await apiClient.put<GuideExperience>(`/experiences/${id}`, payload);
-      if (price !== null) await savePrices(id, price, privatePrice);
+      await savePricing(id, pricing);
       return data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["guide", "experiences"] }),

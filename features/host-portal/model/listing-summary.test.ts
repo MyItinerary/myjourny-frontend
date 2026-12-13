@@ -1,3 +1,4 @@
+import { blankAddon, blankDiscount, blankTicket } from "./listing-pricing";
 import { describe, expect, it } from "vitest";
 
 import { blankDraft } from "./listing-draft";
@@ -36,7 +37,7 @@ describe("draftSummary", () => {
       dur: "3",
       minG: "2",
       maxG: "8",
-      price: "10000",
+      pricing: { tickets: [blankTicket({ label: "Adult", amount: "10000", guest: "adult" }), blankTicket({ label: "Private group", amount: "60000", unit: "per_booking" })], addons: [blankAddon({ label: "Lunch", amount: "3000" })], discounts: [blankDiscount({ kind: "group", minGuests: "4", percentOff: "10" })] },
       inc: ["Photos", ""],
       fitness: "easy",
       agePolicy: "minimum_age",
@@ -59,8 +60,9 @@ describe("draftSummary", () => {
     ]);
     expect(s[5]).toEqual([
       { label: "Guests", value: "2 to 8" },
-      { label: "Price per person", value: "₦10,000" },
-      { label: "Private group", value: "No" },
+      { label: "Tickets", value: "Adult ₦10,000 per person, Private group ₦60,000 per group" },
+      { label: "Add-ons", value: "Lunch ₦3,000" },
+      { label: "Discounts", value: "1 set" },
     ]);
     expect(s[6]).toContainEqual({ label: "Included", value: "Photos" });
     expect(s[7]).toContainEqual({ label: "Who can come", value: "From a set age: 12" });

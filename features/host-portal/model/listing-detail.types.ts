@@ -30,6 +30,8 @@ export type ListingDetail = {
   /** A full group, for "what one full group pays you". */
   guests: number;
   price: number;
+  /** "per_booking" when the cheapest ticket is one flat price for the group. */
+  priceUnit?: string;
   payNote: string;
   cadence: string;
   stats: { label: string; value: string; note: string }[];

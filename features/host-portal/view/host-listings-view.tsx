@@ -155,7 +155,10 @@ function Table({ vm }: { vm: HostListingsViewModel }) {
                 {row.listing.status}
               </span>
             </span>
-            <span className={cn(COL_WIDTH.price, "text-[13px] text-[#333134]")}>{row.price}</span>
+            <span className={cn(COL_WIDTH.price, "text-[13px] text-[#333134]")}>
+              {row.price}
+              {row.priceUnit && <span className="block text-[11px] text-[#A09DA3]">{row.priceUnit}</span>}
+            </span>
             <span className={cn(COL_WIDTH.next, "text-[12.5px] text-[#6F6B72]")}>{row.listing.next}</span>
             <span className={cn(COL_WIDTH.bookings, "text-[13px] text-[#333134]")}>{row.listing.bookings}</span>
             <span className={cn(COL_WIDTH.rating, "text-[13px] text-[#6F6B72]")}>{row.listing.rating}</span>

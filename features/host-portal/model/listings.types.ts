@@ -9,8 +9,10 @@ export type HostListing = {
   cat: string;
   subcat: string;
   status: ListingStatus;
-  /** Naira per guest. */
+  /** The cheapest ticket, in naira. */
   price: number;
+  /** How it is charged: "per person", "per group", or empty when not known. */
+  priceUnit?: string;
   /** "Sat 20 Sept", "Not set", "Paused". Sorted as text, as drawn. */
   next: string;
   /** "6 of 8", "0", "11 total", "2 upcoming" */

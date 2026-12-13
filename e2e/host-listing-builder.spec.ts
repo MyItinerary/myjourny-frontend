@@ -57,7 +57,7 @@ async function openBuilder(page: Page, overrides: Handlers) {
     "GET /categories": (r) =>
       r.fulfill({ json: [{ id: 1, parent_id: null, slug: "nature-outdoors", text: "Nature & outdoors", category_type: "interest", is_active: true, children: [] }] }),
     [`GET /guide/experiences/${ID}`]: (r) => r.fulfill({ json: KAYAK }),
-    [`GET /experiences/${ID}/pricing`]: (r) => r.fulfill({ json: { currency: "NGN", prices: [{ id: "p1", amount: "15000.00" }], addons: [], rules: [] } }),
+    [`GET /experiences/${ID}/pricing`]: (r) => r.fulfill({ json: { currency: "NGN", prices: [{ id: "p1", label: "Adult", amount: "15000.00", pricing_unit: "per_person", guest_type: "adult" }], addons: [], rules: [] } }),
     ...overrides,
   });
   await page.goto(`/host/dashboard/listings/new?id=${ID}`);
@@ -104,7 +104,7 @@ test.describe("the experience builder", () => {
     await page.getByPlaceholder("Lagos Island Photowalk").fill("Sunrise lagoon kayak and breakfast");
 
     await page.getByRole("button", { name: /Group size and price/ }).first().click();
-    await page.getByLabel(/^Price per person/).fill("18000");
+    await page.getByLabel("Ticket 1 price").fill("18000");
 
     // The safety declaration is asked again each time; itin doesn't keep it.
     await page.getByRole("button", { name: /Requirements and safety/ }).first().click();
@@ -127,7 +127,7 @@ test.describe("the experience builder", () => {
       latitude: 6.44,
       cover_image_url: PHOTO(1),
     });
-    expect(repriced).toEqual({ amount: 18000 });
+    expect(repriced).toEqual({ label: "Adult", amount: 18000, pricing_unit: "per_person", guest_type: "adult" });
   });
 
   test("a guide still in review can build an experience but not publish it", async ({ page }) => {
