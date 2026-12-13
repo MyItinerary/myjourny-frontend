@@ -1,7 +1,9 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { apiUrl } from "@/test/msw/handlers";
 import { builderHandlers } from "@/test/msw/host-builder";
 import { server } from "@/test/msw/server";
 import { renderWithProviders } from "@/test/utils/render";
@@ -50,7 +52,7 @@ const seedComplete = () =>
     agePolicy: "all_ages",
     access: "not_suitable",
     safetyAgreed: true,
-    photos: ["1", "2", "3", "4"].map((n) => `https://res.cloudinary.com/demo/${n}.jpg`),
+    photos: ["1", "2", "3", "4", "5"].map((n) => `https://res.cloudinary.com/demo/${n}.jpg`),
     photoRightsAgreed: true,
   });
 
@@ -59,7 +61,7 @@ describe("the experience builder", () => {
     renderWithProviders(<Builder />);
     expect(screen.getByLabelText(/^Title/)).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "The basics" })).not.toBeInTheDocument();
-    expect(screen.getByText("0 of 8 sections done")).toBeInTheDocument();
+    expect(screen.getByText("0 of 11 sections done")).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText(/^Title/), "Island Walk");
     expect(screen.queryByRole("complementary", { name: "What the guest sees" })).not.toBeInTheDocument();
@@ -89,7 +91,7 @@ describe("the experience builder", () => {
 
     await userEvent.type(screen.getByLabelText(/^Long description/), "Too short");
     expect(screen.getByText("Write at least 100 words. 98 to go.")).toBeInTheDocument();
-    expect(screen.getByText("2 of 1,000 words")).toBeInTheDocument();
+    expect(screen.getByText("2 of 500 words")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
   });
 
@@ -128,12 +130,14 @@ describe("the experience builder", () => {
     expect(screen.getByRole("heading", { name: "Location" })).toBeInTheDocument();
   });
 
-  it("saves and leaves", async () => {
+  it("saves to Experiences and leaves", async () => {
+    server.use(http.post(apiUrl("/experiences/"), () => HttpResponse.json({ id: "e1", status: "INACTIVE", title: "Island Walk" }, { status: 201 })));
     renderWithProviders(<Builder />);
+    await userEvent.type(screen.getByLabelText(/^Title/), "Island Walk");
     const save = screen.getByRole("button", { name: "Save and exit" });
     expect(save).toHaveClass("shadow-[inset_0_0_0_1px_#E7E7E7]");
     await userEvent.click(save);
-    expect(nav.push).toHaveBeenCalledWith("/host/dashboard/listings");
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith("/host/dashboard/listings"));
   });
 });
 

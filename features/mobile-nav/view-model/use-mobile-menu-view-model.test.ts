@@ -49,6 +49,13 @@ describe("useMobileMenuViewModel", () => {
     expect(result.current.auth.label).toBe("Logout");
   });
 
+  it("uses the new menu art and leaves Help center out for now", () => {
+    const { result } = renderHookWithProviders(() => useMobileMenuViewModel({ onClose: vi.fn() }));
+
+    expect(result.current.links.find((l) => l.id === "my-experiences")?.icon).toBe("/icons/nav/my-experiences.png");
+    expect(result.current.links.map((l) => l.id)).not.toContain("help");
+  });
+
   it("gives hosts the hosting switch instead of the guide invite", () => {
     session.user = { email: "ada@example.com" };
     for (const signup_type of ["guide", "both"]) {

@@ -7,12 +7,12 @@ import type { ListingDraft } from "./listing-draft.types";
 /** What itin's `POST /experiences/` and `PUT /experiences/{id}` take from the builder. */
 export type ExperiencePayload = {
   title: string;
-  status: "ACTIVE";
+  status: "ACTIVE" | "INACTIVE" | "DRAFT";
   headline: string | null;
   description: string | null;
   city: string | null;
   country: string;
-  currency: "NGN";
+  currency: string;
   latitude: number | null;
   longitude: number | null;
   duration_minutes: number | null;
@@ -42,6 +42,9 @@ export type ExperiencePayload = {
   accessibility: string | null;
   accessibility_note: string | null;
   weather_dependent: boolean;
+  languages: string[];
+  pickup_available: boolean;
+  pickup_note: string | null;
   refund_policy: string | null;
   free_cancellation_hours: number | null;
   area: string | null;
@@ -112,15 +115,15 @@ export function toExperiencePayload(d: ListingDraft, tree: Category[], today: st
   const hours = number(d.dur);
   const age = isChoice(AGE_POLICIES, d.agePolicy) ? d.agePolicy : null;
   // A draft with no refund setting follows our policy: a full refund up to 24 hours before.
-  const refund = isChoice(REFUND_POLICIES, d.refund) ? d.refund : "full_refund_until";
+  const refund = d.refund === "custom" || isChoice(REFUND_POLICIES, d.refund) ? d.refund : "full_refund_until";
   return {
     title: d.title.trim(),
     status: "ACTIVE",
     headline: text(d.hook),
     description: text(d.desc),
     city: text(d.city),
-    country: "Nigeria",
-    currency: "NGN",
+    country: d.country || "Nigeria",
+    currency: d.currency || "NGN",
     latitude: mainPin(d)?.lat ?? null,
     longitude: mainPin(d)?.lng ?? null,
     duration_minutes: hours ? Math.round(hours * 60) : null,
@@ -151,6 +154,10 @@ export function toExperiencePayload(d: ListingDraft, tree: Category[], today: st
     accessibility: isChoice(ACCESS_OPTIONS, d.access) ? d.access : null,
     accessibility_note: text(d.accessNote, 100),
     weather_dependent: d.weather,
+    languages: d.languages,
+    // itin refuses pickup without a note, so an unfinished draft saves with pickup off.
+    pickup_available: d.pickup && Boolean(d.pickupNote.trim()),
+    pickup_note: d.pickup ? text(d.pickupNote, 100) : null,
     refund_policy: refund,
     free_cancellation_hours: refund === "full_refund_until" ? (number(d.refundHours) ?? 24) : null,
     area: text(d.area, 120),
@@ -161,6 +168,39 @@ export function toExperiencePayload(d: ListingDraft, tree: Category[], today: st
     host_note: text(d.quote, 140),
   };
 }
+
+/** The listing saved for later: not live (INACTIVE, or DRAFT for one itin already keeps as a
+ * draft), and a schedule only once it is whole, since itin refuses half a schedule. Travellers
+ * don't see it until the host publishes it. */
+export function toDraftPayload(d: ListingDraft, tree: Category[], today: string, status: "INACTIVE" | "DRAFT" = "INACTIVE"): ExperiencePayload {
+  const payload: ExperiencePayload = { ...toExperiencePayload(d, tree, today), status };
+  const times = payload.start_times?.length ?? 0;
+  const whole =
+    payload.schedule_type === "one_off"
+      ? Boolean(payload.event_start_date) && times > 0
+      : payload.schedule_type === "recurring"
+        ? Boolean(payload.recurrence_days?.length) && times > 0 && !(payload.recurrence_end_type === "on_date" && !payload.recurrence_end_date)
+        : true;
+  if (whole) return payload;
+  return {
+    ...payload,
+    schedule_type: null,
+    event_start_date: null,
+    recurrence_type: null,
+    recurrence_interval: null,
+    recurrence_days: null,
+    recurrence_start_date: null,
+    recurrence_end_type: null,
+    recurrence_end_date: null,
+    start_times: null,
+  };
+}
+
+/** The adult ticket price, or null when the host hasn't set one yet. */
+export const draftPrice = (d: Pick<ListingDraft, "price">): number | null => {
+  const value = d.price.trim();
+  return value && Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null;
+};
 
 /** The private group price, or null when the host left it blank. */
 export const privatePrice = (d: Pick<ListingDraft, "priv">) => (Number(d.priv) > 0 ? Number(d.priv) : null);
@@ -177,11 +217,14 @@ export function draftFromExperience(exp: GuideExperience, tree: Category[], pric
   return {
     ...blankDraft(),
     editingId: exp.id,
+    editingStatus: exp.status,
     title: exp.title,
     hook: exp.headline ?? "",
     desc: exp.description ?? "",
     cats,
     subs,
+    country: exp.country ?? "Nigeria",
+    currency: exp.currency ?? "NGN",
     city: exp.city ?? "Lagos",
     area: exp.area ?? "",
     locations: exp.meeting_landmark ? [{ name: exp.meeting_landmark, lat: exp.latitude ?? null, lng: exp.longitude ?? null }] : [],
@@ -206,9 +249,12 @@ export function draftFromExperience(exp: GuideExperience, tree: Category[], pric
     ageMin: asText(exp.min_age),
     access: isChoice(ACCESS_OPTIONS, exp.accessibility ?? "") ? (exp.accessibility as ListingDraft["access"]) : "",
     accessNote: exp.accessibility_note ?? "",
-    refund: isChoice(REFUND_POLICIES, exp.refund_policy ?? "") ? (exp.refund_policy as ListingDraft["refund"]) : "",
+    refund: isChoice(REFUND_POLICIES, exp.refund_policy ?? "") || exp.refund_policy === "custom" ? (exp.refund_policy as ListingDraft["refund"]) : "",
     refundHours: asText(exp.free_cancellation_hours),
     weather: Boolean(exp.weather_dependent),
+    languages: exp.languages ?? [],
+    pickup: Boolean(exp.pickup_available),
+    pickupNote: exp.pickup_note ?? "",
     tags: exp.tags ?? [],
     swim: exp.swim_requirement ?? "",
     diet: exp.dietary_options ?? [],

@@ -18,25 +18,30 @@ const PREFERRED_DROPDOWN_HEIGHT: Record<SearchTab, number> = {
   who: 340,
 };
 
-function computeDropdownLayout(
-  rect: DOMRect,
-  viewportHeight: number,
-  variant: SearchBarVariant,
-  tab: SearchTab,
-): { placement: "top" | "bottom"; maxHeight?: number } {
-  // Unlaid-out test environments (e.g. jsdom with zero rects) keep the default downward layout.
-  if (rect.width === 0 && rect.height === 0) {
-    return { placement: "bottom", maxHeight: undefined };
-  }
-  const edgePadding = 16;
-  const topClearance = variant === "hero" ? 108 : 16;
-  const spaceBelow = Math.floor(viewportHeight - rect.bottom - edgePadding);
-  const spaceAbove = Math.floor(rect.top - topClearance);
+const EDGE_PADDING = 16;
+// The hero bar sits under the fixed nav, so it must never be scrolled up behind it.
+const TOP_CLEARANCE: Record<SearchBarVariant, number> = { hero: 108, nav: 16 };
 
-  if (spaceBelow < PREFERRED_DROPDOWN_HEIGHT[tab] && spaceAbove > spaceBelow) {
-    return { placement: "top", maxHeight: Math.max(200, spaceAbove) };
-  }
+const isUnlaidOut = (rect: DOMRect) => rect.width === 0 && rect.height === 0;
+
+/** Dropdowns always open below the bar, capped to the room left in the viewport. */
+export function computeDropdownLayout(rect: DOMRect, viewportHeight: number): { placement: "bottom"; maxHeight?: number } {
+  // Unlaid-out test environments (e.g. jsdom with zero rects) get no cap.
+  if (isUnlaidOut(rect)) return { placement: "bottom", maxHeight: undefined };
+  const spaceBelow = Math.floor(viewportHeight - rect.bottom - EDGE_PADDING);
   return { placement: "bottom", maxHeight: Math.max(200, spaceBelow) };
+}
+
+/**
+ * How far to scroll the page so a dropdown opening below the hero bar fits: just enough to make
+ * room for it, but never so far that the bar slides under the fixed nav. 0 when it already fits.
+ */
+export function scrollToFitDropdown(rect: DOMRect, viewportHeight: number, variant: SearchBarVariant, tab: SearchTab): number {
+  if (variant !== "hero" || isUnlaidOut(rect)) return 0;
+  const spaceBelow = viewportHeight - rect.bottom - EDGE_PADDING;
+  const shortfall = PREFERRED_DROPDOWN_HEIGHT[tab] - spaceBelow;
+  const room = rect.top - TOP_CLEARANCE[variant];
+  return Math.max(0, Math.floor(Math.min(shortfall, room)));
 }
 
 export interface SearchBarViewProps extends SearchBarViewModel {
@@ -81,7 +86,7 @@ export function SearchBarView({
   const whereInputRef = useRef<HTMLInputElement>(null);
   const whenInputRef = useRef<HTMLInputElement>(null);
   const whoInputRef = useRef<HTMLInputElement>(null);
-  const [dropdownLayout, setDropdownLayout] = useState<{ placement: "top" | "bottom"; maxHeight?: number }>({
+  const [dropdownLayout, setDropdownLayout] = useState<{ placement: "bottom"; maxHeight?: number }>({
     placement: "bottom",
   });
 
@@ -103,9 +108,13 @@ export function SearchBarView({
     function updateLayout() {
       const el = searchBarRef.current;
       if (!el) return;
-      setDropdownLayout(computeDropdownLayout(el.getBoundingClientRect(), window.innerHeight, variant, tab));
+      setDropdownLayout(computeDropdownLayout(el.getBoundingClientRect(), window.innerHeight));
     }
     updateLayout();
+    // Make room below for the opening dropdown; the scroll listener re-caps it as the page moves.
+    const el = searchBarRef.current;
+    const scrollBy = el ? scrollToFitDropdown(el.getBoundingClientRect(), window.innerHeight, variant, tab) : 0;
+    if (scrollBy > 0) window.scrollBy({ top: scrollBy, behavior: "smooth" });
     window.addEventListener("resize", updateLayout);
     window.addEventListener("scroll", updateLayout, { passive: true });
     return () => {
@@ -241,8 +250,7 @@ export function SearchBarView({
         <div
           style={dropdownLayout.maxHeight ? { maxHeight: dropdownLayout.maxHeight } : undefined}
           className={cn(
-            "absolute left-0 z-50 flex w-[440px] max-w-[calc(100vw-32px)] flex-col items-start gap-4 rounded-[28px] border border-[#e0dfdd] bg-white p-6 shadow-[0_8px_30px_rgba(0,0,0,0.14)] animate-in fade-in zoom-in-95 duration-150",
-            dropdownLayout.placement === "top" ? "bottom-[calc(100%+12px)]" : "top-[calc(100%+12px)]",
+            "absolute left-0 top-[calc(100%+12px)] z-50 flex w-[440px] max-w-[calc(100vw-32px)] flex-col items-start gap-4 rounded-[28px] border border-[#e0dfdd] bg-white p-6 shadow-[0_8px_30px_rgba(0,0,0,0.14)] animate-in fade-in zoom-in-95 duration-150",
           )}
         >
           <div className="flex min-h-0 w-full flex-1 flex-col gap-4 max-h-[360px] overflow-y-auto pr-1">
@@ -281,8 +289,7 @@ export function SearchBarView({
           aria-label="Dates"
           style={dropdownLayout.maxHeight ? { maxHeight: dropdownLayout.maxHeight } : undefined}
           className={cn(
-            "absolute left-1/2 z-50 w-[700px] max-w-[calc(100vw-32px)] -translate-x-1/2 overflow-y-auto rounded-[24px] border border-[#e0dfdd] bg-white p-5 shadow-[0_8px_30px_rgba(0,0,0,0.14)] animate-in fade-in zoom-in-95 duration-150",
-            dropdownLayout.placement === "top" ? "bottom-[calc(100%+8px)]" : "top-[calc(100%+8px)]",
+            "absolute left-1/2 top-[calc(100%+8px)] z-50 w-[700px] max-w-[calc(100vw-32px)] -translate-x-1/2 overflow-y-auto rounded-[24px] border border-[#e0dfdd] bg-white p-5 shadow-[0_8px_30px_rgba(0,0,0,0.14)] animate-in fade-in zoom-in-95 duration-150",
           )}
         >
           <DateRangePanel

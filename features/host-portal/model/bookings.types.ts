@@ -1,7 +1,16 @@
 export type BookingTab = "Requests" | "Upcoming" | "Completed" | "Cancelled";
 
 /** How the table words where a booking is in its life. */
-export type BookingStatusLabel = "Waiting on you" | "Confirmed" | "Completed" | "Paid out" | "Cancelled by guest" | "Cancelled";
+export type BookingStatusLabel =
+  | "Waiting on you"
+  | "Confirmed"
+  | "Checked in"
+  | "No show"
+  | "Cancelling"
+  | "Completed"
+  | "Paid out"
+  | "Cancelled by guest"
+  | "Cancelled";
 
 export type BookingWhen = "today" | "tomorrow" | "later" | "past";
 
@@ -24,10 +33,25 @@ export type HostBooking = {
   /** "2 places · ₦20,000" */
   money: string;
   guests: number;
+  /** YYYY-MM-DD of the experience, "" when not set; for ordering. */
+  sortDate?: string;
+  /** What the host receives, as a number. */
+  netValue?: number;
   /** What they pay and what the host receives, formatted. */
   gross: string;
   net: string;
   status: BookingStatusLabel;
+  /** Scanned in at the meeting point. */
+  checkedIn?: boolean;
+  /** Reported as a no-show (they keep no refund; the guide is still paid). */
+  noShow?: boolean;
+  /** A cancellation is with MyJourny for the refund. */
+  cancelling?: boolean;
+  /** Whether money was paid (so cancelling goes through a refund). */
+  paid?: boolean;
+  /** Session start and end as UTC times in ms, when known. */
+  startsAt?: number | null;
+  endsAt?: number | null;
   isRequest: boolean;
   /** "You have 2 hours to answer this", for requests. */
   deadline: string | null;

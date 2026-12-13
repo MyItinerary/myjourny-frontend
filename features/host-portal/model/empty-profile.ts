@@ -21,8 +21,8 @@ export function emptyProfile(user: { fullName: string | null; email: string | nu
 
   return {
     setup: [
-      { title: "Verify your account", body: "Upload your NIN or driver's licence and take a selfie. It takes about four minutes.", pane: "verify", done: false },
-      { title: "Fill in your profile details", body: "Add a photo of yourself and a few lines about what you do.", pane: "public", done: false },
+      { title: "Verify your account", body: "Send us your NIN, passport or driver's licence.", pane: "verify", done: false },
+      { title: "Fill in your profile details", body: "Add a few lines about yourself and what you do.", pane: "public", done: false },
       { title: "Add your bank details", body: "We pay you into this account. The name on it has to match your ID.", pane: "payouts", done: false },
     ],
     verifyLeft: 3,
@@ -77,14 +77,6 @@ export function emptyProfile(user: { fullName: string | null; email: string | nu
         row("Where you are signed in", "This device", "See all"),
       ],
     },
-    notifications: [
-      { label: "Someone asks to book", channels: [true, true, true, true] },
-      { label: "A guest cancels", channels: [true, true, true, true] },
-      { label: "Money lands in your account", channels: [true, false, true, false] },
-      { label: "A review comes in", channels: [false, false, true, true] },
-      { label: "Tips and things we have changed", channels: [false, false, true, false] },
-    ],
-    schedule: "weekly",
     statements: [{ year: "This year, so far", sub: "Nothing earned yet" }],
     documents: [
       { name: "National identity number", sub: "Not sent yet", checked: false, action: "Upload" },

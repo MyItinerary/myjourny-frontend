@@ -1,11 +1,5 @@
 "use client";
 
-import {
-  UserSoloIcon,
-  UsersBigGroupIcon,
-  UsersSmallGroupIcon,
-  UsersTwoIcon,
-} from "@/components/icons/who-with-icons";
 import { PillQuestionScreen, type PillOption } from "@/components/onboarding/pill-question-screen";
 import { useCategories, type Category } from "@/lib/queries/categories";
 import { getPreferences, setPreference } from "@/lib/onboarding/preferences-store";
@@ -16,13 +10,12 @@ import { getPreferences, setPreference } from "@/lib/onboarding/preferences-stor
 // obvious-looking id would have been wrong. "Low-interaction, minimal
 // crowds" gets its own newer category, low_interaction (itin#41), rather
 // than reusing open or solo.
-const SOCIAL_METADATA: Record<string, { icon: typeof UserSoloIcon; label: string; description: string }> = {
-  solo: { icon: UserSoloIcon, label: "Solo, at my own pace", description: "Just me, moving how I want" },
-  couple: { icon: UsersTwoIcon, label: "With a partner", description: "Sharing the moment, just us two" },
-  group: { icon: UsersSmallGroupIcon, label: "Small group (2-4 people)", description: "A tight crew, easy and close" },
-  open: { icon: UsersBigGroupIcon, label: "Big group energy", description: "The more the merrier" },
+const SOCIAL_METADATA: Record<string, { label: string; description: string }> = {
+  solo: { label: "Solo, at my own pace", description: "Just me, moving how I want" },
+  couple: { label: "With a partner", description: "Sharing the moment, just us two" },
+  group: { label: "Small group (3–4 people)", description: "A tight crew, easy and close" },
+  open: { label: "Big group energy", description: "The more the merrier" },
   low_interaction: {
-    icon: UserSoloIcon,
     label: "Low-interaction, minimal crowds",
     description: "Depends on how good it is",
   },
@@ -44,7 +37,7 @@ export function WhoWithContent() {
     .map((category): PillOption | null => {
       const meta = SOCIAL_METADATA[category.slug];
       if (!meta) return null;
-      return { id: category.slug, icon: meta.icon, label: meta.label, description: meta.description };
+      return { id: category.slug, icon: `/images/onboarding/who-with/${category.slug}.png`, label: meta.label, description: meta.description };
     })
     .filter((option): option is PillOption => option !== null);
 
@@ -52,6 +45,7 @@ export function WhoWithContent() {
     <PillQuestionScreen
       heading="Who do you usually go with?"
       subtitle="We'll focus on these first. You can select up to 3"
+      illustration="/images/onboarding/who-with.png"
       options={options}
       maxSelected={3}
       continueHref="/onboarding/budget"

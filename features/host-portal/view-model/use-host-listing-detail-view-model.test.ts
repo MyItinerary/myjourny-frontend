@@ -1,5 +1,7 @@
-import { act, renderHook } from "@testing-library/react";
+import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { renderHookWithProviders } from "@/test/utils/render";
 
 import { useHostListingDetailViewModel } from "./use-host-listing-detail-view-model";
 
@@ -8,10 +10,19 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: nav.push }),
   useSearchParams: () => new URLSearchParams(nav.preview ? `preview=${nav.preview}` : ""),
 }));
-const toast = vi.hoisted(() => ({ info: vi.fn(), success: vi.fn(), error: vi.fn() }));
+const toast = vi.hoisted(() => ({ info: vi.fn(), success: vi.fn(), error: vi.fn(), warning: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
+const change = vi.hoisted(() => ({ mutate: vi.fn() }));
+const copy = vi.hoisted(() => ({ mutate: vi.fn() }));
+const remove = vi.hoisted(() => ({ mutate: vi.fn() }));
+vi.mock("../model/guide-listings-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../model/guide-listings-api")>()),
+  useGuideListingAction: () => change,
+  useDuplicateGuideExperience: () => copy,
+  useDeleteGuideExperience: () => remove,
+}));
 // The design's samples for ?preview=full; `real` stands in for itin.
-const data = vi.hoisted(() => ({ real: null as null | { loading: boolean; found: boolean } }));
+const data = vi.hoisted(() => ({ real: null as null | { loading: boolean; found: boolean; detail?: object } }));
 vi.mock("../model/listing-detail-data", async () => {
   const { SAMPLE_LISTINGS } = await import("../model/sample-listings");
   const { SAMPLE_LISTING_DETAILS } = await import("../model/sample-listing-details");
@@ -19,7 +30,8 @@ vi.mock("../model/listing-detail-data", async () => {
     useHostListingDetail: (id: string, preview: string | null) => {
       if (data.real) {
         const found = data.real.found ? SAMPLE_LISTINGS[0] : null;
-        return { listing: found, detail: found ? SAMPLE_LISTING_DETAILS.l1 : null, loading: data.real.loading };
+        const detail = found ? { ...SAMPLE_LISTING_DETAILS.l1, ...data.real.detail } : null;
+        return { listing: found, detail, loading: data.real.loading };
       }
       return preview === "full"
         ? { listing: SAMPLE_LISTINGS.find((l) => l.id === id) ?? null, detail: SAMPLE_LISTING_DETAILS[id] ?? null, loading: false }
@@ -34,9 +46,10 @@ beforeEach(() => {
   data.real = null;
   nav.push.mockReset();
   Object.values(toast).forEach((t) => t.mockReset());
+  [change, copy, remove].forEach((m) => m.mutate.mockReset());
 });
 
-const render = (id: string) => renderHook(() => useHostListingDetailViewModel(id)).result;
+const render = (id: string) => renderHookWithProviders(() => useHostListingDetailViewModel(id)).result;
 
 describe("a live experience", () => {
   it("has the header, no banner, four stats and the coming-up dates", () => {
@@ -56,7 +69,9 @@ describe("a live experience", () => {
     expect(result.current.tab).toBe("About");
     act(() => result.current.tabs[1].onSelect());
     expect(result.current.tab).toBe("Reviews");
-    expect(result.current.reviews[0]).toMatchObject({ name: "Ifeoma A.", stars: "★★★★★" });
+    expect(result.current.reviews.reviews.map((r) => r.author)).toEqual(["Ifeoma A.", "Kemi S."]);
+    // On the listing's own page, each review doesn't name the listing again.
+    expect(result.current.reviews.reviews[0]).toMatchObject({ rating: 5, listing: null });
     act(() => result.current.tabs[2].onSelect());
     expect(result.current.rules).toHaveLength(7);
     expect(result.current.rules[0].label).toBe("How people book");
@@ -162,5 +177,62 @@ describe("preview as a guest", () => {
   it("isn't offered any more", () => {
     const result = render("l1");
     expect(result.current.actions.map((a) => a.label)).not.toContain("Preview as a guest");
+  });
+});
+
+describe("actions on a real experience", () => {
+  beforeEach(() => {
+    nav.preview = null;
+    data.real = {
+      loading: false,
+      found: true,
+      detail: {
+        actions: [
+          { label: "Pause new bookings", action: "pause" },
+          { label: "Duplicate", action: "duplicate" },
+          { label: "Delete", action: "delete" },
+        ],
+      },
+    };
+  });
+  const click = (result: ReturnType<typeof render>, label: string) =>
+    act(() => result.current.actions.find((a) => a.label === label)!.onClick());
+
+  it("pauses it in itin and says so", () => {
+    const result = render("l1");
+    click(result, "Pause new bookings");
+
+    expect(change.mutate).toHaveBeenCalledWith({ id: "l1", action: "pause" }, expect.any(Object));
+    change.mutate.mock.calls[0][1].onSuccess();
+    expect(toast.success).toHaveBeenCalledWith("New bookings for Lagos Island Photowalk are paused");
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
+  it("offers to fix what's missing when it can't go live again", () => {
+    const result = render("l1");
+    click(result, "Pause new bookings");
+    change.mutate.mock.calls[0][1].onError({ response: { status: 422, data: { detail: { missing: ["photo"] } } } });
+
+    expect(toast.error).toHaveBeenCalledWith("Add a photo before it goes live", expect.any(Object));
+    toast.error.mock.calls[0][1].action.onClick();
+    expect(nav.push).toHaveBeenCalledWith("/host/dashboard/listings/new?id=l1");
+  });
+
+  it("duplicates it and opens the copy", () => {
+    const result = render("l1");
+    click(result, "Duplicate");
+    copy.mutate.mock.calls[0][1].onSuccess({ id: "copy-1" });
+    expect(nav.push).toHaveBeenCalledWith("/host/dashboard/listings/new?id=copy-1");
+  });
+
+  it("asks before deleting, then deletes and goes back to the list", () => {
+    const result = render("l1");
+    click(result, "Delete");
+    expect(remove.mutate).not.toHaveBeenCalled();
+
+    toast.warning.mock.calls[0][1].action.onClick();
+    expect(remove.mutate).toHaveBeenCalledWith("l1", expect.any(Object));
+    remove.mutate.mock.calls[0][1].onSuccess();
+    expect(nav.push).toHaveBeenCalledWith("/host/dashboard/listings");
   });
 });

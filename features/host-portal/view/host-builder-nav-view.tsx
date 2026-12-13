@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import type { HostListingBuilderViewModel } from "../view-model/use-host-listing-builder-view-model";
 import type { BuilderStep } from "../model/listing-draft.types";
 
-type Nav = Pick<HostListingBuilderViewModel, "steps" | "step" | "doneCount" | "sheet" | "stepBar" | "onStep" | "onBack" | "onNext">;
+type Nav = Pick<HostListingBuilderViewModel, "steps" | "step" | "progress" | "sheet" | "stepBar" | "onStep" | "onBack" | "onNext">;
 
 function Dot({ s, size }: { s: BuilderStep; size: string }) {
   return (
@@ -63,13 +63,13 @@ function StepRow({ s, onStep, tall }: { s: BuilderStep; onStep: (n: number) => v
   );
 }
 
-function Progress({ doneCount }: { doneCount: number }) {
+function Progress({ progress }: { progress: Nav["progress"] }) {
   return (
     <>
       <div className="h-1 overflow-hidden rounded-full bg-[#EEEEEE]">
-        <div className="h-full rounded-full bg-[#F5032D] transition-[width]" style={{ width: `${(doneCount / 8) * 100}%` }} />
+        <div className="h-full rounded-full bg-[#F5032D] transition-[width]" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
       </div>
-      <div className="mt-2 text-[11px] leading-normal text-[#6F6B72]">{doneCount} of 8 sections done</div>
+      <div className="mt-2 text-[11px] leading-normal text-[#6F6B72]">{progress.done} of {progress.total} sections done</div>
     </>
   );
 }
@@ -86,8 +86,7 @@ export function HostBuilderNavView({ vm }: { vm: Nav }) {
           ))}
         </div>
         <div className="mt-auto px-4 pt-3.5">
-          <Progress doneCount={vm.doneCount} />
-          <div className="mt-2.5 w-0 min-w-full text-[11px] leading-normal text-[#A09DA3]">Alt up and Alt down to move between steps</div>
+          <Progress progress={vm.progress} />
         </div>
       </nav>
 
@@ -143,7 +142,7 @@ export function HostBuilderNavView({ vm }: { vm: Nav }) {
             {steps.map((s) => (
               <StepRow key={s.n} s={s} onStep={vm.onStep} tall />
             ))}
-            <div className="px-1.5 pt-3"><Progress doneCount={vm.doneCount} /></div>
+            <div className="px-1.5 pt-3"><Progress progress={vm.progress} /></div>
           </div>
         </div>
       )}

@@ -3,5 +3,6 @@ export type { TasteQuizCtaViewModel } from "./view-model/use-taste-quiz-cta-view
 export { useTasteQuizCtaViewModel } from "./view-model/use-taste-quiz-cta-view-model";
 export { useTasteQuizAudience } from "./model/visibility";
 export type { TasteQuizCtaAudience } from "./model/visibility";
+export { rememberQuizReturn, takeQuizReturn } from "./model/quiz-return";
 export { TasteQuizCtaView } from "./view/taste-quiz-cta-view";
 export { TasteQuizSectionView } from "./view/taste-quiz-section-view";

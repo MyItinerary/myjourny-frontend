@@ -29,6 +29,20 @@ describe("place search", () => {
     expect(new URL(asked).searchParams.get("countrycodes")).toBe("ng");
   });
 
+  it("searches the country given, and everywhere when it isn't one we list", async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get("https://nominatim.openstreetmap.org/search", ({ request }) => {
+        asked.push(request.url);
+        return HttpResponse.json([]);
+      }),
+    );
+    await searchPlaces("accra mall", "", "gh");
+    await searchPlaces("kampala", "", "");
+    expect(new URL(asked[0]).searchParams.get("countrycodes")).toBe("gh");
+    expect(new URL(asked[1]).searchParams.has("countrycodes")).toBe(false);
+  });
+
   it("searches all of Nigeria when no city is given, and reads the city and neighbourhood a place is in", async () => {
     let asked = "";
     server.use(
@@ -125,6 +139,24 @@ describe("saving", () => {
     amount = "12000.00";
     await act(() => result.current.mutateAsync({ id: "e1", payload, price: 15000, privatePrice: null }));
     expect(calls).toEqual(["put", "put", "patch"]);
+  });
+
+  it("saves for later without tickets when no price is set yet", async () => {
+    let created: Record<string, unknown> | null = null;
+    let priced = false;
+    server.use(
+      http.post(apiUrl("/experiences/"), async ({ request }) => {
+        created = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ id: "e1", status: "INACTIVE", title: "Lagoon kayak" }, { status: 201 });
+      }),
+      http.put(apiUrl("/experiences/e1"), () => HttpResponse.json({ id: "e1", status: "INACTIVE", title: "Lagoon kayak" })),
+      http.get(apiUrl("/experiences/e1/pricing"), () => ((priced = true), HttpResponse.json({ prices: [] }))),
+    );
+    const { result } = renderHookWithProviders(() => useSaveListing());
+    await act(() => result.current.mutateAsync({ id: null, payload, price: null, privatePrice: null }));
+    expect(created).toMatchObject({ prices: [] });
+    await act(() => result.current.mutateAsync({ id: "e1", payload, price: null, privatePrice: null }));
+    expect(priced).toBe(false);
   });
 
   it("adds a ticket to an experience that has none", async () => {

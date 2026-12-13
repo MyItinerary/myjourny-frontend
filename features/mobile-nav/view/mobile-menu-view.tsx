@@ -10,7 +10,7 @@ import type { MobileMenuLink, MobileMenuViewModel } from "../view-model/use-mobi
 
 const ROW = "flex w-full cursor-pointer items-center gap-[13px] py-2 text-left";
 
-// Illustrated icons (Figma "image 16"): 44px artwork cropped to a 32px window.
+// Illustrated icons (Figma 2360:34328): the art fills its frame at a flat 38px.
 function Tile({ src, accent = false }: { src: string; accent?: boolean }) {
   return (
     <span
@@ -29,8 +29,8 @@ function Tile({ src, accent = false }: { src: string; accent?: boolean }) {
           className="absolute left-1/2 top-1/2 h-[110px] w-14 max-w-none -translate-x-1/2 -translate-y-1/2"
         />
       )}
-      <span className="relative block size-8 shrink-0 overflow-hidden">
-        <Image src={src} alt="" width={44} height={44} className="absolute -left-1.5 -top-1.5 size-11 max-w-none" />
+      <span className="relative block size-[38px] shrink-0">
+        <Image src={src} alt="" width={38} height={38} className="size-full object-cover" />
       </span>
     </span>
   );

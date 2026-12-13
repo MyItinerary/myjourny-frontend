@@ -100,8 +100,6 @@ export type CheckoutViewModel = {
     canPay: boolean;
     /** The total is nothing, so there is no payment page: "Confirm and book". */
     free: boolean;
-    /** Who takes the payment: itin sends NGN to Paystack and every other currency to Stripe. */
-    payment: { provider: string; methods: string };
     pending: boolean;
     onConfirm: () => void;
     onGoogleCredential: (credential: string) => void;
@@ -352,10 +350,6 @@ export function useCheckoutViewModel(): CheckoutViewModel {
         else continueToNext(takenEmail === typed);
       },
       free: total === "Free",
-      payment:
-        draft?.currency === "NGN"
-          ? { provider: "Paystack", methods: "Payment methods like card, bank transfer, USSD and Pay with Zap all available" }
-          : { provider: "Stripe", methods: "Pay securely by card" },
       canPay: step === "password" ? passwordsReady && phoneValid && !submitting : !submitting,
       pending: submitting,
       onConfirm,

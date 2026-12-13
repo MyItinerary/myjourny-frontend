@@ -52,7 +52,7 @@ describe("useHostListings", () => {
   it("asks itin nothing until the account is known to be a guide", () => {
     access.current = "checking";
     const { result } = renderHookWithProviders(() => useHostListings(null));
-    expect(result.current).toEqual({ listings: [], loading: false });
+    expect(result.current).toEqual({ listings: [], loading: false, failed: false });
   });
 
   it("shows the eight sample experiences for ?preview=full", () => {

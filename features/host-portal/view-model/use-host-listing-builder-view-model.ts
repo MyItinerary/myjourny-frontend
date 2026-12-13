@@ -20,6 +20,7 @@ import {
   checklistFor,
   COMMISSION_PERCENT,
   DIETS,
+  LANGUAGES,
   doneCountOf,
   EVERY_OPTIONS,
   FITNESS_LEVELS,
@@ -45,6 +46,9 @@ import {
   wordCount,
   capWords,
   DESC_MAX_WORDS,
+  COUNTRIES,
+  countryCode,
+  HOOK_MAX_CHARS,
   HOOK_MAX_WORDS,
   wordCountLine,
   descShortBy,
@@ -66,8 +70,9 @@ import type {
   RefundPolicy,
   ToggleKey,
 } from "../model/listing-draft.types";
-import { draftFromExperience, orderedPhotos, privatePrice, toExperiencePayload } from "../model/listing-payload";
+import { draftFromExperience, draftPrice, orderedPhotos, privatePrice, toDraftPayload, toExperiencePayload } from "../model/listing-payload";
 import { draftFromTemplate, hasContent, templateById } from "../model/listing-templates";
+import { rememberSavedListing } from "../model/last-saved";
 import { HOST_PORTAL_BASE } from "../model/nav";
 import { draftSummary, type SummaryRow } from "../model/listing-summary";
 import { POPULAR_LOCATIONS } from "../model/popular-locations";
@@ -81,6 +86,7 @@ export type BuilderOptions = {
   subGroups: { category: string; subs: string[] }[];
   tags: string[];
   diets: string[];
+  languages: { code: string; label: string }[];
   weekDays: string[];
   whenTypes: typeof WHEN_TYPES;
   everyOptions: typeof EVERY_OPTIONS;
@@ -111,6 +117,8 @@ export type HostListingBuilderViewModel = {
   steps: BuilderStep[];
   step: BuilderStepNumber;
   doneCount: number;
+  /** Steps finished out of every step in the stepper, for the progress bar. */
+  progress: { done: number; total: number };
   /** The mobile "All steps" sheet. */
   sheet: { open: boolean; onToggle: () => void };
   /** Step bar copy for the current step. */
@@ -201,6 +209,10 @@ export type HostListingBuilderViewModel = {
     suggestions: { key: string; name: string; onPick: () => void }[];
     /** Some locations are picked but none is on the map. */
     needsPin: boolean;
+    /** The country places are searched in, and the ones to choose from. */
+    country: string;
+    countries: string[];
+    onCountry: (country: string) => void;
     onQuery: (query: string) => void;
     onOpen: () => void;
     onClose: () => void;
@@ -258,6 +270,7 @@ const REVIEW_LINK_HINTS: Record<string, string> = {
   Instagram: "Paste your Instagram profile link",
 };
 const NOT_APPROVED = "You can publish once your guide application is approved.";
+const NO_PHOTOS_YET = "You can add photos once your guide application is approved. Everything else can be filled in now.";
 
 /** What itin said was wrong, in a sentence. A publish missing details answers
  * with { message, missing } rather than a string. */
@@ -282,11 +295,11 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
   const params = useSearchParams();
   const editId = params.get("id");
   const templateId = params.get("template");
-  const stored = useListingDraft();
+  const stored = useListingDraft(editId);
   const sampleStore = useSampleDraft();
   // The corner switch's "Filled" preview shows the design's sample experience.
   const sample = usePreviewMode() === "full" && process.env.NODE_ENV !== "production" && !editId;
-  const { draft, update, clear } = sample ? sampleStore : stored;
+  const { draft, update, load, clear } = sample ? sampleStore : stored;
   const today = useToday();
   const access = useHostAccess();
   const { tree, ready: treeReady } = useInterestTree();
@@ -315,14 +328,12 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     queryFn: () => fetchListingForEdit(editId!),
     // Categories first, so the listing's category can be named in the picker.
     enabled: loadForEdit && treeReady,
+    // Every visit gets the experience as it is now, not a copy from before it was last saved.
+    gcTime: 0,
   });
   useEffect(() => {
-    if (loadForEdit && listing.data) update(() => draftFromExperience(listing.data.experience, tree, listing.data.prices));
-  }, [loadForEdit, listing.data, tree, update]);
-  // A new listing never starts from an edit that wasn't finished.
-  useEffect(() => {
-    if (!editId && draft.editingId) clear();
-  }, [editId, draft.editingId, clear]);
+    if (loadForEdit && listing.data) load(draftFromExperience(listing.data.experience, tree, listing.data.prices));
+  }, [loadForEdit, listing.data, tree, load]);
 
   // Starting from a template: fill in a fresh draft once, then drop it from the
   // address so a reload doesn't fill it in again. A draft in progress can be
@@ -358,7 +369,11 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
   const canPublish = doneCount === 8 && !publishBlock && !save.isPending && uploading === 0;
 
   const set = <K extends keyof ListingDraft>(key: K, value: ListingDraft[K]) =>
-    update((d) => ({ ...d, [key]: key in WORD_LIMITS ? capWords(value as string, WORD_LIMITS[key as WordLimited]) : value }));
+    update((d) => {
+      if (!(key in WORD_LIMITS)) return { ...d, [key]: value };
+      const words = capWords(value as string, WORD_LIMITS[key as WordLimited]);
+      return { ...d, [key]: key === "hook" ? words.slice(0, HOOK_MAX_CHARS) : words };
+    });
   // Each required step has to be filled in before the host moves past it.
   const daily = draft.every === 1 && WEEK_DAYS.every((day) => draft.days.includes(day));
   const furthest = firstIncomplete(draft, subsAvailable);
@@ -388,8 +403,8 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
 
   const typing = query.trim().length > 0;
   const searchFor = useDebounced(typing ? query : "", 400);
-  // Anywhere in Nigeria: the city comes from the place picked, not the other way round.
-  const search = usePlaceSearch(searchFor, "");
+  // Anywhere in the chosen country: the city comes from the place picked, not the other way round.
+  const search = usePlaceSearch(searchFor, "", countryCode(draft.country));
   const results = typing && searchFor === query ? (search.data ?? []) : [];
   const searched = typing && searchFor === query && (search.isSuccess || search.isError || query.trim().length < 3);
 
@@ -427,6 +442,11 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
   const upload = async (files: File[], onDone: (urls: string[]) => void) => {
     const images = files.filter((f) => f.type.startsWith("image/"));
     if (!images.length) return;
+    // itin only takes photos from an approved guide.
+    if (access === "pending" || access === "rejected") {
+      toast.info(NO_PHOTOS_YET);
+      return;
+    }
     setUploading((n) => n + images.length);
     const urls = await Promise.all(
       images.map(async (file) => {
@@ -465,6 +485,38 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     );
   };
 
+  /** Keeps the listing in itin, not live, so it shows on Experiences and on any device. A live
+   * listing's changes stay on this computer instead: saving them would put them in front of
+   * travellers. So does anything before the guide is approved, or before it has a title. */
+  const saveLater = () => {
+    const keepHere = (message: string) => {
+      toast.success(message);
+      router.push(LISTINGS);
+    };
+    if (sample) return keepHere("Saved. Pick it up again from Experiences.");
+    if (draft.editingId && draft.editingStatus !== "INACTIVE" && draft.editingStatus !== "DRAFT")
+      return keepHere("Your changes are kept on this computer. They go live when you publish them.");
+    if (access !== "approved") return keepHere("Saved on this computer. You can publish once your guide application is approved.");
+    if (!draft.title.trim()) {
+      toast.error("Give your experience a title first, so you can find it on Experiences.");
+      go(1);
+      return;
+    }
+    if (!today || save.isPending) return;
+    save.mutate(
+      { id: draft.editingId, payload: toDraftPayload(draft, tree, today, draft.editingStatus === "DRAFT" ? "DRAFT" : "INACTIVE"), price: draftPrice(draft), privatePrice: privatePrice(draft) },
+      {
+        onSuccess: (saved) => {
+          rememberSavedListing(saved.id);
+          clear();
+          toast.success("Saved. Pick it up again from Experiences.");
+          router.push(LISTINGS);
+        },
+        onError: (error) => toast.error(apiErrorMessage(error, "Couldn't save your experience. Please try again.")),
+      },
+    );
+  };
+
   const categories = tree.length ? tree.map((c) => c.text) : CATEGORIES;
   const editing = Boolean(draft.editingId);
   const missing = new Map(checklistFor(draft, subsAvailable).filter((c) => !c.ok).map((c) => [c.step, c.label]));
@@ -474,7 +526,7 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     return {
       n,
       label,
-      done: n === REVIEW_STEP ? canPublish : n === REVIEWS_STEP ? false : n === BOOKING_STEP ? bookingType !== "" : done[n],
+      done: n === REVIEW_STEP ? canPublish : n === REVIEWS_STEP ? visited.has(REVIEWS_STEP) : n === BOOKING_STEP ? bookingType !== "" : done[n],
       active: n === step,
       locked,
       blocked: n > furthest,
@@ -494,6 +546,7 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     steps,
     step,
     doneCount,
+    progress: { done: steps.filter((s) => s.done).length, total: steps.length },
     sheet: { open: sheetOpen, onToggle: () => setSheetOpen((open) => !open) },
     stepBar: {
       eyebrow: `Step ${step} of ${STEP_LABELS.length}`,
@@ -507,10 +560,7 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     onNext: () => go(step + 1),
     nextLabel: step === BOOKING_STEP ? "Review and publish" : "Continue",
     canContinue: step < furthest,
-    onSaveLater: () => {
-      toast.success("Saved. Pick it up again from Experiences.");
-      router.push(LISTINGS);
-    },
+    onSaveLater: saveLater,
     onPublish: publish,
     canPublish,
     publishing: save.isPending,
@@ -524,6 +574,7 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
       subGroups,
       tags: TAGS,
       diets: DIETS,
+      languages: LANGUAGES,
       weekDays: WEEK_DAYS,
       whenTypes: WHEN_TYPES,
       everyOptions: EVERY_OPTIONS,
@@ -613,6 +664,10 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     },
     place: {
       query,
+      country: draft.country,
+      // A listing saved in a country we don't list (say, from Helm) keeps it in the dropdown.
+      countries: COUNTRIES.some((c) => c.name === draft.country) ? COUNTRIES.map((c) => c.name) : [...COUNTRIES.map((c) => c.name), draft.country],
+      onCountry: (country) => update((d) => ({ ...d, country })),
       open: placeOpen && typing && searched,
       results: results.map((r) => ({ ...r, picked: draft.locations.some((l) => samePlace(l, r)) })),
       noMatch: searched && results.length === 0,
@@ -645,7 +700,7 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     derived: {
       titleCount: draft.title.length,
       descWords: wordCount(draft.desc),
-      hookCount: wordCountLine(wordCount(draft.hook), HOOK_MAX_WORDS),
+      hookCount: `${draft.hook.length.toLocaleString("en-US")} of ${HOOK_MAX_CHARS} characters`,
       descCount: wordCountLine(wordCount(draft.desc), DESC_MAX_WORDS),
       descError: descShortBy(wordCount(draft.desc)),
       upcoming: today ? upcomingDates(draft, new Date(`${today}T00:00:00`)) : [],

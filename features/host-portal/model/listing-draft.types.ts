@@ -3,12 +3,13 @@ export type DraftLocation = { name: string; lat: number | null; lng: number | nu
 
 export type WhenType = "once" | "recurring" | "request";
 export type ListKey = "inc" | "exc" | "bring" | "wear" | "slots";
-export type ToggleKey = "tags" | "days" | "diet" | "subs";
+export type ToggleKey = "tags" | "days" | "diet" | "subs" | "languages";
 /** itin's values for fit and refunds. */
 export type FitnessLevel = "easy" | "moderate" | "high" | "very_high" | "not_applicable";
 export type AgePolicy = "all_ages" | "minimum_age" | "adult_required_under" | "adults_only";
 export type Accessibility = "wheelchair_accessible" | "partly_accessible" | "not_suitable" | "not_confirmed";
-export type RefundPolicy = "full_refund_until" | "non_refundable";
+/** `custom` is set by Helm; the builder keeps it as it is but doesn't offer it. */
+export type RefundPolicy = "full_refund_until" | "non_refundable" | "custom";
 export type Choice<T extends string> = { key: T; label: string };
 
 /** Everything a host fills in while building a listing. Numbers stay strings so empty inputs stay empty. */
@@ -52,10 +53,20 @@ export type ListingDraft = {
   access: Accessibility | "";
   /** Stairs, sand, how far the walk is. */
   accessNote: string;
+  /** Where it runs. Nigeria unless the host picks another country. */
+  country: string;
+  /** What the listing is priced in. New listings are NGN; an edit keeps what was saved. */
+  currency: string;
   refund: RefundPolicy | "";
   /** Hours before the start a guest can still cancel for a full refund. */
   refundHours: string;
   weather: boolean;
+  /** Language codes the host leads the experience in ("en", "yo", "pcm"). */
+  languages: string[];
+  /** The host can collect guests from where they are staying. */
+  pickup: boolean;
+  /** Where the host can collect guests from. itin needs it whenever pickup is on. */
+  pickupNote: string;
   /** The host has ticked that they've read the safety rules and what they wrote is true. Asked again each time; itin doesn't keep it. */
   safetyAgreed: boolean;
   /** The host has ticked that they own the photos and the people in them agreed. Asked again each time; itin doesn't keep it. */
@@ -66,6 +77,8 @@ export type ListingDraft = {
   quote: string;
   /** The itin listing being edited, or null for a new one. */
   editingId: string | null;
+  /** itin's status of the listing being edited (ACTIVE, INACTIVE or DRAFT), or null when not known. Only ACTIVE is live. */
+  editingStatus: string | null;
 };
 
 /** The fields on the first step that have writing tips. */

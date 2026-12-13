@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import type { WishlistCard, WishlistsPageViewModel } from "../view-model/use-wishlists-page-view-model";
 import { WishlistCoverView } from "./wishlist-cover-view";
 
-const WISHLIST_EMPTY_IMAGE = "/images/wishlists/empty-wishlist.png";
+const WISHLIST_EMPTY_IMAGE = "/images/wishlists/empty-wishlist-heart-box.png";
 const CONTAINER = "mx-auto w-full max-w-[1352px] px-6 sm:px-10 lg:px-20";
 
 /** My wishlists. The nav sits inside the hero's soft wash, as on Home, Experiences and Events. */

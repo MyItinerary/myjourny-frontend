@@ -18,10 +18,12 @@ import {
   type CatalogOption,
   type ChipGroup,
 } from "./filter-catalog";
-import { activeType, flagValue, isGenreVisible, UNDER_15K } from "./search-results";
+import { FALLBACK_TAXONOMY, focusCategory, type Taxonomy } from "./category-taxonomy";
+import { activeType, flagValue, isGenreVisible, subcategoriesUnlocked, UNDER_15K } from "./search-results";
 import type {
   PanelBlock,
   PanelCategory,
+  PanelFocus,
   PanelGroup,
   PanelModel,
   ResultsFilters,
@@ -82,9 +84,35 @@ function eventBlocks(filters: ResultsFilters): PanelBlock[] {
   ];
 }
 
-/** Everything the "More filters" panel shows for these filters, in order. */
-export function buildPanel(filters: ResultsFilters, { tookQuiz }: { tookQuiz: boolean }): PanelModel {
-  const type = activeType(filters);
+function buildFocus(
+  filters: ResultsFilters,
+  tookQuiz: boolean,
+  taxonomy: Taxonomy | undefined,
+): PanelFocus | null {
+  const focus = focusCategory(filters.categories);
+  if (!focus) return null;
+  const subs = (taxonomy ?? FALLBACK_TAXONOMY)[focus.slug] ?? [];
+  return {
+    slug: focus.slug,
+    label: focus.label,
+    subcategories: subcategoriesUnlocked(tookQuiz)
+      ? subs.map((s) => ({ slug: s.slug, label: s.label, selected: filters.subcategories.includes(s.slug) }))
+      : null,
+    otherCategories: EXPERIENCE_CATEGORIES.filter((c) => c.slug !== focus.slug).map((c) => ({ ...c, selected: false })),
+  };
+}
+
+/**
+ * Everything the "More filters" panel shows for these filters, in order. Once an experience category is
+ * picked (`focus`), the category decides the type: Experiences' own filters show straight away, and the
+ * category's subcategories take the place of Type and Category.
+ */
+export function buildPanel(
+  filters: ResultsFilters,
+  { tookQuiz, taxonomy }: { tookQuiz: boolean; taxonomy?: Taxonomy },
+): PanelModel {
+  const focus = buildFocus(filters, tookQuiz, taxonomy);
+  const type = focus ? "experiences" : activeType(filters);
   const toCategory = (c: { slug: string; label: string; kind: PanelCategory["kind"] }): PanelCategory => ({
     ...c,
     selected: filters.categories.includes(c.slug),
@@ -110,9 +138,11 @@ export function buildPanel(filters: ResultsFilters, { tookQuiz }: { tookQuiz: bo
     : null;
 
   return {
+    focus,
     types: TYPE_OPTIONS.filter((t) => isTypeShown(t.value)).map((t) => ({ ...t, selected: filters.types.includes(t.value) })),
     featured: [
-      ...(tookQuiz
+      // "Picked for your taste" picks several categories, which a single picked category has no room for.
+      ...(tookQuiz && !focus
         ? [{ id: "pickedForYou" as const, label: "Picked for your taste", selected: FOR_YOU_CATEGORY_SLUGS.every((s) => filters.categories.includes(s) || !categoryAllowed(s, type)) && filters.categories.length > 0 }]
         : []),
       { id: "tonight", label: "Tonight", selected: isTonight(filters) },
@@ -142,11 +172,14 @@ function categoryAllowed(slug: string, type: ReturnType<typeof activeType>): boo
   return !!kind && isTypeShown(kind) && (type === null || kind === type);
 }
 
-/** The options behind the row's Duration, Languages and Age limit dropdowns. */
-export function buildDropdownGroups(filters: ResultsFilters): Record<"duration" | "languages" | "age", PanelGroup> {
+/** The options behind the row's Duration, Languages, Age limit and Time of day dropdowns. */
+export function buildDropdownGroups(
+  filters: ResultsFilters,
+): Record<"duration" | "languages" | "age" | "timeOfDay", PanelGroup> {
   return {
     duration: toGroup("duration", "Duration", DURATION_OPTIONS, filters.duration ? [filters.duration] : []),
     languages: toGroup("languages", "Languages", LANGUAGE_OPTIONS, filters.languages),
     age: chipGroup(WHO_IT_SUITS_GROUPS[0], filters),
+    timeOfDay: toGroup("timeOfDay", "Time of day", TIME_OF_DAY_OPTIONS, filters.timeOfDay ? [filters.timeOfDay] : []),
   };
 }

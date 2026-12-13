@@ -51,7 +51,7 @@ export function useMobileMenuViewModel({ onClose }: { onClose: () => void }): Mo
   return {
     hostingHref: role === "host" ? "/host/dashboard" : null,
     links: [
-      { id: "my-experiences", label: "My experiences", icon: "/icons/nav/experiences.png", href: "/my-experiences" },
+      { id: "my-experiences", label: "My experiences", icon: "/icons/nav/my-experiences.png", href: "/my-experiences" },
       {
         id: "notifications",
         label: "Notifications",
@@ -61,7 +61,6 @@ export function useMobileMenuViewModel({ onClose }: { onClose: () => void }): Mo
       },
       { id: "language", label: "Language and Currency", sublabel: "English/USD", icon: "/icons/nav/language.png", href: "#" },
       { id: "account-settings", label: "Account settings", icon: "/icons/nav/account-settings.png", href: accountHref("/profile") },
-      { id: "help", label: "Help center", icon: "/icons/nav/help.png", href: "#" },
     ],
     guide:
       role !== "guest"

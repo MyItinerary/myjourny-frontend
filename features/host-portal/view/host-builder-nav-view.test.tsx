@@ -14,6 +14,7 @@ function setup(over: { step?: number; open?: boolean; attention?: Record<number,
   const vm = {
     step: step as BuilderStepNumber,
     doneCount,
+    progress: { done: doneCount, total: 11 },
     steps: STEP_LABELS.map((label, i) => ({
       n: (i + 1) as BuilderStepNumber,
       label,
@@ -40,7 +41,7 @@ describe("the builder step navigator", () => {
     const rail = screen.getByRole("navigation", { name: "Experience sections" });
     expect(within(rail).getAllByRole("button")).toHaveLength(11);
     expect(within(rail).getByRole("button", { name: /Category and tags/ })).toHaveAttribute("aria-current", "step");
-    expect(within(rail).getByText("1 of 8 sections done")).toBeInTheDocument();
+    expect(within(rail).getByText("1 of 11 sections done")).toBeInTheDocument();
     expect(within(rail).getByText("Finish the required steps")).toBeInTheDocument();
   });
 

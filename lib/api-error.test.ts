@@ -11,6 +11,13 @@ describe("apiErrorMessage", () => {
     );
   });
 
+  it("reads the message of an error that carries extra data", () => {
+    expect(apiErrorMessage(axiosError({ message: "Restore this listing first", missing: [] }), "fallback")).toBe(
+      "Restore this listing first",
+    );
+    expect(apiErrorMessage(axiosError({ missing: ["photo"] }), "fallback")).toBe("fallback");
+  });
+
   it("joins the msg fields of a FastAPI 422 validation array", () => {
     const detail = [
       { type: "missing", loc: ["body", "email"], msg: "Field required" },

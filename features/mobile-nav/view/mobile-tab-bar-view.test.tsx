@@ -38,6 +38,18 @@ describe("MobileTabBarView", () => {
     expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
   });
 
+  it("shows each section's full-frame illustration at a flat 32px, uncropped", () => {
+    const { container } = renderWithProviders(<MobileTabBarView visible hidden={false} tabs={tabs} />);
+    const images = container.querySelectorAll("nav img");
+    expect(images).toHaveLength(4);
+    images.forEach((img) => {
+      expect(img).toHaveAttribute("width", "32");
+      expect(img).toHaveClass("size-8");
+      expect(img).not.toHaveClass("-left-1.5");
+      expect(img.parentElement).not.toHaveClass("overflow-hidden");
+    });
+  });
+
   it("renders nothing where it's hidden", () => {
     const { container } = renderWithProviders(<MobileTabBarView visible={false} hidden={false} tabs={tabs} />);
     expect(container).toBeEmptyDOMElement();

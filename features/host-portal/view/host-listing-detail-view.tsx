@@ -5,6 +5,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 import type { HostListingDetailViewModel } from "../view-model/use-host-listing-detail-view-model";
+import { HostReviewListView } from "./host-review-list-view";
 
 const TONE = {
   amber: "bg-[#FDF7EB] shadow-[inset_0_0_0_1px_#E9E1D2]",
@@ -129,18 +130,8 @@ export function HostListingDetailView({ vm }: { vm: HostListingDetailViewModel }
             )}
 
             {vm.tab === "Reviews" && (
-              <div className="px-5 pt-1.5 pb-2">
-                {vm.reviews.length === 0 && <p className="py-[26px] text-[13px] text-[#6F6B72]">{detail.noReviews}</p>}
-                {vm.reviews.map((r) => (
-                  <div key={r.name} className="py-3.5 shadow-[inset_0_-1px_0_#F0F0F0]">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[13px] font-medium">{r.name}</span>
-                      <span aria-label={`${r.stars.length} out of 5`} className="text-xs text-[#F5032D]">{r.stars}</span>
-                      <span className="ml-auto text-[11.5px] text-[#6F6B72]">{r.when}</span>
-                    </div>
-                    <p className="mt-[5px] text-[13px] leading-relaxed text-pretty text-[#6F6B72]">{r.text}</p>
-                  </div>
-                ))}
+              <div className="px-5 pt-4 pb-2">
+                <HostReviewListView list={vm.reviews} label="Reviews of this experience" />
               </div>
             )}
 

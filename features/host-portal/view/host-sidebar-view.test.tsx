@@ -11,6 +11,7 @@ const NAV = [
   ["listings", "Experiences", "list", "/host/dashboard/listings"],
   ["calendar", "Calendar", "cal", "/host/dashboard/calendar"],
   ["bookings", "Bookings", "book", "/host/dashboard/bookings"],
+  ["reviews", "Reviews", "star", "/host/dashboard/reviews"],
   ["earnings", "Earnings", "earn", "/host/dashboard/earnings"],
   ["profile", "Profile", "prof", "/host/dashboard/profile"],
   ["help", "Help", "help", "/host/dashboard/help"],
@@ -19,6 +20,8 @@ const NAV = [
 const vm = (overrides: Partial<HostSidebarViewModel> = {}, active = "dashboard", badges: Record<string, string> = {}): HostSidebarViewModel => ({
   open: true,
   onToggle: vi.fn(),
+  onLogout: vi.fn(),
+  loggingOut: false,
   items: NAV.map(([key, label, icon, href]) => ({ key, label, icon, href, active: key === active, badge: badges[key] ?? null })),
   host: {
     name: "Tunde Bakare",
@@ -34,26 +37,33 @@ describe("HostSidebarView, switching to travelling", () => {
   it("takes the host back to the traveller side", () => {
     renderWithProviders(<HostSidebarView {...vm()} />);
 
-    expect(screen.getByRole("link", { name: "Switch to travelling" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Switch to guest" })).toHaveAttribute("href", "/");
+  });
+
+  it("puts the notifications bell it's given above the way back", () => {
+    renderWithProviders(<HostSidebarView {...vm()} notifications={<button type="button">Bell</button>} />);
+    const bell = screen.getByRole("button", { name: "Bell" });
+    const back = screen.getByRole("link", { name: /Switch to guest/ });
+    expect(bell.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("keeps the link, by name, when the rail is collapsed", () => {
     renderWithProviders(<HostSidebarView {...vm({ open: false })} />);
 
-    expect(screen.getByRole("link", { name: "Switch to travelling" })).toHaveAttribute("href", "/");
-    expect(screen.queryByText("Switch to travelling")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Switch to guest" })).toHaveAttribute("href", "/");
+    expect(screen.queryByText("Switch to guest")).not.toBeInTheDocument();
   });
 });
 
 describe("HostSidebarView, expanded", () => {
-  it("shows the logo, the seven items and the host card", () => {
+  it("shows the logo, the eight items and the host card", () => {
     renderWithProviders(<HostSidebarView {...vm()} />);
 
     expect(screen.getByAltText("Myjourny")).toBeInTheDocument();
     expect(screen.getByText("myjourny")).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Guide portal" });
     expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual([
-      "Home", "Experiences", "Calendar", "Bookings", "Earnings", "Profile", "Help",
+      "Home", "Experiences", "Calendar", "Bookings", "Reviews", "Earnings", "Profile", "Help",
     ]);
     expect(screen.getByText("Tunde Bakare")).toBeInTheDocument();
     expect(screen.getByText("Verified guide")).toBeInTheDocument();
@@ -71,7 +81,7 @@ describe("HostSidebarView, expanded", () => {
     const { container } = renderWithProviders(<HostSidebarView {...vm()} />);
     const paths = container.querySelectorAll("nav svg path");
 
-    expect(paths).toHaveLength(7);
+    expect(paths).toHaveLength(8);
     paths.forEach((path) => {
       expect(path).toHaveAttribute("fill", "currentColor");
       expect(path).toHaveAttribute("transform");
@@ -153,5 +163,19 @@ describe("HostSidebarView, collapsed", () => {
     expect(screen.queryByText("Tunde Bakare")).not.toBeInTheDocument();
     expect(screen.getByText("TB")).toBeInTheDocument();
     expect(container.querySelector("aside > div:last-child .bg-\\[\\#F5032D\\]")).not.toBeNull();
+  });
+});
+
+describe("HostSidebarView, logging out", () => {
+  it("has a Log out button that signs the host out", async () => {
+    const onLogout = vi.fn();
+    const { user } = renderWithProviders(<HostSidebarView {...vm({ onLogout })} />);
+    await user.click(screen.getByRole("button", { name: "Log out" }));
+    expect(onLogout).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the button, named for screen readers, when the rail is collapsed, and disables it while logging out", () => {
+    renderWithProviders(<HostSidebarView {...vm({ open: false, loggingOut: true })} />);
+    expect(screen.getByRole("button", { name: "Log out" })).toBeDisabled();
   });
 });

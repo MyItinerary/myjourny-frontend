@@ -76,7 +76,7 @@ test("summary matches the agreed format", () => {
   assert.equal(
     summary({ ok: true, sha: "565ec4d6abcdef", seconds: 86.94, posted: 3 }),
     [
-      "## MyJourny Review Complete",
+      "## MJ Scout Review Complete",
       "",
       "| Field | Value |",
       "|---|---|",
@@ -100,7 +100,7 @@ test("summary matches the agreed format", () => {
     posted: 0,
     runUrl: "https://x/run",
   });
-  assert.match(failed, /^## MyJourny Review Failed/);
+  assert.match(failed, /^## MJ Scout Review Failed/);
   assert.match(failed, /\| Review ID \| `n\/a` \|/);
   assert.doesNotMatch(failed, /Open blockers|ai-review/);
   assert.match(failed, /\[See the workflow run\]\(https:\/\/x\/run\)/);
@@ -316,7 +316,7 @@ test("finish on failure marks the check errored, adds 😕 and posts the failed 
     call(github, "createForPullRequestReviewComment").content,
     "confused",
   );
-  assert.match(call(github, "createComment").body, /MyJourny Review Failed/);
+  assert.match(call(github, "createComment").body, /MJ Scout Review Failed/);
 });
 
 test("finish still posts the summary when the trigger comment was deleted", async () => {

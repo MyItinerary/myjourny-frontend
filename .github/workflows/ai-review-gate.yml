@@ -1,5 +1,5 @@
 # Sets the required `ai-review` status to pending on every push to a PR, so
-# merging waits until someone comments "@myjourny" and the review passes
+# merging waits until someone comments "@mj-scout" and the review passes
 # (helios.yml). The review never starts on its own.
 #
 # pull_request_target runs this file from the default branch with secrets,
@@ -32,5 +32,5 @@ jobs:
               sha: context.payload.pull_request.head.sha,
               state: "pending",
               context: "ai-review",
-              description: "Comment @myjourny to run the AI review.",
+              description: "Comment @mj-scout to run the AI review.",
             });

@@ -1,14 +1,7 @@
 "use client";
 
 import {
-  Accessibility,
-  Car,
   Check,
-  ChevronsRight,
-  CloudRain,
-  Languages,
-  Smile,
-  Users,
   Utensils,
   Waves,
   X,
@@ -18,6 +11,7 @@ import {
 import {
   DetailCategoryCards,
   DetailDivider,
+  DetailFact,
   DetailHostStrip,
   DetailNote,
   DetailSection,
@@ -29,15 +23,16 @@ import type { ExperiencePageContent } from "../model/experience-page.types";
 
 type FitKind = ExperienceDetailsViewModel["fit"][number]["kind"];
 
-const FIT_ICONS: Record<FitKind, LucideIcon> = {
-  fitness: ChevronsRight,
-  age: Smile,
-  accessibility: Accessibility,
-  languages: Languages,
+// Illustrations (Figma 2781:42760); swimming and diet keep an outline icon until the design has art.
+const FIT_ICONS: Record<FitKind, LucideIcon | string> = {
+  fitness: "/icons/details/fitness.png",
+  age: "/icons/details/age.png",
+  accessibility: "/icons/details/accessibility.png",
+  languages: "/icons/details/languages.png",
   swim: Waves,
   diet: Utensils,
-  weather: CloudRain,
-  pickup: Car,
+  weather: "/icons/details/weather.png",
+  pickup: "/icons/details/pickup.png",
 };
 
 type Props = {
@@ -60,7 +55,7 @@ export function ExperienceSectionsView({ content, details }: Props) {
       // Some values already end in a full stop ("Not confirmed. Ask the host before you book.").
       body: item.note ? `${item.value.replace(/\.$/, "")}. ${item.note}` : item.value,
     })),
-    ...(guests ? [{ id: "guests", icon: Users, title: guests.label, body: guests.description }] : []),
+    ...(guests ? [{ id: "guests", icon: "/icons/details/group-size.png", title: guests.label, body: guests.description }] : []),
   ];
 
   return (
@@ -111,15 +106,7 @@ export function ExperienceSectionsView({ content, details }: Props) {
         <DetailSection title="Before you book">
           <div className="grid gap-x-4 gap-y-[30px] sm:grid-cols-2">
             {facts.map((fact) => (
-              <div key={fact.id} className="flex items-start gap-3">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
-                  <fact.icon className="size-[18px]" aria-hidden />
-                </div>
-                <div className="flex flex-col gap-0.5">
-                  <span className="text-base font-medium text-foreground">{fact.title}</span>
-                  <span className="text-sm text-muted-foreground">{fact.body}</span>
-                </div>
-              </div>
+              <DetailFact key={fact.id} icon={fact.icon} title={fact.title} body={fact.body} />
             ))}
           </div>
         </DetailSection>

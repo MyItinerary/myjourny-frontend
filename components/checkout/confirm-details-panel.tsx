@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { Clock, User, ChevronDown, Lock, Info, Ban } from "lucide-react";
+import { Clock, User, ChevronDown, Info, Ban } from "lucide-react";
 import { StarIcon } from "@/components/icons/shared-icons";
 import { cn } from "@/lib/utils";
 
@@ -273,20 +273,6 @@ export function ConfirmDetailsPanel({
                   />
                 </div>
 
-                {/* 4. Payment Secured by Paystack Banner */}
-                <div className="flex items-start gap-3.5 rounded-[20px] bg-[#F4F2EE] p-4.5 sm:items-center">
-                  <div className="flex size-7 shrink-0 items-center justify-center pt-0.5 sm:pt-0">
-                    <Lock className="size-5 text-[#6F6B72]" />
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="font-sans text-[15px] font-semibold text-[#130404]">
-                      Payment secured by Paystack
-                    </span>
-                    <span className="font-sans text-xs text-[#6F6B72] mt-0.5">
-                      Payment methods like card, bank transfer, USSD and Pay with Zap all available
-                    </span>
-                  </div>
-                </div>
 
                 {/* 5. Terms and Privacy Agreement */}
                 <p className="font-sans text-xs text-[#6F6B72] sm:text-[13px]">

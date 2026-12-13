@@ -1,9 +1,10 @@
 import Link from "next/link";
 
-import { cn } from "@/lib/utils";
 
 import type { HostListingBuilderViewModel } from "../view-model/use-host-listing-builder-view-model";
+import { MultiSelect } from "./host-builder-multi-select";
 import { ChoiceCard, Field, inputClass, Pill, StepHeading } from "./host-builder-parts";
+import { SwitchRow } from "./host-builder-switch-row";
 
 type Props = { vm: HostListingBuilderViewModel };
 
@@ -17,6 +18,16 @@ export function StepRequirements({ vm }: Props) {
         title="Requirements and safety"
         intro="Tell guests what this experience asks of them, so the right people book and nobody is caught out on the day."
       />
+      <div className={LABEL}>Languages you host in</div>
+      <div className="mb-[22px]">
+        <MultiSelect
+          label="Languages you host in"
+          placeholder="Select languages"
+          options={options.languages.map((l) => ({ value: l.code, label: l.label }))}
+          selected={draft.languages}
+          onToggle={(code) => onToggle("languages", code)}
+        />
+      </div>
       <div className={LABEL}>Fitness level</div>
       <div className="mb-[22px] flex flex-wrap gap-2">
         {options.fitnessLevels.map((f) => (
@@ -71,22 +82,12 @@ export function StepRequirements({ vm }: Props) {
         <input value={draft.accessNote} maxLength={100} onChange={(e) => onField("accessNote", e.target.value)} className={inputClass} />
       </Field>
       <div className="mb-6 rounded-[14px] bg-white p-4 shadow-[inset_0_0_0_1px_#E7E7E7]">
-        <div className="flex items-center gap-3.5">
-          <div className="flex-1">
-            <div className="text-[13.5px] font-medium">Bad weather could cancel this experience</div>
-            <div className="mt-0.5 text-xs text-[#6F6B72]">Turn this on and guests see what happens in bad weather before they pay.</div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={draft.weather}
-            aria-label="Bad weather could cancel this experience"
-            onClick={() => onField("weather", !draft.weather)}
-            className={cn("relative h-[26px] w-[46px] shrink-0 cursor-pointer rounded-full transition-colors", draft.weather ? "bg-[#F5032D]" : "bg-[#E0E0E0]")}
-          >
-            <span className={cn("absolute top-[3px] size-5 rounded-full bg-white transition-[left]", draft.weather ? "left-[23px]" : "left-[3px]")} />
-          </button>
-        </div>
+        <SwitchRow
+          title="Bad weather could cancel this experience"
+          hint="Turn this on and guests see what happens in bad weather before they pay."
+          on={draft.weather}
+          onToggle={() => onField("weather", !draft.weather)}
+        />
         {draft.weather && (
           <p className="mt-3 rounded-xl bg-[#FAF9F7] p-3 text-[12.5px] leading-relaxed text-[#6F6B72]">
             <span className="font-medium text-[#333134]">What guests see:</span> If bad weather stops the experience, you can move to

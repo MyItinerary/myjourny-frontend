@@ -1,6 +1,5 @@
 "use client";
 
-import { CoinsStackedIcon } from "@/components/icons/budget-icons";
 import { PillQuestionScreen, type PillOption } from "@/components/onboarding/pill-question-screen";
 import { useCategories, type Category } from "@/lib/queries/categories";
 import { getPreferences, setPreference } from "@/lib/onboarding/preferences-store";
@@ -36,7 +35,7 @@ export function BudgetContent() {
     .map((category): PillOption | null => {
       const meta = BUDGET_METADATA[category.slug];
       if (!meta) return null;
-      return { id: category.slug, icon: CoinsStackedIcon, label: meta.label, description: meta.description };
+      return { id: category.slug, icon: `/images/onboarding/budget/${category.slug}.png`, label: meta.label, description: meta.description };
     })
     .filter((option): option is PillOption => option !== null);
 
@@ -44,11 +43,11 @@ export function BudgetContent() {
     <PillQuestionScreen
       heading="What's your ideal spend per experience?"
       subtitle="An amount you're comfortable spending per experience"
+      illustration="/images/onboarding/budget.png"
       options={options}
       maxSelected={1}
       continueHref="/onboarding/vibe"
       backHref="/onboarding/who-with"
-      logoGap="152.8px"
       onContinue={(selected) => setPreference("budgetRange", selected[0])}
       getInitialSelected={() => {
         const value = getPreferences().budgetRange;

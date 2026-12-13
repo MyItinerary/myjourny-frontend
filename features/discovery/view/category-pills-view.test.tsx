@@ -35,16 +35,18 @@ describe("CategoryPillsView", () => {
     const { container } = renderWithProviders(
       <CategoryPillsView
         categories={[
-          { id: "a", label: "A", iconSrc: "/images/discovery/categories/street-food-markets.svg" },
+          { id: "a", label: "A", iconSrc: "/images/discovery/categories/street-food-markets.png" },
           { id: "b", label: "B" },
         ]}
         hrefBase="/c"
       />,
     );
-    const icons = container.querySelectorAll('a img');
+    const icons = container.querySelectorAll("a img");
     expect(icons).toHaveLength(1);
-    expect(icons[0]).toHaveAttribute("src", "/images/discovery/categories/street-food-markets.svg");
-    expect(icons[0]).toHaveAttribute("width", "30");
+    expect(icons[0].getAttribute("src")).toContain(encodeURIComponent("/images/discovery/categories/street-food-markets.png"));
+    expect(icons[0]).toHaveAttribute("width", "32");
+    // Height-led sizing, so the 3:2 Local hangout spots art isn't squashed.
+    expect(icons[0]).toHaveClass("h-6", "w-auto", "lg:h-8");
   });
 
   it("uses the design's chevron for See more, turned over for See less", async () => {

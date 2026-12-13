@@ -65,6 +65,43 @@ describe("useListingDraft", () => {
   });
 });
 
+describe("a saved experience being edited", () => {
+  const stored = (key: string) => JSON.parse(window.localStorage.getItem(key) ?? "null");
+
+  it("has its own slot, so it never overwrites the new experience or another one", () => {
+    const fresh = renderHook(() => useListingDraft());
+    act(() => fresh.result.current.update((d) => ({ ...d, title: "Half written" })));
+    const first = renderHook(() => useListingDraft("a"));
+    act(() => first.result.current.load({ ...first.result.current.draft, editingId: "a", title: "Saved A" }));
+    act(() => first.result.current.update((d) => ({ ...d, title: "A, changed" })));
+    const second = renderHook(() => useListingDraft("b"));
+    act(() => second.result.current.load({ ...second.result.current.draft, editingId: "b", title: "Saved B" }));
+
+    expect(fresh.result.current.draft.title).toBe("Half written");
+    expect(first.result.current.draft.title).toBe("A, changed");
+    expect(second.result.current.draft.title).toBe("Saved B");
+
+    act(() => first.result.current.clear());
+    expect(fresh.result.current.draft.title).toBe("Half written");
+    expect(stored("myjourny:host-listing-draft:a")).toBeNull();
+  });
+
+  it("isn't kept until something changes, so the next visit fetches it again", () => {
+    const visit = renderHook(() => useListingDraft("c"));
+    act(() => visit.result.current.load({ ...visit.result.current.draft, editingId: "c", title: "Saved C" }));
+    expect(visit.result.current.draft.title).toBe("Saved C");
+    expect(stored("myjourny:host-listing-draft:c")).toBeNull();
+    visit.unmount();
+    expect(renderHook(() => useListingDraft("c")).result.current.draft.editingId).toBeNull();
+  });
+
+  it("moves an edit left in the old shared slot to its own", () => {
+    window.localStorage.setItem("myjourny:host-listing-draft", JSON.stringify({ editingId: "d", title: "Unsent change" }));
+    expect(renderHook(() => useListingDraft()).result.current.draft.title).toBe("");
+    expect(renderHook(() => useListingDraft("d")).result.current.draft.title).toBe("Unsent change");
+  });
+});
+
 describe("useSampleDraft", () => {
   it("holds the sample in memory, never in storage, and clearing puts the sample back", () => {
     const { result } = renderHook(() => useSampleDraft());

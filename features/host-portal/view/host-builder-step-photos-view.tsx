@@ -10,7 +10,7 @@ import { StepHeading } from "./host-builder-parts";
 type Props = { vm: HostListingBuilderViewModel };
 
 /** Slots shown before any photo is added: the minimum a listing needs. */
-const MIN_SLOTS = 4;
+const MIN_SLOTS = 5; // keep in step with MIN_PHOTOS in the model
 
 const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
 
@@ -67,7 +67,7 @@ export function StepPhotos({ vm }: Props) {
           />
         </div>
         <p className="mb-4 text-center text-xs text-[#6F6B72]">
-          {uploading > 0 ? `Uploading ${uploading}…` : "JPG or PNG · Up to 10 MB each · At least 4 photos"}
+          {uploading > 0 ? `Uploading ${uploading}…` : "JPG or PNG · Up to 10 MB each · At least 5 photos"}
         </p>
 
         <ul aria-label="Your photos" className="grid grid-cols-2 gap-2.5">

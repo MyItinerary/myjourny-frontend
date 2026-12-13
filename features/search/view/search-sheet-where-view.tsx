@@ -85,7 +85,7 @@ export function WhereCardView(vm: SearchSheetViewModel) {
           {vm.tasteQuizHref && (
             <div className="pt-2">
               <Link href={vm.tasteQuizHref} onClick={vm.onClose} className="flex w-full items-center gap-[14px]">
-                <PlaceTile icon="place" />
+                <PlaceTile icon="place" art={QUIZ_ART} />
                 <span className="flex flex-col gap-0.5">
                   <span className="text-base font-medium text-[#333134]">Make it mine.</span>
                   <span className="text-sm text-[#6F6B72]">Take the taste quiz for better picks.</span>
@@ -136,16 +136,28 @@ function ScrollArea({ className, children }: { className?: string; children: Rea
   );
 }
 
-const TILE_ICONS: Record<SheetRowIcon, string> = {
-  place: "/icons/search/area.svg",
-  location: "/icons/search/location.svg",
-  category: "/icons/search/category.svg",
+// The same illustrations as the desktop dropdown: the pin for places, a category's own art (carried
+// on the row), the ticket for events and the binoculars for experiences. A category without art
+// keeps the outline compass.
+// Served as-is (a small static icon), skipping the image optimizer, whose cache served a stale copy.
+const PIN_ART = "/icons/search/destination-pin.png";
+const TILE_ART: Record<SheetRowIcon, string | undefined> = {
+  place: PIN_ART,
+  location: PIN_ART,
+  category: undefined,
 };
+const CATEGORY_FALLBACK = "/icons/search/category.svg";
+const QUIZ_ART = "/images/onboarding/get-to-know-you.png";
 
-function PlaceTile({ icon }: { icon: SheetRowIcon }) {
+function PlaceTile({ icon, art }: { icon: SheetRowIcon; art?: string }) {
+  const src = art ?? TILE_ART[icon];
   return (
     <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-[#F5F3EF]">
-      <Image src={TILE_ICONS[icon]} alt="" width={22} height={22} unoptimized />
+      {src ? (
+        <Image src={src} alt="" width={32} height={32} unoptimized={src === PIN_ART} className="size-8 object-contain" />
+      ) : (
+        <Image src={CATEGORY_FALLBACK} alt="" width={22} height={22} unoptimized />
+      )}
     </span>
   );
 }
@@ -166,7 +178,7 @@ function ListSection({ label, rows }: { label: string; rows: SheetListRow[] }) {
 function PlaceRow({ row }: { row: SheetListRow }) {
   return (
     <button type="button" onClick={row.onSelect} className="flex h-16 w-full shrink-0 cursor-pointer items-center gap-[14px] text-left">
-      <PlaceTile icon={row.icon} />
+      <PlaceTile icon={row.icon} art={row.art} />
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="truncate text-base font-medium text-[#333134]">{row.title}</span>
         {row.subtitle && <span className="truncate text-sm text-[#6F6B72]">{row.subtitle}</span>}
@@ -190,15 +202,24 @@ function MatchTile({ row }: { row: SheetMatchRow }) {
   if (row.image) {
     return <ExperienceSuggestionThumbnail src={row.image.src} fallback={row.image.fallback} alt="" className="size-10 rounded-[12px]" />;
   }
-  const icon =
-    row.kind === "event"
-      ? { src: "/icons/search/ticket.svg", size: 16 }
-      : row.kind === "category"
-        ? { src: TILE_ICONS.category, size: 20 }
-        : { src: TILE_ICONS.location, size: 20 };
+  if (row.art) {
+    return (
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-[#F5F3EF]">
+        <Image src={row.art} alt="" width={28} height={28} className="size-7 object-contain" />
+      </span>
+    );
+  }
+  // Areas and destinations: the pin. (Categories, events and experiences carry their art on the row.)
+  if (row.kind === "area" || row.kind === "destination") {
+    return (
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-[#F5F3EF]">
+        <Image src={PIN_ART} alt="" width={28} height={28} unoptimized className="size-7 object-contain" />
+      </span>
+    );
+  }
   return (
     <span className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-[#F5F3EF]">
-      <Image src={icon.src} alt="" width={icon.size} height={icon.size} unoptimized />
+      <Image src={CATEGORY_FALLBACK} alt="" width={20} height={20} unoptimized />
     </span>
   );
 }
@@ -221,7 +242,6 @@ function MatchRow({ row }: { row: SheetMatchRow }) {
               ),
             )}
           </span>
-          {row.kind === "event" && <Image src="/icons/search/ticket.svg" alt="" width={16} height={16} unoptimized className="shrink-0" />}
         </span>
         <span className="truncate text-[13px] text-[#6F6B72]">{row.subtitle}</span>
       </span>

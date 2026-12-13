@@ -19,7 +19,14 @@ const CHIP_LIGHT = "bg-[#f1eeea] text-[#1f1c20] hover:bg-[#e6e2dc]";
 const CHIP_DARK = "bg-[#1f1c20] text-white hover:bg-[#383438]";
 
 // Panel widths, so a dropdown opened near the right edge stays inside the row.
-const PANEL_WIDTH: Record<DropdownFilterId, number> = { dates: 700, duration: 340, languages: 340, age: 340 };
+const PANEL_WIDTH: Record<DropdownFilterId, number> = {
+  dates: 700,
+  duration: 340,
+  languages: 340,
+  age: 340,
+  timeOfDay: 340,
+  price: 400,
+};
 
 function fadeMask(left: boolean, right: boolean) {
   if (!left && !right) return undefined;

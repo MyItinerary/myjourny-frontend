@@ -109,26 +109,104 @@ function Detail({ detail, vm }: { detail: BookingDetail; vm: HostBookingsViewMod
         </section>
       )}
 
-      {detail.canCheckIn && (
-        <div className="flex gap-[9px] pb-[26px]">
-          <Link
-            href={detail.scanHref}
-            className="flex h-[42px] items-center gap-[7px] rounded-full bg-white px-4 text-[13px] font-medium text-[#333134] shadow-[inset_0_0_0_1px_#E7E7E7] lg:hidden"
-          >
-            <svg aria-hidden width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
-              <path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15" />
-              <path d="M7.5 12h9" />
-            </svg>
-            <span>Scan their ticket</span>
-          </Link>
-          <button
-            type="button"
-            onClick={vm.onReportNoShow}
-            className="h-[42px] cursor-pointer rounded-full bg-white px-4 text-[13px] font-medium text-[#F5032D] shadow-[inset_0_0_0_1px_#FACDD3]"
-          >
-            Report a no show
-          </button>
+      {(detail.canCheckIn || detail.canReportNoShow || detail.canUndoNoShow) && (
+        <div className="flex flex-wrap gap-[9px] pb-[26px]">
+          {detail.canCheckIn && (
+            <Link
+              href={detail.scanHref}
+              className="flex h-[42px] items-center gap-[7px] rounded-full bg-white px-4 text-[13px] font-medium text-[#333134] shadow-[inset_0_0_0_1px_#E7E7E7] lg:hidden"
+            >
+              <svg aria-hidden width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15" />
+                <path d="M7.5 12h9" />
+              </svg>
+              <span>Scan their ticket</span>
+            </Link>
+          )}
+          {detail.canReportNoShow && (
+            <button
+              type="button"
+              onClick={vm.onReportNoShow}
+              disabled={vm.savingNoShow}
+              className="h-[42px] cursor-pointer rounded-full bg-white px-4 text-[13px] font-medium text-[#F5032D] shadow-[inset_0_0_0_1px_#FACDD3] disabled:opacity-60"
+            >
+              Report a no show
+            </button>
+          )}
+          {detail.canUndoNoShow && (
+            <button
+              type="button"
+              onClick={vm.onUndoNoShow}
+              disabled={vm.savingNoShow}
+              className="h-[42px] cursor-pointer rounded-full bg-white px-4 text-[13px] font-medium text-[#333134] shadow-[inset_0_0_0_1px_#E7E7E7] disabled:opacity-60"
+            >
+              They did come: undo the no-show
+            </button>
+          )}
         </div>
+      )}
+      {(detail.canComplete || detail.canCancel) && !detail.cancel && (
+        <div className="flex flex-wrap gap-[9px] pb-[26px]">
+          {detail.canComplete && (
+            <button
+              type="button"
+              onClick={vm.onComplete}
+              disabled={vm.completing}
+              className="h-[42px] cursor-pointer rounded-full bg-[#333134] px-4 text-[13px] font-medium text-white disabled:opacity-60"
+            >
+              {vm.completing ? "Saving…" : "Mark as complete"}
+            </button>
+          )}
+          {detail.canCancel && (
+            <button
+              type="button"
+              onClick={vm.onStartCancel}
+              className="h-[42px] cursor-pointer rounded-full bg-white px-4 text-[13px] font-medium text-[#F5032D] shadow-[inset_0_0_0_1px_#FACDD3]"
+            >
+              Cancel booking
+            </button>
+          )}
+        </div>
+      )}
+
+      {detail.cancel && (
+        <form
+          aria-label="Cancel this booking"
+          className={cn(NOTE_CARD, "mb-[26px] flex flex-col gap-3 p-4")}
+          onSubmit={(e) => {
+            e.preventDefault();
+            vm.onConfirmCancel();
+          }}
+        >
+          <p className="text-[13px] leading-[1.6] text-pretty text-[#333134]">{detail.cancel.note}</p>
+          <label htmlFor="cancel-reason" className="text-[13px] font-medium text-[#333134]">
+            Why are you cancelling?
+          </label>
+          <textarea
+            id="cancel-reason"
+            value={detail.cancel.reason}
+            onChange={(e) => vm.onCancelReason(e.target.value)}
+            rows={3}
+            placeholder="For example: the boat is being repaired that day."
+            className="rounded-xl bg-white p-3 text-[13.5px] text-[#333134] shadow-[inset_0_0_0_1px_#E7E7E7] outline-none focus:shadow-[inset_0_0_0_1.5px_#333134]"
+          />
+          <div className="flex flex-wrap gap-[9px]">
+            <button
+              type="submit"
+              disabled={!detail.cancel.canConfirm}
+              className="h-[42px] cursor-pointer rounded-full bg-[#F5032D] px-4 text-[13px] font-medium text-white disabled:cursor-default disabled:opacity-50"
+            >
+              {vm.cancellingBooking ? "Cancelling…" : "Cancel the booking"}
+            </button>
+            <button
+              type="button"
+              onClick={vm.onKeepBooking}
+              className="h-[42px] cursor-pointer rounded-full bg-white px-4 text-[13px] font-medium text-[#333134] shadow-[inset_0_0_0_1px_#E7E7E7]"
+            >
+              Keep it
+            </button>
+          </div>
+        </form>
       )}
     </div>
   );

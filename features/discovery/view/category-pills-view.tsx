@@ -37,10 +37,13 @@ export function CategoryPillsView({ categories, hrefBase, visibleCount = 7 }: Ca
               <Link
                 key={category.id}
                 href={`${hrefBase}/${category.id}`}
-                className="flex items-center gap-2 rounded-xl border border-[#E0DFDD] bg-white px-3 py-2 transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/20 hover:shadow-xs"
+                className="flex items-center gap-2 rounded-xl border border-[#E0DFDD] bg-white px-3 py-2 transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/20 hover:shadow-xs lg:gap-[13px] lg:rounded-[15px] lg:p-3"
               >
-                {category.iconSrc ? <Image src={category.iconSrc} alt="" width={30} height={30} unoptimized className="size-5 shrink-0" /> : null}
-                <span className="font-sans text-sm leading-5 font-medium whitespace-nowrap text-[#333134] lg:text-[15px] lg:leading-[22px]">
+                {/* Height-led so wider art (Local hangout spots is 3:2) keeps its proportions. */}
+                {category.iconSrc ? (
+                  <Image src={category.iconSrc} alt="" width={32} height={32} className="h-6 w-auto shrink-0 lg:h-8" />
+                ) : null}
+                <span className="font-sans text-[15px] leading-[22px] font-medium whitespace-nowrap text-[#333134] lg:text-[18px] lg:leading-[27px]">
                   {category.label}
                 </span>
               </Link>

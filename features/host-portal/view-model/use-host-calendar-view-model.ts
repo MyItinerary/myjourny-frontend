@@ -17,6 +17,7 @@ import {
   dateKey,
 } from "../model/calendar";
 import { useHostCalendar } from "../model/calendar-data";
+import { bookingsInTheWay, type GuideBlockResult, useBlockGuideDates, useUnblockGuideDate } from "../model/guide-calendar-api";
 import type { CalendarEvent, CalendarView } from "../model/calendar.types";
 import { HOST_PORTAL_BASE } from "../model/nav";
 import type { HostPageHeader } from "./use-host-home-view-model";
@@ -85,17 +86,20 @@ const HINT = "Click a date, or press and drag across dates, to block them.";
 export function useHostCalendarViewModel(): HostCalendarViewModel {
   const preview = usePreviewMode();
   const today = useToday();
-  const { events, initialBlocked } = useHostCalendar(preview, today);
 
   const [view, setView] = useState<CalendarView>("month");
   const [anchorState, setAnchor] = useState<string | null>(null);
   const [day, setDay] = useState<string | null>(null);
-  // Starts as the sample's blocked dates in the preview; nothing else is saved yet.
+  // Only the design preview keeps blocked dates here; real ones are saved to itin.
   const [blockedState, setBlocked] = useState<string[] | null>(null);
   const [drag, setDrag] = useState<{ from: string; to: string } | null>(null);
 
   const anchor = anchorState ?? today;
-  const blocked = blockedState ?? initialBlocked;
+  const [from, to] = anchor ? shownRange(view, anchor) : [null, null];
+  const { events, initialBlocked, live } = useHostCalendar(preview, today, from, to);
+  const blockDates = useBlockGuideDates();
+  const unblockDate = useUnblockGuideDate();
+  const blocked = live ? initialBlocked : (blockedState ?? initialBlocked);
 
   if (!today || !anchor) {
     return emptyModel();
@@ -142,7 +146,40 @@ export function useHostCalendarViewModel(): HostCalendarViewModel {
   const step = (dir: 1 | -1) => setAnchor(view === "week" ? addDays(anchor, 7 * dir) : dateKey(new Date(year, month + dir, 1)));
 
   const open = (date: string) => setDay(date);
-  const block = (dates: string[]) => setBlocked((cur) => [...(cur ?? initialBlocked), ...dates.filter((d) => !(cur ?? initialBlocked).includes(d))]);
+  const saveBlock = (dates: string[], cancelBookings = false) =>
+    blockDates.mutate(
+      { dates, cancelBookings },
+      {
+        onSuccess: (result) => toast.success(blockedMessage(dates.length, result)),
+        onError: (error) => {
+          const inTheWay = bookingsInTheWay(error);
+          if (inTheWay === null) {
+            toast.error("Couldn't block those dates. Please try again.");
+            return;
+          }
+          toast.warning(
+            `${inTheWay} ${inTheWay === 1 ? "booking is" : "bookings are"} on ${dates.length === 1 ? "this date" : "these dates"}. Blocking cancels ${inTheWay === 1 ? "it" : "them"}, and paid guests get a full refund.`,
+            { action: { label: "Block anyway", onClick: () => saveBlock(dates, true) }, duration: 15000 },
+          );
+        },
+      },
+    );
+  const block = (dates: string[]) => {
+    const fresh = dates.filter((d) => !blocked.includes(d));
+    if (!fresh.length) return;
+    if (live) saveBlock(fresh);
+    else setBlocked([...blocked, ...fresh]);
+  };
+  const unblock = (date: string) => {
+    if (!live) {
+      setBlocked(blocked.filter((d) => d !== date));
+      return;
+    }
+    unblockDate.mutate(date, {
+      onSuccess: () => toast.success("Date open again."),
+      onError: () => toast.error("Couldn't open that date. Please try again."),
+    });
+  };
 
   const panel: DayPanel | null = day
     ? (() => {
@@ -205,10 +242,27 @@ export function useHostCalendarViewModel(): HostCalendarViewModel {
     onToggleBlock: () => {
       if (!day) return;
       if (day < today && !blocked.includes(day)) return;
-      if (blocked.includes(day)) setBlocked(blocked.filter((d) => d !== day));
+      if (blocked.includes(day)) unblock(day);
       else block([day]);
     },
   };
+}
+
+/** The first and last date the month or week view shows. */
+function shownRange(view: CalendarView, anchor: string): [string, string] {
+  if (view === "week") {
+    const start = weekStart(anchor);
+    return [start, addDays(start, 6)];
+  }
+  const base = parseKey(anchor);
+  return [dateKey(new Date(base.getFullYear(), base.getMonth(), 1)), dateKey(new Date(base.getFullYear(), base.getMonth() + 1, 0))];
+}
+
+function blockedMessage(days: number, { cancelled, refund_requests }: GuideBlockResult): string {
+  const what = `${days === 1 ? "Date" : `${days} dates`} blocked.`;
+  const hit = cancelled + refund_requests;
+  if (!hit) return what;
+  return `${what} ${hit} ${hit === 1 ? "booking was" : "bookings were"} cancelled${refund_requests ? "; paid guests get a full refund" : ""}.`;
 }
 
 function emptyModel(): HostCalendarViewModel {

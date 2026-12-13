@@ -1,7 +1,7 @@
-# MyJourny Review bot. Posts as the myjourny-review GitHub App. Internal names
+# MJ Scout bot. Posts as the mj-scout GitHub App. Internal names
 # (files, secrets) still say "helios". Setup notes: .github/helios/README.md.
 #
-# - review: comment "@myjourny" on a PR. It reacts 👀, reviews the diff with
+# - review: comment "@mj-scout" on a PR. It reacts 👀, reviews the diff with
 #   Claude (skipping anything it raised before), posts inline comments as one
 #   review, sets the required `ai-review` status (red while blocker threads
 #   are open), adds 🚀 next to 👀 and posts a summary.
@@ -15,7 +15,7 @@
 # Security: comment events run with secrets, so only repo collaborators can
 # trigger it, the PR code is read but never executed, and the scripts and
 # prompts come from the default branch, never from the PR.
-name: MyJourny Review
+name: MJ Scout
 
 on:
   issue_comment:
@@ -36,13 +36,13 @@ jobs:
     name: helios
     if: >-
       (github.event.issue.pull_request || github.event.pull_request) &&
-      contains(github.event.comment.body, '@myjourny') &&
+      contains(github.event.comment.body, '@mj-scout') &&
       github.event.comment.user.type != 'Bot' &&
       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Job-level, so the skipped runs every other PR comment creates never join
-    # the queue (and can't cancel a waiting @myjourny review).
+    # the queue (and can't cancel a waiting @mj-scout review).
     concurrency:
       group: helios-pr-${{ github.event.issue.number || github.event.pull_request.number }}
       cancel-in-progress: false
@@ -166,13 +166,13 @@ jobs:
               runUrl: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
             });
 
-  # A reply (without @myjourny) in a thread: is the thread the bot's?
+  # A reply (without @mj-scout) in a thread: is the thread the bot's?
   reply-check:
     name: helios-reply-check
     if: >-
       github.event_name == 'pull_request_review_comment' &&
       github.event.comment.in_reply_to_id &&
-      !contains(github.event.comment.body, '@myjourny') &&
+      !contains(github.event.comment.body, '@mj-scout') &&
       github.event.comment.user.type != 'Bot' &&
       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
     runs-on: ubuntu-latest

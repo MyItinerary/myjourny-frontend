@@ -10,6 +10,16 @@ import { inputClass } from "./host-builder-parts";
 export function LocationPicker({ place }: { place: HostListingBuilderViewModel["place"] }) {
   return (
     <div className="mb-[22px]">
+      <label className="mb-3 block">
+        <span className="mb-1.5 block text-base font-medium text-[#333134]">Country</span>
+        <select aria-label="Country" value={place.country} onChange={(e) => place.onCountry(e.target.value)} className={inputClass}>
+          {place.countries.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="mb-1.5 text-base font-medium text-[#333134]">Locations</div>
       <div
         className="relative"

@@ -119,6 +119,41 @@ describe("useExperienceReviewsViewModel", () => {
     expect(result.current.summary).toBeTruthy();
   });
 
+  describe("the host's reply", () => {
+    const withReply = () =>
+      server.use(
+        http.get(apiUrl("/experiences/exp-1/reviews"), () =>
+          HttpResponse.json({
+            items: [
+              { ...item("a", "Ngozi A."), rating: 5, comment: "Loved it", created_at: "2026-11-01T00:00:00", reply: { text: "Thank you, Ngozi!", replied_at: "2026-11-02T00:00:00" } },
+              { ...item("b", "Bayo K."), rating: 4, comment: "Good", created_at: "2026-10-01T00:00:00", reply: null },
+            ],
+            total: 2,
+            page: 1,
+            limit: 6,
+            rating: 4.5,
+          }),
+        ),
+      );
+
+    it("shows itin's reply under the review, from the host by first name", async () => {
+      withReply();
+      const { result } = renderHookWithProviders(() =>
+        useExperienceReviewsViewModel("exp-1", { rating: 4.5, review_count: 2, host: { display_name: "Tunde Bakare" } }),
+      );
+      await waitFor(() => expect(result.current.reviews).toHaveLength(2));
+      expect(result.current.reviews[0].hostReply).toEqual({ author: "Tunde, host", text: "Thank you, Ngozi!", initials: "T" });
+      expect(result.current.reviews[1].hostReply).toBeNull();
+    });
+
+    it("calls them Your host when the name isn't known", async () => {
+      withReply();
+      const { result } = renderHookWithProviders(() => useExperienceReviewsViewModel("exp-1"));
+      await waitFor(() => expect(result.current.reviews).toHaveLength(2));
+      expect(result.current.reviews[0].hostReply).toMatchObject({ author: "Your host", initials: "YH" });
+    });
+  });
+
   describe("search, sort, filter and votes", () => {
     const setup = async () => {
       server.use(

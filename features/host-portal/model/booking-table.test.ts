@@ -48,6 +48,7 @@ describe("summaries", () => {
     expect(bookingsResultLine(1, 6)).toBe("1 booking");
     expect(bookingsResultLine(3, 6)).toBe("3 bookings");
     expect(bookingsResultLine(1, 1)).toBe("1 booking");
+    expect(bookingsResultLine(6, 6, true)).toBe("6 bookings");
   });
 
   it("summarises the page header", () => {
@@ -76,6 +77,9 @@ describe("reference data", () => {
 
   it("colours a status like the matching experience status", () => {
     expect(bookingChip("Confirmed")).toBe("Live");
+    expect(bookingChip("Checked in")).toBe("Live");
+    expect(bookingChip("No show")).toBe("Rejected");
+    expect(bookingChip("Cancelling")).toBe("In review");
     expect(bookingChip("Waiting on you")).toBe("In review");
     expect(bookingChip("Cancelled by guest")).toBe("Rejected");
     expect(bookingChip("Paid out")).toBe("Draft");

@@ -3,14 +3,20 @@
  * fields the dashboard reads. */
 export type GuideExperience = {
   id: string;
-  /** ACTIVE is live; INACTIVE is incomplete or taken down. */
+  /** ACTIVE is live; INACTIVE is incomplete, taken down, hidden, paused or archived. */
   status: string;
   /** Why an admin took it down. */
   review_note?: string | null;
+  /** When the host hid it from search, paused new bookings or archived it. */
+  hidden_at?: string | null;
+  paused_at?: string | null;
+  archived_at?: string | null;
   title: string;
   headline?: string | null;
   description?: string | null;
   city?: string | null;
+  country?: string | null;
+  currency?: string | null;
   duration_minutes?: number | null;
   group_size_min?: number | null;
   group_size_max?: number | null;
@@ -33,6 +39,9 @@ export type GuideExperience = {
   age_policy?: string | null;
   min_age?: number | null;
   weather_dependent?: boolean;
+  languages?: string[] | null;
+  pickup_available?: boolean;
+  pickup_note?: string | null;
   // Read back into the builder when the guide edits it.
   latitude?: number | null;
   longitude?: number | null;
@@ -53,6 +62,15 @@ export type GuideExperience = {
   dietary_options?: string[] | null;
   what_to_wear_items?: string[] | null;
   host_note?: string | null;
+};
+
+/** What the host can do to a listing from the dashboard (`POST /guide/experiences/{id}/status`). */
+export type GuideListingAction = "hide" | "show" | "pause" | "resume" | "archive" | "unarchive";
+
+/** `POST /guide/experiences/bulk-status`: listings the action didn't fit are skipped, with why. */
+export type GuideBulkResult = {
+  updated: string[];
+  skipped: { id: string; reason: string; missing?: string[] | null }[];
 };
 
 /** Interest category slug -> its name, for the Category column. */

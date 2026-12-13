@@ -172,7 +172,7 @@ Write the description for a reviewer or PM who hasn't read the code:
 3. Tick "I followed How to verify myself" and "UI matches Figma" only once you have done them yourself. An AI agent must not tick these two for you; it has to ask you first.
 4. If a requirement isn't met, fix it or open the PR as a draft and list what is missing at the top of the description.
 
-After pushing, watch the checks until `ci` and `pr-format` are green, then comment `@myjourny`. A red PR is the author's to fix before asking anyone for review. If someone else pushes a fix to your branch, they leave an inline comment that tags you and explains it.
+After pushing, watch the checks until `ci` and `pr-format` are green, then comment `@mj-scout`. A red PR is the author's to fix before asking anyone for review. If someone else pushes a fix to your branch, they leave an inline comment that tags you and explains it.
 
 **Size:** aim for under ~400 changed lines (excluding lockfiles and generated files). Split large features into stacked PRs: model first, then view-model, then view.
 
@@ -200,12 +200,12 @@ There are three required checks, plus review:
 
 ### AI review
 
-The AI review never runs on its own. When your PR is ready, comment `@myjourny` on it.
+The AI review never runs on its own. When your PR is ready, comment `@mj-scout` on it.
 
-The bot (`myjourny-review[bot]`) reacts 👀, reviews the diff against these rules, and posts inline comments marked 🔴 blocker, 🟡 should fix or 🔵 nit. It also flags a description whose "Product behaviour" doesn't match the code. When it's done it adds 🚀 and posts a summary.
+The bot (`mj-scout[bot]`) reacts 👀, reviews the diff against these rules, and posts inline comments marked 🔴 blocker, 🟡 should fix or 🔵 nit. It also flags a description whose "Product behaviour" doesn't match the code. When it's done it adds 🚀 and posts a summary.
 
 - **`ai-review` is green** once the latest commit has been reviewed and no 🔴 blocker threads are unresolved.
-- **To clear a blocker:** fix it, resolve the thread, then comment `@myjourny` again. Re-reviews don't repeat earlier comments.
+- **To clear a blocker:** fix it, resolve the thread, then comment `@mj-scout` again. Re-reviews don't repeat earlier comments.
 - **To answer a comment:** reply to it. The bot responds in the thread: it checks a claimed fix, accepts a reasonable explanation, or answers your question.
 - **Every push resets `ai-review` to pending**, so ask for a review once the PR is otherwise ready.
 

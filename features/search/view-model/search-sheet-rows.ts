@@ -1,5 +1,5 @@
 import { recentSearchDates, type RecentSearch } from "../model/recent-searches";
-import { formatGuestsText } from "../model/search";
+import { EVENT_ICON, EXPERIENCE_ICON, formatGuestsText } from "../model/search";
 import { describeDates, LAGOS_AREAS, matchesQuery, matchSegments } from "../model/search-sheet";
 import type { TextSegment } from "../model/search-sheet.types";
 import type {
@@ -17,6 +17,8 @@ export interface SheetListRow {
   title: string;
   subtitle?: string;
   icon: SheetRowIcon;
+  /** An illustration that replaces the tile's icon (categories have their own). */
+  art?: string;
   onSelect: () => void;
 }
 
@@ -29,6 +31,8 @@ export interface SheetMatchRow {
   subtitle: string;
   /** Experiences only: their cover photo, and what shows if it fails to load. */
   image?: { src: string | null; fallback: string };
+  /** Categories and events: an illustration for the tile. */
+  art?: string;
   onSelect: () => void;
 }
 
@@ -71,6 +75,7 @@ export function activityRows(activities: ActivitySuggestion[], actions: SheetRow
     title: act.label,
     subtitle: act.subtitle,
     icon: "category",
+    art: act.icon,
     onSelect: () => actions.pickActivity(act),
   }));
 }
@@ -127,6 +132,7 @@ export function matchGroups(query: string, suggestions: SheetSuggestions, action
         kind: "category",
         title: matchSegments(act.label, query),
         subtitle: act.subtitle,
+        art: act.icon,
         onSelect: () => actions.pickActivity(act),
       })),
     },
@@ -138,7 +144,7 @@ export function matchGroups(query: string, suggestions: SheetSuggestions, action
         kind: "experience",
         title: matchSegments(exp.title, query),
         subtitle: exp.city || exp.subtitle,
-        image: { src: exp.cover_image_url ?? null, fallback: exp.fallbackImage },
+        art: EXPERIENCE_ICON,
         onSelect: () => actions.openExperience(exp),
       })),
     },
@@ -150,6 +156,7 @@ export function matchGroups(query: string, suggestions: SheetSuggestions, action
         kind: "event",
         title: matchSegments(ev.title, query),
         subtitle: ev.subtitle,
+        art: EVENT_ICON,
         onSelect: () => actions.pickEvent(ev),
       })),
     },

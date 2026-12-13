@@ -1,55 +1,10 @@
-// The icon each interest category and subcategory carries on the "Discover by
-// categories" pills (Figma 2751:6482 for categories, 2751:5903 for subcategories).
-const ICONS = "/images/discovery/categories";
+import { categoryArt, slugOf } from "@/lib/category-art";
 
-const BY_SLUG: Record<string, string> = {
-  // Categories
-  "local-food-drinks": "street-food-markets",
-  "culture-history": "building-08",
-  "nature-outdoors": "parks-green-spaces",
-  "art-creativity": "design-creative-spaces",
-  "wellness-calm": "face-content",
-  "street-life": "users-03",
-  "events-live-shows": "music-note-01",
-  // Subcategories
-  "street-food-markets": "street-food-markets",
-  "cafes-coffee-culture": "cafes-coffee-culture",
-  "bars-nightlife-drinks": "bars-nightlife-drinks",
-  "museums-heritage-sites": "building-08",
-  "local-traditions-festivals": "local-traditions-festivals",
-  "historic-neighborhoods-landmarks": "building-01",
-  "hiking-trails": "hiking-trails",
-  "beaches-waterfronts": "umbrella-03",
-  "parks-green-spaces": "parks-green-spaces",
-  "galleries-exhibitions": "image-01",
-  "street-art-murals": "street-art-murals",
-  "design-creative-spaces": "design-creative-spaces",
-  "spas-massage": "face-content",
-  "yoga-meditation": "yoga-meditation",
-  "quiet-retreats-nature-escapes": "quiet-retreats-nature-escapes",
-  "markets-vendors": "building-02",
-  "neighborhood-walks": "neighborhood-walks",
-  "local-hangout-spots": "users-03",
-  "concerts-festivals": "music-note-01",
-  "comedy-theatre": "comedy-theatre",
-  "sports-watch-parties": "sports-watch-parties",
-};
+export { slugOf };
 
-/** "Cafés & coffee culture" as "cafes-coffee-culture", the shape our category slugs take. */
-export function slugOf(label: string): string {
-  return label
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/&/g, " ")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
-
-/** The pill's icon, found by slug and, failing that, by its name. Undefined when the design has none. */
+/** The pill's icon (see lib/category-art), found by slug and, failing that, by its name. */
 export function categoryIcon(slug: string, label: string): string | undefined {
-  const name = BY_SLUG[slug] ?? BY_SLUG[slugOf(label)];
-  return name ? `${ICONS}/${name}.svg` : undefined;
+  return categoryArt(slug, label);
 }
 
 /** The design's subcategories under each category, for someone who has done the taste quiz while

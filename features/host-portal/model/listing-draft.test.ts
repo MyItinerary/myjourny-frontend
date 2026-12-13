@@ -15,7 +15,7 @@ const complete = (): ListingDraft => ({
   whenType: "recurring" as const, days: ["Sat"], slots: ["16:00"],
   price: "9000", maxG: "8", refund: "full_refund_until", refundHours: "24", inc: ["Photos"], exc: ["Lunch"],
   fitness: "easy", agePolicy: "minimum_age", ageMin: "12", access: "not_confirmed", safetyAgreed: true, photoRightsAgreed: true,
-  photos: ["a", "b", "c", "d"],
+  photos: ["a", "b", "c", "d", "e"],
 });
 
 describe("sectionsDone", () => {
@@ -28,7 +28,7 @@ describe("sectionsDone", () => {
     expect(checklistFor(complete()).every((c) => c.ok)).toBe(true);
   });
 
-  it("needs a category, a long enough description and four photos", () => {
+  it("needs a category, a long enough description and five photos", () => {
     const d = { ...complete(), cats: [], desc: "short", photos: ["a"] };
     expect(sectionsDone(d)).toMatchObject({ 1: false, 2: false, 8: false });
   });
@@ -73,7 +73,7 @@ describe("sectionsDone", () => {
     expect(sectionsDone({ ...complete(), safetyAgreed: false })[7]).toBe(false);
   });
 
-  it("needs the photo rights ticked as well as four photos", () => {
+  it("needs the photo rights ticked as well as five photos", () => {
     expect(sectionsDone({ ...complete(), photoRightsAgreed: false })[8]).toBe(false);
   });
 });
@@ -119,16 +119,25 @@ describe("helpers", () => {
   it("describes the meta line, photos and booking type", () => {
     expect(metaLine({ ...complete(), dur: "3", area: "Island" })).toBe("3 hours · Up to 8 · Island, Lagos");
     expect([photoLabel(0), photoLabel(1), photoLabel(3)]).toEqual(["No photos yet", "1 photo", "3 photos"]);
-    expect(photoHint(0)).toMatch(/at least four to publish/);
-    expect(photoHint(2)).toBe("You need at least four. You have 2.");
-    expect(photoHint(4)).toMatch(/Enough to publish/);
+    expect(photoHint(0)).toMatch(/at least five to publish/);
+    expect(photoHint(2)).toBe("You need at least five. You have 2.");
+    expect(photoHint(5)).toMatch(/Enough to publish/);
+  });
+});
+
+describe("pickup in the checklist", () => {
+  it("asks where guests are picked up only when pickup is on", () => {
+    const label = (pickup: boolean) => checklistFor({ ...complete(), pickup })[2].label;
+    expect(label(true)).toContain("where you pick guests up");
+    expect(label(false)).not.toContain("pick guests up");
   });
 });
 
 describe("firstIncomplete", () => {
   it("is the first required step not filled in, or the last step once all eight are", () => {
     expect(firstIncomplete(blankDraft())).toBe(1);
-    expect(firstIncomplete({ ...complete(), cue: "" })).toBe(3);
+    expect(firstIncomplete({ ...complete(), locations: [] })).toBe(3);
+    expect(firstIncomplete({ ...complete(), pickup: true, pickupNote: "Any hotel", cue: "" })).toBe(3);
     expect(firstIncomplete({ ...complete(), photos: [] })).toBe(8);
     expect(firstIncomplete(complete())).toBe(11);
   });
@@ -155,11 +164,11 @@ describe("start times", () => {
 describe("the long description's length", () => {
   const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(" ");
 
-  it("needs between 100 and 1,000 words", () => {
+  it("needs between 100 and 500 words", () => {
     expect(descLengthOk(words(99))).toBe(false);
     expect(descLengthOk(words(100))).toBe(true);
-    expect(descLengthOk(words(1000))).toBe(true);
-    expect(descLengthOk(words(1001))).toBe(false);
+    expect(descLengthOk(words(500))).toBe(true);
+    expect(descLengthOk(words(501))).toBe(false);
   });
 
   it("cuts text off after the limit, keeping its spacing, and leaves shorter text alone", () => {
@@ -199,5 +208,16 @@ describe("start and end times", () => {
     expect(hoursBetween("22:00", "01:00")).toBe("3");
     expect(hoursBetween("16:00", "16:00")).toBe("24");
     expect(hoursBetween("", "19:00")).toBe("");
+  });
+});
+
+describe("the meeting point fields", () => {
+  it("are optional until pickup is on, then the meeting point, its photo and the pickup note are all needed", () => {
+    const base = { ...complete(), cue: "", meetPhoto: "" };
+    expect(sectionsDone(base)[3]).toBe(true);
+    const pickup = { ...base, pickup: true, pickupNote: "Any hotel" };
+    expect(sectionsDone(pickup)[3]).toBe(false);
+    expect(sectionsDone({ ...pickup, cue: "Gate", meetPhoto: "https://x/m.jpg" })[3]).toBe(true);
+    expect(checklistFor(pickup).find((c) => c.step === 3)?.label).toContain("where you pick guests up");
   });
 });

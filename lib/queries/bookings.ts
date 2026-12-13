@@ -54,6 +54,10 @@ export type Booking = {
   what_to_bring?: string | null;
   host_phone?: string | null;
   cancelled_at?: string | null;
+  /** The ticket QR's signed token (traveller only), and check-in / no-show times. */
+  check_in_token?: string | null;
+  checked_in_at?: string | null;
+  no_show_at?: string | null;
   created_at?: string | null;
   updated_at?: string | null;
   // Signed downloads: the PDF receipt once paid, the calendar file once confirmed.

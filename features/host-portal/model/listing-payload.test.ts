@@ -4,7 +4,7 @@ import type { Category } from "@/lib/queries/categories";
 
 import { blankDraft } from "./listing-draft";
 import type { ListingDraft } from "./listing-draft.types";
-import { draftFromExperience, interestTags, namesFromTags, orderedPhotos, privatePrice, toExperiencePayload } from "./listing-payload";
+import { draftFromExperience, draftPrice, interestTags, namesFromTags, orderedPhotos, privatePrice, toDraftPayload, toExperiencePayload } from "./listing-payload";
 
 const cat = (id: number, slug: string, text: string, children: Category[] = []): Category => ({
   id, parent_id: null, slug, text, category_type: "interest", is_active: true, children,
@@ -44,6 +44,9 @@ const draft = (over: Partial<ListingDraft> = {}): ListingDraft => ({
   refund: "full_refund_until",
   refundHours: "24",
   weather: true,
+  languages: ["en", "pcm"],
+  pickup: true,
+  pickupNote: "Hotels in Lekki",
   photos: ["a", "b", "c"],
   cover: 1,
   area: "Lekki",
@@ -94,6 +97,9 @@ describe("toExperiencePayload", () => {
       accessibility: "not_suitable",
       accessibility_note: "Steps down to the water",
       weather_dependent: true,
+      languages: ["en", "pcm"],
+      pickup_available: true,
+      pickup_note: "Hotels in Lekki",
       refund_policy: "full_refund_until",
       free_cancellation_hours: 24,
       area: "Lekki",
@@ -153,6 +159,41 @@ describe("toExperiencePayload", () => {
     expect(payload.meeting_landmark).toHaveLength(120);
     expect(payload.whats_included).toHaveLength(10);
     expect(payload.whats_included[0]).toHaveLength(140);
+  });
+});
+
+describe("toDraftPayload", () => {
+  it("saves a whole schedule as it is, but not live", () => {
+    const payload = toDraftPayload(draft(), TREE, "2026-11-10");
+    expect(payload).toEqual({ ...toExperiencePayload(draft(), TREE, "2026-11-10"), status: "INACTIVE" });
+  });
+
+  it("keeps a draft a draft", () => {
+    expect(toDraftPayload(draft(), TREE, "2026-11-10", "DRAFT")).toMatchObject({ status: "DRAFT" });
+  });
+
+  it("leaves out half a schedule, which itin would refuse", () => {
+    const empty = {
+      schedule_type: null, event_start_date: null, recurrence_type: null, recurrence_interval: null, recurrence_days: null,
+      recurrence_start_date: null, recurrence_end_type: null, recurrence_end_date: null, start_times: null,
+    };
+    expect(toDraftPayload(draft({ whenType: "once", date: "", slots: ["16:00"] }), TREE, "2026-11-10")).toMatchObject(empty);
+    expect(toDraftPayload(draft({ whenType: "once", date: "2026-12-05", slots: [] }), TREE, "2026-11-10")).toMatchObject(empty);
+    expect(toDraftPayload(draft({ days: [] }), TREE, "2026-11-10")).toMatchObject(empty);
+    expect(toDraftPayload(draft({ whenType: "once", date: "2026-12-05", slots: ["16:00"] }), TREE, "2026-11-10")).toMatchObject({
+      schedule_type: "one_off",
+      event_start_date: "2026-12-05",
+      status: "INACTIVE",
+    });
+  });
+});
+
+describe("draftPrice", () => {
+  it("reads the price, or null before one is set", () => {
+    expect(draftPrice({ price: "15000" })).toBe(15000);
+    expect(draftPrice({ price: "0" })).toBe(0);
+    expect(draftPrice({ price: " " })).toBeNull();
+    expect(draftPrice({ price: "abc" })).toBeNull();
   });
 });
 
@@ -252,5 +293,37 @@ describe("draftFromExperience", () => {
   it("treats an experience with no schedule as on request, and ignores values the builder doesn't offer", () => {
     const d = draftFromExperience({ id: "e2", status: "ACTIVE", title: "Pottery", fitness_level: "extreme", cover_image_url: "c" }, [], { price: null, privatePrice: null });
     expect(d).toMatchObject({ whenType: "request", fitness: "", price: "", priv: "", photos: ["c"], cats: [], subs: [], tags: [], wear: [""], quote: "" });
+  });
+});
+
+describe("pickup", () => {
+  it("is saved as off while the host hasn't said where they can pick up, so the save isn't refused", () => {
+    const payload = toExperiencePayload(draft({ pickupNote: "  " }), TREE, "2026-11-10");
+    expect(payload).toMatchObject({ pickup_available: false, pickup_note: null });
+  });
+
+  it("drops the note once pickup is turned off", () => {
+    const payload = toExperiencePayload(draft({ pickup: false }), TREE, "2026-11-10");
+    expect(payload).toMatchObject({ pickup_available: false, pickup_note: null });
+  });
+});
+
+describe("country, currency and a custom cancellation policy", () => {
+  it("saves the country the host picked and the currency the listing already had", () => {
+    const payload = toExperiencePayload(draft({ country: "Ghana", currency: "GHS" }), TREE, "2026-12-01");
+    expect(payload).toMatchObject({ country: "Ghana", currency: "GHS" });
+    expect(toExperiencePayload(draft(), TREE, "2026-12-01")).toMatchObject({ country: "Nigeria", currency: "NGN" });
+  });
+
+  it("opens an edit with the listing's country and currency, not Nigeria and naira", () => {
+    const d = draftFromExperience({ id: "e3", status: "ACTIVE", title: "Cape walk", country: "South Africa", currency: "ZAR" }, [], { price: null, privatePrice: null });
+    expect(d).toMatchObject({ country: "South Africa", currency: "ZAR" });
+  });
+
+  it("keeps the custom policy Helm set instead of turning it into a 24 hour full refund", () => {
+    const exp = { id: "e4", status: "ACTIVE" as const, title: "Dinner", refund_policy: "custom", free_cancellation_hours: null };
+    const d = draftFromExperience(exp, [], { price: null, privatePrice: null });
+    expect(d.refund).toBe("custom");
+    expect(toExperiencePayload(d, TREE, "2026-12-01")).toMatchObject({ refund_policy: "custom", free_cancellation_hours: null });
   });
 });

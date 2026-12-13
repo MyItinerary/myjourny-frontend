@@ -31,11 +31,6 @@ export const SAMPLE_LISTING_DETAILS: Record<string, ListingDetail> = {
       { date: "Sat 11 Oct", when: "In 22 days, 16:00", taken: 0, cap: 8 },
       { date: "Sat 18 Oct", when: "In 29 days, 16:00", taken: 8, cap: 8 },
     ],
-    reviews: [
-      { name: "Ifeoma A.", stars: 5, when: "3 days ago", text: "Went in thinking I photograph badly. Left with eleven pictures I actually like and a sunburn." },
-      { name: "Segun O.", stars: 5, when: "last week", text: "Tunde knows every wall on that island. Found the gate immediately, the yellow one is hard to miss." },
-      { name: "Kemi S.", stars: 4, when: "2 weeks ago", text: "Lovely walk. It ran ten minutes long and the last street was a lot of stairs, so say that up front." },
-    ],
     rules: [
       "Request to book. You have 24 hours to answer each one.",
       "3 to 8 people, or one private group",
@@ -67,8 +62,6 @@ export const SAMPLE_LISTING_DETAILS: Record<string, ListingDetail> = {
     ],
     dates: [],
     noDates: "Dates appear here once the experience is approved.",
-    reviews: [],
-    noReviews: "Reviews show up after your first guests have been.",
     rules: [
       "Request to book. You have 24 hours to answer each one.",
       "3 to 6 people",
@@ -106,10 +99,6 @@ export const SAMPLE_LISTING_DETAILS: Record<string, ListingDetail> = {
     ],
     dates: [],
     noDates: "Nothing is scheduled. Duplicate it to run it again.",
-    reviews: [
-      { name: "Zainab E.", stars: 5, when: "January", text: "Soft light, no fuss, and Tunde made my mother laugh in every frame." },
-      { name: "Dapo A.", stars: 5, when: "January", text: "Worth it for the light alone." },
-    ],
     rules: ["Request to book", "2 to 4 people", "2 hours, starting at 08:00", "Ended", "12", "Easy walking", "Not weather dependent"],
     actions: [act("Duplicate this experience", "duplicate"), act("See past bookings", "past-bookings")],
     banner: {
@@ -142,7 +131,6 @@ export const SAMPLE_LISTING_DETAILS: Record<string, ListingDetail> = {
       { date: "Sun 28 Sept", when: "In 9 days, 07:00", taken: 2, cap: 5 },
       { date: "Sun 5 Oct", when: "In 16 days, 07:00", taken: 0, cap: 5 },
     ],
-    reviews: [{ name: "Bisi L.", stars: 5, when: "2 weeks ago", text: "The film came back looking like another decade. Everyone on the boat went quiet in a good way." }],
     rules: [
       "Instant book",
       "2 to 5 people, or the whole boat",
@@ -182,7 +170,6 @@ export const SAMPLE_LISTING_DETAILS: Record<string, ListingDetail> = {
       { date: "Sun 28 Sept", when: "In 9 days, 09:00", taken: 2, cap: 4 },
       { date: "Sun 5 Oct", when: "In 16 days, 09:00", taken: 0, cap: 4 },
     ],
-    reviews: [{ name: "Yemi B.", stars: 5, when: "last month", text: "Easy and quick. Exactly what I needed for my profile photo." }],
     rules: ["Request to book", "1 to 4 people", "90 minutes, starting at 09:00", "Sundays", "14", "Easy walking", "Rain moves it to the next Sunday."],
     actions: [act("Show in search", "show"), act("Edit this experience", "edit"), act("Archive this experience", "archive")],
     banner: {
@@ -212,7 +199,6 @@ export const SAMPLE_LISTING_DETAILS: Record<string, ListingDetail> = {
     ],
     dates: [],
     noDates: "No dates until you resume on 1 October.",
-    reviews: [{ name: "Ife O.", stars: 5, when: "last month", text: "Humbling and beautifully handled." }],
     rules: ["Request to book", "2 to 8 people", "3 hours, starting at 09:00", "Saturdays", "12", "Easy, you sit on a boat", "Rain moves it to the next Saturday."],
     actions: [act("Resume now", "resume"), act("Edit this experience", "edit"), act("Archive this experience", "archive")],
     banner: {
@@ -242,8 +228,6 @@ export const SAMPLE_LISTING_DETAILS: Record<string, ListingDetail> = {
     ],
     dates: [],
     noDates: "Dates appear here once the experience is approved.",
-    reviews: [],
-    noReviews: "No reviews yet.",
     rules: ["Request to book", "2 to 6 people", "2 hours, starting at 06:00", "Saturdays", "16", "Easy", "Rain cancels with a full refund."],
     actions: [act("Fix and resubmit", "fix"), act("Delete this experience", "delete")],
     banner: {

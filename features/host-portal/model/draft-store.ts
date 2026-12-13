@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 import { blankDraft } from "./listing-draft";
 import type { ListingDraft } from "./listing-draft.types";
@@ -8,11 +8,14 @@ const KEY = "myjourny:host-listing-draft";
 const listeners = new Set<() => void>();
 const SERVER_DRAFT = blankDraft();
 
-let cachedRaw: string | null | undefined;
-let cachedDraft: ListingDraft = SERVER_DRAFT;
-// True after a write the browser refused: the draft in memory is newer than
-// the stored one, so reads keep it until a write succeeds again.
-let memoryOnly = false;
+// A saved experience just opened and not changed yet. Kept in memory only, so the next visit fetches it afresh.
+let opened: ListingDraft | null = null;
+const cache = new Map<string, { raw: string; draft: ListingDraft }>();
+// Writes the browser refused: these are newer than what's stored, so reads keep them until a write succeeds again.
+const memoryOnly = new Map<string, ListingDraft>();
+
+/** The new experience has one slot, and each saved experience being edited has its own, so neither overwrites another. */
+const keyFor = (id: string | null) => (id ? `${KEY}:${id}` : KEY);
 
 /** A draft saved before a host could pick more than one category held `cat` and `sub`, and
  * before more than one location, `landmark`, `lat` and `lng`. */
@@ -42,23 +45,44 @@ export function fromStored({ cat, sub, landmark, lat, lng, ...stored }: StoredDr
   };
 }
 
-/** The saved draft, the same object until the stored text changes (React needs that). */
-function read(): ListingDraft {
-  if (memoryOnly) return cachedDraft;
+/** Edits used to share the new experience's slot. Moves one left there to its own. */
+function moveOldEdit() {
+  try {
+    const raw = window.localStorage.getItem(KEY);
+    if (!raw) return;
+    const { editingId } = JSON.parse(raw) as StoredDraft;
+    if (!editingId) return;
+    window.localStorage.setItem(keyFor(editingId), raw);
+    window.localStorage.removeItem(KEY);
+  } catch {
+    // Blocked, full or damaged: leave it where it is.
+  }
+}
+
+/** A slot's draft, the same object until the stored text changes (React needs that). */
+function read(id: string | null): ListingDraft {
+  moveOldEdit();
+  const key = keyFor(id);
+  const kept = memoryOnly.get(key);
+  if (kept) return kept;
+  const empty = id && opened?.editingId === id ? opened : SERVER_DRAFT;
   let raw: string | null = null;
   try {
-    raw = window.localStorage.getItem(KEY);
+    raw = window.localStorage.getItem(key);
   } catch {
-    return cachedDraft;
+    return empty;
   }
-  if (raw === cachedRaw) return cachedDraft;
-  cachedRaw = raw;
+  if (!raw) return empty;
+  const cached = cache.get(key);
+  if (cached?.raw === raw) return cached.draft;
+  let draft = SERVER_DRAFT;
   try {
-    cachedDraft = raw ? fromStored(JSON.parse(raw) as StoredDraft) : SERVER_DRAFT;
+    draft = fromStored(JSON.parse(raw) as StoredDraft);
   } catch {
-    cachedDraft = SERVER_DRAFT;
+    // Damaged: start again.
   }
-  return cachedDraft;
+  cache.set(key, { raw, draft });
+  return draft;
 }
 
 const subscribe = (onChange: () => void) => {
@@ -70,27 +94,39 @@ const subscribe = (onChange: () => void) => {
   };
 };
 
-function write(draft: ListingDraft | null) {
-  const raw = draft ? JSON.stringify(draft) : null;
+const notify = () => listeners.forEach((listener) => listener());
+
+function write(id: string | null, draft: ListingDraft | null) {
+  const key = keyFor(id);
+  if (id && opened?.editingId === id) opened = null;
   try {
-    if (raw) window.localStorage.setItem(KEY, raw);
-    else window.localStorage.removeItem(KEY);
-    cachedRaw = undefined;
-    memoryOnly = false;
+    if (draft) window.localStorage.setItem(key, JSON.stringify(draft));
+    else window.localStorage.removeItem(key);
+    memoryOnly.delete(key);
   } catch {
     // Storage blocked or full: keep it in memory so the form still works this visit.
-    memoryOnly = true;
-    cachedDraft = draft ?? SERVER_DRAFT;
+    memoryOnly.set(key, draft ?? SERVER_DRAFT);
   }
-  listeners.forEach((listener) => listener());
+  notify();
 }
 
-/** The listing being built. Kept on this computer after every change, so closing the tab loses nothing. */
-export function useListingDraft() {
-  const draft = useSyncExternalStore(subscribe, read, () => SERVER_DRAFT);
-  const update = useCallback((change: (current: ListingDraft) => ListingDraft) => write(change(read())), []);
-  const clear = useCallback(() => write(null), []);
-  return { draft, update, clear };
+/** The listing being built, or the edits to saved experience `id`. Kept on this computer after every change,
+ * so closing the tab loses nothing. `load` shows a saved experience without keeping it until it's changed. */
+export function useListingDraft(id: string | null = null) {
+  const draft = useSyncExternalStore(subscribe, () => read(id), () => SERVER_DRAFT);
+  const update = useCallback((change: (current: ListingDraft) => ListingDraft) => write(id, change(read(id))), [id]);
+  const load = useCallback((saved: ListingDraft) => {
+    opened = saved;
+    notify();
+  }, []);
+  const clear = useCallback(() => write(id, null), [id]);
+  useEffect(
+    () => () => {
+      if (id && opened?.editingId === id) opened = null;
+    },
+    [id],
+  );
+  return { draft, update, load, clear };
 }
 
 // The design's sample experience, for the "Filled" preview. Kept in memory
@@ -113,6 +149,7 @@ function writeSample(draft: ListingDraft | null) {
 export function useSampleDraft() {
   const draft = useSyncExternalStore(subscribeSample, readSample, readSample);
   const update = useCallback((change: (current: ListingDraft) => ListingDraft) => writeSample(change(sampleDraft)), []);
+  const load = useCallback((saved: ListingDraft) => writeSample(saved), []);
   const clear = useCallback(() => writeSample(null), []);
-  return { draft, update, clear };
+  return { draft, update, load, clear };
 }

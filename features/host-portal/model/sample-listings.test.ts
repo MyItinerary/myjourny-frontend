@@ -5,8 +5,8 @@ import { SAMPLE_LISTINGS } from "./sample-listings";
 
 describe("SAMPLE_LISTINGS", () => {
   it("has eight experiences, one in every status the design draws", () => {
-    // "Incomplete" and "Taken down" come from itin, not the design.
-    const drawn = STATUS_OPTIONS.filter((s) => s !== "Incomplete" && s !== "Taken down");
+    // "Taken down" comes from itin, not the design.
+    const drawn = STATUS_OPTIONS.filter((s) => s !== "Taken down");
     expect(SAMPLE_LISTINGS).toHaveLength(8);
     expect(SAMPLE_LISTINGS.map((l) => l.status).sort()).toEqual([...drawn].sort());
   });

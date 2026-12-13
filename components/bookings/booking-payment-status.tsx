@@ -125,13 +125,10 @@ export function BookingPaymentStatus({ bookingId, landedFrom }: Props) {
   }
 
   return landedFrom === "success" ? (
-    // The booking couldn't be read (signed out, say): the same page, words only.
-    <BookingConfirmedView
-      confirmation={null}
-      confirmed={false}
-      heading="Thanks — we're confirming your payment"
-      body="We'll email you as soon as your booking is confirmed. There's no need to pay again."
-    />
+    // The booking couldn't be read (not signed in at this address, say), but the provider only sends
+    // people to the success return after they've paid: the "You're going!" page (Figma 2188:4888),
+    // words only, with View booking (which asks them to sign in) and a way home.
+    <BookingConfirmedView confirmation={null} bookingHref={`/bookings/${bookingId}`} />
   ) : (
     <InterstitialScreen
       heading="Payment not completed"

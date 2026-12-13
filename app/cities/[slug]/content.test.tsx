@@ -17,7 +17,11 @@ const cityQueryState = vi.hoisted(() => ({
 }));
 
 const searchParams = vi.hoisted(() => ({ current: new URLSearchParams() }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => searchParams.current }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => searchParams.current,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/cities/lagos",
+}));
 
 vi.mock("@/components/home/home-nav", () => ({ HomeNav: () => <nav data-testid="home-nav" /> }));
 vi.mock("@/features/footer", () => ({ Footer: () => <footer data-testid="footer" /> }));

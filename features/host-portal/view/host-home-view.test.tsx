@@ -24,13 +24,14 @@ const SAMPLE_HOME: HostHomeData = {
   ],
   earnings: {
     total: "₦1,046,000",
+    currency: "NGN",
     months: [
-      { month: "Apr", amountK: 96 },
-      { month: "May", amountK: 132 },
-      { month: "Jun", amountK: 158 },
-      { month: "Jul", amountK: 204 },
-      { month: "Aug", amountK: 180 },
-      { month: "Sep", amountK: 248 },
+      { month: "Apr", amountK: 96, label: "₦96k" },
+      { month: "May", amountK: 132, label: "₦132k" },
+      { month: "Jun", amountK: 158, label: "₦158k" },
+      { month: "Jul", amountK: 204, label: "₦204k" },
+      { month: "Aug", amountK: 180, label: "₦180k" },
+      { month: "Sep", amountK: 248, label: "₦248k" },
     ],
   },
   next: {
@@ -42,8 +43,8 @@ const SAMPLE_HOME: HostHomeData = {
     href: "/host/dashboard/bookings",
   },
   reviews: [
-    { name: "Ifeoma A.", stars: 5, when: "3 days ago", text: "Left with eleven pictures I actually like." },
-    { name: "Segun O.", stars: 5, when: "last week", text: "Found the gate immediately." },
+    { id: "review-1", name: "Ifeoma A.", stars: 5, when: "3 days ago", text: "Left with eleven pictures I actually like." },
+    { id: "review-2", name: "Segun O.", stars: 5, when: "last week", text: "Found the gate immediately." },
   ],
 };
 
@@ -87,6 +88,8 @@ const base = {
 
 const full: HostHomeViewModel = { ...base, kind: "full", data: SAMPLE_HOME };
 const empty: HostHomeViewModel = { ...base, kind: "empty" };
+const loading: HostHomeViewModel = { ...base, kind: "loading" };
+const error: HostHomeViewModel = { ...base, kind: "error" };
 
 describe("HostHomeView, a host with experiences", () => {
   it("shows the four numbers", () => {
@@ -131,6 +134,15 @@ describe("HostHomeView, a host with experiences", () => {
     expect(bars[5]).toHaveClass("bg-[#F5032D]");
     expect((bars[5] as HTMLElement).style.height).toBe("104px");
     expect((bars[0] as HTMLElement).style.height).toBe(`${Math.round((96 / 248) * 104)}px`);
+  });
+
+  it("leaves out the payout and meeting point when the next session has none yet", () => {
+    const data = { ...SAMPLE_HOME, next: { ...SAMPLE_HOME.next!, payout: null, meeting: null } };
+    renderWithProviders(<HostHomeView {...full} data={data} />);
+
+    expect(screen.getByText("6 of 8")).toBeInTheDocument();
+    expect(screen.queryByText("You will receive")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Meeting at/)).not.toBeInTheDocument();
   });
 
   it("shows the next experience, reviews and quick actions", () => {
@@ -186,5 +198,17 @@ describe("HostHomeView, a host with nothing listed", () => {
   it("leaves the setup card out when there's nothing to set up", () => {
     renderWithProviders(<HostHomeView {...empty} />);
     expect(screen.queryByText("Finish setting up")).not.toBeInTheDocument();
+  });
+});
+
+describe("HostHomeView, query states", () => {
+  it("shows a loading message while the dashboard data is fetched", () => {
+    renderWithProviders(<HostHomeView {...loading} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading your dashboard");
+  });
+
+  it("shows an error message when the dashboard cannot be loaded", () => {
+    renderWithProviders(<HostHomeView {...error} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t load your dashboard");
   });
 });

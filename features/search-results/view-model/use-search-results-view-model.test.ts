@@ -9,13 +9,44 @@ import { renderHookWithProviders } from "@/test/utils/render";
 import { useSearchResultsViewModel } from "./use-search-results-view-model";
 
 let audience = "guest";
+const rememberQuizReturn = vi.hoisted(() => vi.fn());
 vi.mock("@/features/taste-quiz-cta", () => ({
   useTasteQuizAudience: () => audience,
   useTasteQuizCtaViewModel: () => ({ visible: audience !== "taken", href: "/onboarding" }),
+  rememberQuizReturn,
 }));
+
+const nav = vi.hoisted(() => ({ pathname: "/cities/lagos", replace: vi.fn(), push: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: nav.replace, push: nav.push }),
+  usePathname: () => nav.pathname,
+}));
+
+/** Where the page is, as the view-model reads the link from the window. */
+function goTo(path: string) {
+  nav.pathname = path.split("?")[0];
+  window.history.replaceState({}, "", path);
+}
+
+// GET /categories?tree=true: the API's taxonomy, here with a subcategory the catalogue doesn't have.
+const API_CATEGORIES = [
+  {
+    id: 17,
+    parent_id: null,
+    slug: "local-food-drinks",
+    text: "Local food & drinks",
+    category_type: "interest",
+    is_active: true,
+    children: [
+      { id: 24, parent_id: 17, slug: "street-food-markets", text: "Street food & markets", category_type: "interest", is_active: true },
+      { id: 90, parent_id: 17, slug: "supper-clubs", text: "Supper clubs", category_type: "interest", is_active: true },
+    ],
+  },
+];
 
 function mockApi(onFilter?: (params: URLSearchParams) => void) {
   server.use(
+    http.get(apiUrl("/categories"), () => HttpResponse.json(API_CATEGORIES)),
     http.get(apiUrl("/experiences/filter"), ({ request }) => {
       onFilter?.(new URL(request.url).searchParams);
       return HttpResponse.json({
@@ -37,7 +68,13 @@ function setup(quiz: "guest" | "taken" = "guest") {
 }
 
 // These cases cover events too; the events-off cases switch the flag back off.
-beforeEach(() => vi.stubEnv("NEXT_PUBLIC_EVENTS_ENABLED", "true"));
+beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_EVENTS_ENABLED", "true");
+  nav.replace.mockClear();
+  nav.push.mockClear();
+  rememberQuizReturn.mockClear();
+  goTo("/cities/lagos");
+});
 afterEach(() => vi.unstubAllEnvs());
 
 describe("useSearchResultsViewModel", () => {
@@ -64,8 +101,10 @@ describe("useSearchResultsViewModel", () => {
     expect(result.current.filterCount).toBe(2);
     expect(result.current.rowChips[0]).toMatchObject({ slug: "music-live-shows", selected: true });
 
+    // Back to one experience category: that's what the results are about now, not a filter on the badge.
     act(() => result.current.toggleCategory("music-live-shows"));
-    expect(result.current.filterCount).toBe(1);
+    expect(result.current.filterCount).toBe(0);
+    expect(result.current.focus).toEqual({ slug: "local-food-drinks", label: "Local food & drinks" });
   });
 
   it("sends the filters to the listing and refetches", async () => {
@@ -200,11 +239,14 @@ describe("useSearchResultsViewModel", () => {
     act(() => result.current.toggleCategory("local-food-drinks"));
     act(() => result.current.setPrice({ min: null, max: 10000 }));
     act(() => result.current.toggleOption("timeOfDay", "morning"));
-    expect(result.current.filterCount).toBe(3);
+    // The picked category isn't counted as a filter.
+    expect(result.current.filterCount).toBe(2);
 
     act(() => result.current.clearAll());
     expect(result.current.hasActiveFilters).toBe(false);
     expect(result.current.filters.price.max).toBeNull();
+    // Clear all keeps the category; its X is what removes it.
+    expect(result.current.filters.categories).toEqual(["local-food-drinks"]);
   });
 
   it("applies the featured picks and shows price and dates in the row", () => {
@@ -366,6 +408,168 @@ describe("useSearchResultsViewModel", () => {
     expect(result.current.errorMessage).toBe("Pick today or a later date.");
     expect(result.current.isEmpty).toBe(false);
     expect(result.current.countLabel).toBe("(Failed to load)");
+  });
+});
+
+describe("useSearchResultsViewModel with a category picked", () => {
+  function categoryPage(slug: string, opts: { quiz?: "guest" | "taken"; subcategoryParams?: string[]; categoryParams?: string[] } = {}) {
+    audience = opts.quiz ?? "guest";
+    return renderHookWithProviders(() =>
+      useSearchResultsViewModel({
+        subject: { kind: "category", label: "Local food & drinks" },
+        interest: slug,
+        subcategoryParams: opts.subcategoryParams,
+        categoryParams: opts.categoryParams,
+      }),
+    );
+  }
+
+  it("leads the row with the category and its subcategories only, then Dates, Time of day and Price", async () => {
+    mockApi();
+    goTo("/categories/local-food-drinks");
+    const { result } = categoryPage("local-food-drinks", { quiz: "taken" });
+
+    await waitFor(() => expect(result.current.rowChips.some((c) => c.kind === "subcategory" && c.slug === "supper-clubs")).toBe(true));
+    expect(result.current.rowChips.map((c) => c.label)).toEqual([
+      "Local food & drinks",
+      "Street food & markets",
+      "Cafés & coffee culture",
+      "Bars & nightlife drinks",
+      "Supper clubs",
+      "Dates",
+      "Time of day",
+      "Price",
+    ]);
+    // No other category is offered while one is picked.
+    expect(result.current.rowChips.filter((c) => c.kind === "category")).toHaveLength(1);
+    expect(result.current.filterCount).toBe(0);
+    expect(nav.replace).not.toHaveBeenCalled();
+  });
+
+  it("titles the page '{Category} in Lagos' and shows the count only once it's real", async () => {
+    mockApi();
+    goTo("/categories/local-food-drinks");
+    const { result } = categoryPage("local-food-drinks");
+
+    expect(result.current.heading).toBe("Local food & drinks in Lagos");
+    expect(result.current.countLabel).toBe("");
+    await waitFor(() => expect(result.current.countLabel).toBe("(50 results)"));
+  });
+
+  it("shows no count, not 'Failed to load', when the listing fails", async () => {
+    server.use(
+      http.get(apiUrl("/categories"), () => HttpResponse.json(API_CATEGORIES)),
+      http.get(apiUrl("/experiences/filter"), () => HttpResponse.json({ detail: "Down" }, { status: 500 })),
+    );
+    goTo("/categories/local-food-drinks");
+    const { result } = categoryPage("local-food-drinks");
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.countLabel).toBe("");
+  });
+
+  it("without the quiz keeps subcategories out of the row and has the panel offer the quiz", () => {
+    mockApi();
+    goTo("/categories/local-food-drinks");
+    const { result } = categoryPage("local-food-drinks", { quiz: "guest" });
+
+    expect(result.current.rowChips.map((c) => c.label)).toEqual(["Local food & drinks", "Dates", "Time of day", "Price"]);
+    expect(result.current.panel.focus?.subcategories).toBeNull();
+
+    result.current.rememberForQuiz();
+    expect(rememberQuizReturn).toHaveBeenCalledWith("/categories/local-food-drinks");
+  });
+
+  it("puts a picked subcategory next to the category and keeps it in the link", async () => {
+    const seen: URLSearchParams[] = [];
+    mockApi((p) => seen.push(p));
+    goTo("/categories/local-food-drinks?date=2030-06-01");
+    const { result } = categoryPage("local-food-drinks", { quiz: "taken" });
+
+    act(() => result.current.toggleSubcategory("bars-nightlife-drinks"));
+    expect(result.current.rowChips[1]).toMatchObject({ kind: "subcategory", slug: "bars-nightlife-drinks", selected: true });
+    expect(result.current.panel.focus?.subcategories?.find((s) => s.slug === "bars-nightlife-drinks")?.selected).toBe(true);
+    expect(nav.replace).toHaveBeenLastCalledWith(
+      "/categories/local-food-drinks?date=2030-06-01&subcategory=bars-nightlife-drinks",
+      { scroll: false },
+    );
+    await waitFor(() => expect(seen.at(-1)?.get("interest")).toBe("bars-nightlife-drinks"));
+
+    // Tapping it again takes it off, and out of the link.
+    act(() => result.current.toggleSubcategory("bars-nightlife-drinks"));
+    expect(result.current.filters.subcategories).toEqual([]);
+  });
+
+  it("opens on the subcategories in the link, ignoring any that belong to another category", () => {
+    mockApi();
+    goTo("/categories/local-food-drinks?subcategory=cafes-coffee-culture&subcategory=hiking-trails");
+    const { result } = categoryPage("local-food-drinks", {
+      quiz: "taken",
+      subcategoryParams: ["cafes-coffee-culture", "hiking-trails"],
+    });
+
+    expect(result.current.filters.categories).toEqual(["local-food-drinks"]);
+    expect(result.current.filters.subcategories).toEqual(["cafes-coffee-culture"]);
+  });
+
+  it("opens a subcategory page on its parent category with that subcategory picked", () => {
+    mockApi();
+    goTo("/categories/street-food-markets");
+    const { result } = categoryPage("street-food-markets", { quiz: "taken" });
+
+    expect(result.current.focus?.slug).toBe("local-food-drinks");
+    expect(result.current.filters.subcategories).toEqual(["street-food-markets"]);
+    expect(result.current.pageCategory).toBe("local-food-drinks");
+
+    // Taking it off is written down, so a refresh doesn't put it back.
+    act(() => result.current.toggleSubcategory("street-food-markets"));
+    expect(nav.replace).toHaveBeenLastCalledWith("/categories/street-food-markets?category=local-food-drinks", { scroll: false });
+  });
+
+  it("leaves a category page for every result when its category is removed, keeping the dates and guests", () => {
+    mockApi();
+    goTo("/categories/local-food-drinks?date=2030-06-01&guests=3&subcategory=street-food-markets");
+    const { result } = categoryPage("local-food-drinks", { quiz: "taken", subcategoryParams: ["street-food-markets"] });
+
+    act(() => result.current.toggleCategory("local-food-drinks"));
+    expect(nav.push).toHaveBeenCalledWith("/search?date=2030-06-01&guests=3");
+  });
+
+  it("on the general results, removing the category brings the full row back and takes it out of the link", () => {
+    mockApi();
+    goTo("/search?category=local-food-drinks");
+    audience = "guest";
+    const { result } = renderHookWithProviders(() =>
+      useSearchResultsViewModel({ subject: { kind: "category", label: "All experiences" }, categoryParams: ["local-food-drinks"] }),
+    );
+    nav.pathname = "/search";
+
+    expect(result.current.rowChips.filter((c) => c.kind === "category")).toHaveLength(1);
+    act(() => result.current.toggleCategory("local-food-drinks"));
+    expect(result.current.focus).toBeNull();
+    expect(result.current.rowChips.filter((c) => c.kind === "category").length).toBeGreaterThan(10);
+    expect(nav.replace).toHaveBeenLastCalledWith("/search", { scroll: false });
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+
+  it("changing category keeps price and time of day, clears the old subcategories and says so", () => {
+    mockApi();
+    goTo("/categories/local-food-drinks");
+    const { result } = categoryPage("local-food-drinks", { quiz: "taken" });
+
+    act(() => result.current.setPrice({ min: null, max: 10000 }));
+    act(() => result.current.toggleOption("timeOfDay", "evening"));
+    act(() => result.current.toggleSubcategory("cafes-coffee-culture"));
+    act(() => result.current.toggleSubcategory("street-food-markets"));
+
+    act(() => result.current.changeCategory("culture-history"));
+    expect(result.current.filters.categories).toEqual(["culture-history"]);
+    expect(result.current.filters.subcategories).toEqual([]);
+    expect(result.current.filters.price.max).toBe(10000);
+    expect(result.current.filters.timeOfDay).toBe("evening");
+    expect(result.current.clearedNote).toBe(2);
+    expect(result.current.heading).toBe("Culture & history in Lagos");
+    expect(nav.replace).toHaveBeenLastCalledWith("/categories/local-food-drinks?category=culture-history", { scroll: false });
   });
 });
 

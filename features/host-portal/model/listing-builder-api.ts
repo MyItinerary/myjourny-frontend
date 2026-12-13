@@ -19,11 +19,11 @@ type NominatimResult = { name?: string; display_name: string; lat: string; lon: 
 
 /** Places matching what the guide typed, each with its map pin. OpenStreetMap's
  * Nominatim, as helm uses: no key, and light enough for a guide typing. */
-export async function searchPlaces(query: string, city: string): Promise<PlaceResult[]> {
+export async function searchPlaces(query: string, city: string, country = "ng"): Promise<PlaceResult[]> {
   const url = new URL("https://nominatim.openstreetmap.org/search");
   url.searchParams.set("format", "jsonv2");
   url.searchParams.set("limit", "5");
-  url.searchParams.set("countrycodes", "ng");
+  if (country) url.searchParams.set("countrycodes", country);
   url.searchParams.set("addressdetails", "1");
   url.searchParams.set("q", city ? `${query}, ${city}` : query);
   const response = await fetch(url.toString(), { headers: { Accept: "application/json" } });
@@ -46,11 +46,11 @@ export async function searchPlaces(query: string, city: string): Promise<PlaceRe
 }
 
 /** Search once the guide has typed three letters; `query` is already debounced. */
-export function usePlaceSearch(query: string, city: string) {
+export function usePlaceSearch(query: string, city: string, country = "ng") {
   const q = query.trim();
   return useQuery({
-    queryKey: ["places", q, city],
-    queryFn: () => searchPlaces(q, city),
+    queryKey: ["places", q, city, country],
+    queryFn: () => searchPlaces(q, city, country),
     enabled: q.length >= 3,
     staleTime: 10 * 60_000,
   });
@@ -114,7 +114,8 @@ async function savePrices(id: string, price: number, privatePrice: number | null
   else if (!privatePrice && group) await apiClient.patch(`/experiences/${id}/prices/${group.id}`, { is_active: false });
 }
 
-export type SaveListing = { id: string | null; payload: ExperiencePayload; price: number; privatePrice: number | null };
+/** `price` null: no tickets yet (a listing saved for later), so none are made or changed. */
+export type SaveListing = { id: string | null; payload: ExperiencePayload; price: number | null; privatePrice: number | null };
 
 /** Publishes a new listing, or saves changes to one already in itin. */
 export function useSaveListing() {
@@ -122,11 +123,11 @@ export function useSaveListing() {
   return useMutation({
     mutationFn: async ({ id, payload, price, privatePrice }: SaveListing): Promise<GuideExperience> => {
       if (!id) {
-        const prices = newTickets(price, privatePrice);
+        const prices = price === null ? [] : newTickets(price, privatePrice);
         return (await apiClient.post<GuideExperience>("/experiences/", { ...payload, prices })).data;
       }
       const { data } = await apiClient.put<GuideExperience>(`/experiences/${id}`, payload);
-      await savePrices(id, price, privatePrice);
+      if (price !== null) await savePrices(id, price, privatePrice);
       return data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["guide", "experiences"] }),
