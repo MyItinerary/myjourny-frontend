@@ -1,10 +1,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-import { useSession } from "@/lib/auth/session-store";
-
 import { type HostAccess, useHostAccess } from "../model/host-access";
-import { useHostProfile, verificationSubmitted } from "../model/profile-data";
 import { usePreviewMode } from "./use-preview-mode";
 
 export type HostGuardViewModel = {
@@ -32,8 +29,6 @@ export function useHostGuardViewModel(): HostGuardViewModel {
   const pathname = usePathname();
   const access = useHostAccess();
   const preview = usePreviewMode();
-  const { user } = useSession();
-  const profile = useHostProfile(preview, user);
   // The design's sample host, while developing, needs no account.
   const sample = preview === "full" && process.env.NODE_ENV !== "production";
 
@@ -46,7 +41,6 @@ export function useHostGuardViewModel(): HostGuardViewModel {
   if (sample) return { ready: true, banner: null };
   return {
     ready: access === "approved" || access === "pending" || access === "rejected",
-    // "In review" only once there's something to review: their verification details.
-    banner: access === "pending" && !verificationSubmitted(profile) ? null : (BANNERS[access] ?? null),
+    banner: BANNERS[access] ?? null,
   };
 }

@@ -179,6 +179,9 @@ describe("HostProfileView, notifications", () => {
         canSubmit: false,
         onDocumentTypeChange: vi.fn(),
         onDocumentNumberChange: vi.fn(),
+        onDocumentFile: vi.fn(),
+        documentFile: null,
+        uploading: false,
         onSubmit: vi.fn(),
       },
     })} />);

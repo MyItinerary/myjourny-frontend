@@ -17,7 +17,9 @@ import type { HostHomeData } from "../model/home.types";
 import { useHostHome } from "../model/home-data";
 import { LISTING_TEMPLATES } from "../model/listing-templates";
 import { HOST_PORTAL_BASE } from "../model/nav";
-import { useHostProfile } from "../model/profile-data";
+import { isSample } from "../model/listings-data";
+import { payoutProviders, usePayoutAccount } from "../model/payouts-data";
+import { setupProgress, useGuideProfile, useGuideVerification, useHostProfile } from "../model/profile-data";
 import type { SetupTask } from "../model/profile.types";
 import { usePreviewMode } from "./use-preview-mode";
 
@@ -77,11 +79,30 @@ function setupCard(tasks: SetupTask[] | null): HostSetupCard | null {
   };
 }
 
+/** The setup steps with the finished ones ticked. Null until itin has answered, so a host who
+ * has done everything never sees the card flash up. */
+function useSetupTasks(preview: string | null): SetupTask[] | null {
+  const { user } = useSession();
+  const profile = useHostProfile(preview, user);
+  const live = !!user && !isSample(preview);
+  const guide = useGuideProfile(live);
+  const verification = useGuideVerification(live);
+  const payout = usePayoutAccount(live);
+
+  if (!live || !profile.setup) return profile.setup;
+  if (!guide.isFetched || !verification.isFetched || !payout.isFetched) return null;
+  const providers = payout.data ? payoutProviders(payout.data) : null;
+  return setupProgress(profile.setup, {
+    verification: verification.data,
+    about: guide.data?.about,
+    payoutsConnected: !!providers && (providers.paystack.connected || providers.stripe.ready),
+  });
+}
+
 export function useHostHomeViewModel(): HostHomeViewModel {
   const preview = usePreviewMode();
   const { state, firstName } = useHostHome(preview);
-  const { user } = useSession();
-  const profile = useHostProfile(preview, user);
+  const setupTasks = useSetupTasks(preview);
   const now = useNow();
 
   const newListingHref = `${HOST_PORTAL_BASE}/listings/new`;
@@ -100,7 +121,7 @@ export function useHostHomeViewModel(): HostHomeViewModel {
     listingsHref: `${HOST_PORTAL_BASE}/listings`,
     bookingsHref: `${HOST_PORTAL_BASE}/bookings`,
     quick: QUICK_ACTIONS.map((q) => ({ label: q.label, href: `${HOST_PORTAL_BASE}/${q.to}` })),
-    setup: setupCard(profile.setup),
+    setup: setupCard(setupTasks),
     pitch: EMPTY_PITCH,
     templates: {
       ...TEMPLATES_COPY,

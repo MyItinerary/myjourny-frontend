@@ -419,6 +419,16 @@ describe("photos", () => {
     await waitFor(() => expect(result.current.draft.meetPhoto).toBe(`${CLOUDINARY}photo-1.jpg`));
   });
 
+  it.each(["pending", "rejected"] as const)("tells a %s guide photos come after approval, without trying to upload", (status) => {
+    access.current = status;
+    const { result } = render();
+    act(() => result.current.onAddPhotos([file("a.jpg")]));
+
+    expect(toast.info).toHaveBeenCalledWith("You can add photos once your guide application is approved. Everything else can be filled in now.");
+    expect(result.current.uploading).toBe(0);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it("says why a photo couldn't be uploaded when itin does, and keeps the rest", async () => {
     server.use(http.get(apiUrl("/guide/uploads/cloudinary-signature"), () => HttpResponse.json({ detail: "Uploads are not configured" }, { status: 503 })));
     const { result } = render();

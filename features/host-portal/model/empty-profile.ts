@@ -21,8 +21,8 @@ export function emptyProfile(user: { fullName: string | null; email: string | nu
 
   return {
     setup: [
-      { title: "Verify your account", body: "Upload your NIN or driver's licence and take a selfie. It takes about four minutes.", pane: "verify", done: false },
-      { title: "Fill in your profile details", body: "Add a photo of yourself and a few lines about what you do.", pane: "public", done: false },
+      { title: "Verify your account", body: "Send us your NIN, passport or driver's licence.", pane: "verify", done: false },
+      { title: "Fill in your profile details", body: "Add a few lines about yourself and what you do.", pane: "public", done: false },
       { title: "Add your bank details", body: "We pay you into this account. The name on it has to match your ID.", pane: "payouts", done: false },
     ],
     verifyLeft: 3,
