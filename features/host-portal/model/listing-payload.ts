@@ -1,6 +1,6 @@
 import type { Category } from "@/lib/queries/categories";
 
-import type { ExperienceLocationDto, GuideExperience } from "./guide-listings.types";
+import type { GuideExperience } from "./guide-listings.types";
 import { ACCESS_OPTIONS, AGE_POLICIES, blankDraft, FITNESS_LEVELS, isChoice, mainPin, needsAge, REFUND_POLICIES } from "./listing-draft";
 import type { ListingDraft } from "./listing-draft.types";
 import { locationsFromExperience, locationsPayload } from "./listing-locations";
@@ -37,7 +37,7 @@ export type ExperiencePayload = {
   meeting_instructions: string | null;
   meeting_photo_url: string | null;
   /** Every place the experience goes, main meeting point first. */
-  locations: ExperienceLocationDto[];
+  locations: ReturnType<typeof locationsPayload>;
   whats_included: string[];
   whats_not_included: string[];
   what_to_bring_items: string[];
