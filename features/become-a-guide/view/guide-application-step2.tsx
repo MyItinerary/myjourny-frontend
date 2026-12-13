@@ -102,8 +102,7 @@ export function GuideApplicationStep2({
 
         {accountExists ? (
           <div role="alert" className="rounded-[20px] bg-[#FEF2F3] px-4 py-3 font-sans text-base leading-6 text-[#333134]">
-            There&apos;s already an account with <span className="font-bold">{applyingEmail}</span>. Log in and we&apos;ll add guiding
-            to it.{" "}
+            There&apos;s already an account with <span className="font-bold">{applyingEmail}</span>. Log in to become a guide with it.{" "}
             <button type="button" onClick={onLogIn} className="cursor-pointer font-bold text-[#F5032D] underline underline-offset-2">
               Log in to continue
             </button>
@@ -111,8 +110,7 @@ export function GuideApplicationStep2({
         ) : (
           applyingEmail && (
             <p className="rounded-[20px] bg-[#F4F2EE] px-4 py-3 font-sans text-base leading-6 text-black">
-              You&apos;re applying with <span className="font-bold">{applyingEmail}</span>. You&apos;ll use the same login for
-              travelling and guiding.
+              You&apos;re applying with <span className="font-bold">{applyingEmail}</span>. You&apos;ll use the same login to book and to guide.
             </p>
           )
         )}
