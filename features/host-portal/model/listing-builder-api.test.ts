@@ -9,6 +9,8 @@ import { renderHookWithProviders } from "@/test/utils/render";
 
 import { fetchListingForEdit, searchPlaces, uploadPhoto, useInterestTree, usePlaceSearch, useSaveListing } from "./listing-builder-api";
 import { blankDraft } from "./listing-draft";
+import { blankAddon, blankDiscount, blankPricing, blankTicket, pricingFromApi } from "./listing-pricing";
+import type { ApiPricing, DraftPricing } from "./listing-pricing.types";
 import { toExperiencePayload } from "./listing-payload";
 
 beforeEach(() => server.use(...builderHandlers()));
@@ -85,123 +87,129 @@ describe("categories", () => {
   });
 });
 
+const adult = blankTicket({ label: "Adult", amount: "15000", guest: "adult" });
+const priced = (over: Partial<DraftPricing> = {}): DraftPricing => ({ tickets: [adult], addons: [], discounts: [], ...over });
+const SAVED = { id: "e1", status: "ACTIVE", title: "Lagoon kayak" };
+
 describe("saving", () => {
-  it("loads an experience and its price for editing", async () => {
+  it("loads an experience and its pricing for editing", async () => {
+    const pricing = { prices: [{ id: "p1", label: "Adult", amount: "9000.00", pricing_unit: "per_person" }], addons: [], rules: [] };
     server.use(
       http.get(apiUrl("/guide/experiences/e1"), () => HttpResponse.json({ id: "e1", status: "ACTIVE", title: "Kayak" })),
-      http.get(apiUrl("/experiences/e1/pricing"), () =>
-        HttpResponse.json({ prices: [{ id: "p2", amount: "60000.00", pricing_unit: "per_booking" }, { id: "p1", amount: "9000.00", pricing_unit: "per_person" }] }),
-      ),
+      http.get(apiUrl("/experiences/e1/pricing"), () => HttpResponse.json(pricing)),
     );
-    expect(await fetchListingForEdit("e1")).toEqual({
-      experience: { id: "e1", status: "ACTIVE", title: "Kayak" },
-      prices: { price: 9000, privatePrice: 60000 },
-    });
+    expect(await fetchListingForEdit("e1")).toEqual({ experience: { id: "e1", status: "ACTIVE", title: "Kayak" }, pricing });
   });
 
-  it("creates a new experience with its Adult ticket and private group price", async () => {
+  it("creates a new experience with its tickets, add-ons and discounts in the one request", async () => {
     let sent: Record<string, unknown> = {};
     server.use(
       http.post(apiUrl("/experiences/"), async ({ request }) => {
         sent = (await request.json()) as Record<string, unknown>;
-        return HttpResponse.json({ id: "e1", status: "ACTIVE", title: "Lagoon kayak" }, { status: 201 });
+        return HttpResponse.json(SAVED, { status: 201 });
       }),
     );
+    const child = blankTicket({ label: "Child", amount: "5000", guest: "child" });
+    const pricing = priced({
+      tickets: [adult, child],
+      addons: [blankAddon({ label: "Lunch", amount: "3000", unit: "per_person" })],
+      discounts: [blankDiscount({ kind: "group", minGuests: "4", percentOff: "10" }), blankDiscount({ kind: "day_of_week", ticketKey: child.key, days: [5, 6], amount: "7000" })],
+    });
     const { result } = renderHookWithProviders(() => useSaveListing());
-    await act(() => result.current.mutateAsync({ id: null, payload, price: 15000, privatePrice: 60000 }));
+    await act(() => result.current.mutateAsync({ id: null, payload, pricing }));
     expect(sent).toMatchObject({
       title: "Lagoon kayak",
       prices: [
-        { label: "Adult", amount: 15000, pricing_unit: "per_person" },
-        { label: "Private group", amount: 60000, pricing_unit: "per_booking" },
+        { label: "Adult", amount: 15000, pricing_unit: "per_person", guest_type: "adult" },
+        { label: "Child", amount: 5000, pricing_unit: "per_person", guest_type: "child" },
+      ],
+      addons: [{ label: "Lunch", amount: 3000, pricing_unit: "per_person" }],
+      price_rules: [
+        { kind: "group", min_guests: 4, percent_off: 10 },
+        { kind: "day_of_week", ticket_index: 1, days_of_week: [5, 6], unit_amount: 7000 },
       ],
     });
   });
 
-  it("saves an edit, and changes the ticket only when the price changed", async () => {
-    const calls: string[] = [];
-    let amount = "15000.00";
-    server.use(
-      http.put(apiUrl("/experiences/e1"), () => {
-        calls.push("put");
-        return HttpResponse.json({ id: "e1", status: "ACTIVE", title: "Lagoon kayak" });
-      }),
-      http.get(apiUrl("/experiences/e1/pricing"), () => HttpResponse.json({ prices: [{ id: "p1", amount }] })),
-      http.patch(apiUrl("/experiences/e1/prices/p1"), () => {
-        calls.push("patch");
-        return HttpResponse.json({});
-      }),
-    );
-    const { result } = renderHookWithProviders(() => useSaveListing());
-    await act(() => result.current.mutateAsync({ id: "e1", payload, price: 15000, privatePrice: null }));
-    expect(calls).toEqual(["put"]);
-
-    amount = "12000.00";
-    await act(() => result.current.mutateAsync({ id: "e1", payload, price: 15000, privatePrice: null }));
-    expect(calls).toEqual(["put", "put", "patch"]);
-  });
-
-  it("saves for later without tickets when no price is set yet", async () => {
+  it("saves for later with no tickets while no price is set yet", async () => {
     let created: Record<string, unknown> | null = null;
-    let priced = false;
     server.use(
       http.post(apiUrl("/experiences/"), async ({ request }) => {
         created = (await request.json()) as Record<string, unknown>;
-        return HttpResponse.json({ id: "e1", status: "INACTIVE", title: "Lagoon kayak" }, { status: 201 });
-      }),
-      http.put(apiUrl("/experiences/e1"), () => HttpResponse.json({ id: "e1", status: "INACTIVE", title: "Lagoon kayak" })),
-      http.get(apiUrl("/experiences/e1/pricing"), () => ((priced = true), HttpResponse.json({ prices: [] }))),
-    );
-    const { result } = renderHookWithProviders(() => useSaveListing());
-    await act(() => result.current.mutateAsync({ id: null, payload, price: null, privatePrice: null }));
-    expect(created).toMatchObject({ prices: [] });
-    await act(() => result.current.mutateAsync({ id: "e1", payload, price: null, privatePrice: null }));
-    expect(priced).toBe(false);
-  });
-
-  it("adds a ticket to an experience that has none", async () => {
-    let created: unknown = null;
-    server.use(
-      http.put(apiUrl("/experiences/e1"), () => HttpResponse.json({ id: "e1", status: "ACTIVE", title: "Lagoon kayak" })),
-      http.get(apiUrl("/experiences/e1/pricing"), () => HttpResponse.json({ prices: [] })),
-      http.post(apiUrl("/experiences/e1/prices"), async ({ request }) => {
-        created = await request.json();
-        return HttpResponse.json({}, { status: 201 });
+        return HttpResponse.json({ ...SAVED, status: "INACTIVE" }, { status: 201 });
       }),
     );
     const { result } = renderHookWithProviders(() => useSaveListing());
-    await act(() => result.current.mutateAsync({ id: "e1", payload, price: 15000, privatePrice: null }));
-    expect(created).toEqual({ label: "Adult", amount: 15000, pricing_unit: "per_person" });
+    await act(() => result.current.mutateAsync({ id: null, payload, pricing: blankPricing() }));
+    expect(created).toMatchObject({ prices: [], addons: [], price_rules: [] });
   });
 
-  it("adds, changes and archives the private group ticket as the host sets and clears it", async () => {
+  it("saves an edit without touching pricing that did not change", async () => {
     const calls: string[] = [];
-    let prices: Record<string, string>[] = [{ id: "p1", amount: "15000.00", pricing_unit: "per_person" }];
+    const saved: ApiPricing = { prices: [{ id: "p1", label: "Adult", amount: "15000.00", pricing_unit: "per_person", guest_type: "adult" }], addons: [], rules: [] };
     server.use(
-      http.put(apiUrl("/experiences/e1"), () => HttpResponse.json({ id: "e1", status: "ACTIVE", title: "Lagoon kayak" })),
-      http.get(apiUrl("/experiences/e1/pricing"), () => HttpResponse.json({ prices })),
-      http.post(apiUrl("/experiences/e1/prices"), async ({ request }) => {
-        calls.push(`post ${JSON.stringify(await request.json())}`);
-        return HttpResponse.json({}, { status: 201 });
-      }),
-      http.patch(apiUrl("/experiences/e1/prices/p2"), async ({ request }) => {
-        calls.push(`patch ${JSON.stringify(await request.json())}`);
-        return HttpResponse.json({});
-      }),
+      http.put(apiUrl("/experiences/e1"), () => (calls.push("put"), HttpResponse.json(SAVED))),
+      http.get(apiUrl("/experiences/e1/pricing"), () => HttpResponse.json(saved)),
+      http.patch(apiUrl("/experiences/e1/prices/p1"), () => (calls.push("patch"), HttpResponse.json({}))),
     );
     const { result } = renderHookWithProviders(() => useSaveListing());
-    const save = (privatePrice: number | null) => act(() => result.current.mutateAsync({ id: "e1", payload, price: 15000, privatePrice }));
+    await act(() => result.current.mutateAsync({ id: "e1", payload, pricing: pricingFromApi(saved) }));
+    expect(calls).toEqual(["put"]);
+    const edited = pricingFromApi(saved);
+    edited.tickets[0].amount = "18000";
+    await act(() => result.current.mutateAsync({ id: "e1", payload, pricing: edited }));
+    expect(calls).toEqual(["put", "put", "patch"]);
+  });
 
-    await save(60000);
-    expect(calls).toEqual(['post {"label":"Private group","amount":60000,"pricing_unit":"per_booking"}']);
+  it("adds a ticket and a day rate that points at it, by the new ticket's id", async () => {
+    const calls: string[] = [];
+    const saved: ApiPricing = { prices: [{ id: "p1", label: "Adult", amount: "15000.00", pricing_unit: "per_person", guest_type: "adult" }], addons: [], rules: [] };
+    server.use(
+      http.put(apiUrl("/experiences/e1"), () => HttpResponse.json(SAVED)),
+      http.get(apiUrl("/experiences/e1/pricing"), () => HttpResponse.json(saved)),
+      http.post(apiUrl("/experiences/e1/prices"), async ({ request }) => {
+        calls.push(`ticket ${JSON.stringify(await request.json())}`);
+        return HttpResponse.json({ id: "p9" }, { status: 201 });
+      }),
+      http.post(apiUrl("/experiences/e1/price-rules"), async ({ request }) => {
+        calls.push(`rule ${JSON.stringify(await request.json())}`);
+        return HttpResponse.json({ id: "r1" }, { status: 201 });
+      }),
+    );
+    const draft = pricingFromApi(saved);
+    const student = blankTicket({ label: "Student", amount: "9000", guest: "student" });
+    draft.tickets.push(student);
+    draft.discounts.push(blankDiscount({ kind: "day_of_week", ticketKey: student.key, days: [6], amount: "11000" }));
+    const { result } = renderHookWithProviders(() => useSaveListing());
+    await act(() => result.current.mutateAsync({ id: "e1", payload, pricing: draft }));
+    expect(calls).toEqual([
+      'ticket {"label":"Student","amount":9000,"pricing_unit":"per_person","guest_type":"student"}',
+      'rule {"kind":"day_of_week","days_of_week":[6],"unit_amount":11000,"experience_price_id":"p9"}',
+    ]);
+  });
 
-    prices = [...prices, { id: "p2", amount: "60000.00", pricing_unit: "per_booking" }];
-    calls.length = 0;
-    await save(60000);
-    expect(calls).toEqual([]);
-    await save(55000);
-    expect(calls).toEqual(['patch {"amount":55000}']);
-    await save(null);
-    expect(calls).toEqual(['patch {"amount":55000}', 'patch {"is_active":false}']);
+  it("deletes a ticket the host removed, and archives it when bookings still use it", async () => {
+    const calls: string[] = [];
+    const saved: ApiPricing = {
+      prices: [
+        { id: "p1", label: "Adult", amount: "15000.00", pricing_unit: "per_person", guest_type: "adult" },
+        { id: "p2", label: "Child", amount: "5000.00", pricing_unit: "per_person", guest_type: "child" },
+        { id: "p3", label: "Student", amount: "9000.00", pricing_unit: "per_person", guest_type: "student" },
+      ],
+      addons: [],
+      rules: [],
+    };
+    server.use(
+      http.put(apiUrl("/experiences/e1"), () => HttpResponse.json(SAVED)),
+      http.get(apiUrl("/experiences/e1/pricing"), () => HttpResponse.json(saved)),
+      http.delete(apiUrl("/experiences/e1/prices/p2"), () => (calls.push("delete p2"), new HttpResponse(null, { status: 204 }))),
+      http.delete(apiUrl("/experiences/e1/prices/p3"), () => (calls.push("delete p3"), HttpResponse.json({ detail: "has bookings" }, { status: 409 }))),
+      http.patch(apiUrl("/experiences/e1/prices/p3"), async ({ request }) => (calls.push(`patch p3 ${JSON.stringify(await request.json())}`), HttpResponse.json({}))),
+    );
+    const draft = pricingFromApi(saved);
+    draft.tickets = [draft.tickets[0]];
+    const { result } = renderHookWithProviders(() => useSaveListing());
+    await act(() => result.current.mutateAsync({ id: "e1", payload, pricing: draft }));
+    expect(calls).toEqual(["delete p2", "delete p3", 'patch p3 {"is_active":false}']);
   });
 });

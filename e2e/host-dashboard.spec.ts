@@ -276,7 +276,7 @@ test.describe("host bookings", () => {
 
   const hoursFromNow = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString().slice(0, 19);
 
-  test("cancels a paid booking with a reason, and says MyJourny refunds the guest", async ({ page }) => {
+  test("cancels a paid booking with a reason, and says Myjourny refunds the guest", async ({ page }) => {
     const later = { ...BOOKING, requested_datetime: hoursFromNow(72) };
     let sent: unknown = null;
     await openAsGuide(page, "/host/dashboard/bookings", {
@@ -293,12 +293,12 @@ test.describe("host bookings", () => {
     await panel.getByRole("button", { name: "Cancel booking" }).click();
 
     const form = panel.getByRole("form", { name: "Cancel this booking" });
-    await expect(form.getByText("MyJourny refunds Amaka Eze in full and lets them know. You won't be paid for this booking.")).toBeVisible();
+    await expect(form.getByText("Myjourny refunds Amaka Eze in full and lets them know. You won't be paid for this booking.")).toBeVisible();
     await expect(form.getByRole("button", { name: "Cancel the booking" })).toBeDisabled();
     await form.getByLabel("Why are you cancelling?").fill("The boat is being repaired that week");
     await form.getByRole("button", { name: "Cancel the booking" }).click();
 
-    await expect(page.getByText("Cancelled. MyJourny will refund Amaka Eze in full and let them know.")).toBeVisible();
+    await expect(page.getByText("Cancelled. Myjourny will refund Amaka Eze in full and let them know.")).toBeVisible();
     expect(sent).toEqual({ reason: "The boat is being repaired that week" });
   });
 

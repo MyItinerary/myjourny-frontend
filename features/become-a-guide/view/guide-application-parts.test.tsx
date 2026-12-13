@@ -31,7 +31,7 @@ describe("guide application parts", () => {
   it("frames the form with the logo and step", () => {
     render(<ApplicationCard stepLabel="Step 2 of 2">form</ApplicationCard>);
     expect(screen.getByText("Step 2 of 2")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "MyJourny" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Myjourny" })).toBeInTheDocument();
   });
 
   it("disables the main action while busy", () => {

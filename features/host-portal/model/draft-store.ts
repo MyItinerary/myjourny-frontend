@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 import { blankDraft } from "./listing-draft";
+import { pricingFromLegacy } from "./listing-pricing";
 import type { ListingDraft } from "./listing-draft.types";
 import { SAMPLE_DRAFT } from "./sample-listing-draft";
 
@@ -25,6 +26,9 @@ type StoredDraft = Partial<ListingDraft> & {
   landmark?: string;
   lat?: number | null;
   lng?: number | null;
+  /** Before tickets, add-ons and discounts: a per-person price and a private group price. */
+  price?: string;
+  priv?: string;
   /** Left from when a template's steps had to be ticked. */
   template?: unknown;
   prefilled?: unknown;
@@ -32,7 +36,7 @@ type StoredDraft = Partial<ListingDraft> & {
 };
 
 /** A saved draft, filled out to the current shape. */
-export function fromStored({ cat, sub, landmark, lat, lng, ...stored }: StoredDraft): ListingDraft {
+export function fromStored({ cat, sub, landmark, lat, lng, price, priv, ...stored }: StoredDraft): ListingDraft {
   const saved: Partial<ListingDraft> & Record<string, unknown> = { ...stored };
   delete saved.template;
   delete saved.prefilled;
@@ -40,6 +44,7 @@ export function fromStored({ cat, sub, landmark, lat, lng, ...stored }: StoredDr
   return {
     ...blankDraft(),
     ...(cat ? { cats: [cat], subs: sub ? [sub] : [] } : {}),
+    ...(!stored.pricing && (price || priv) ? { pricing: pricingFromLegacy(price ?? "", priv ?? "") } : {}),
     ...(landmark ? { locations: [{ name: landmark, lat: lat ?? null, lng: lng ?? null }] } : {}),
     ...saved,
   };

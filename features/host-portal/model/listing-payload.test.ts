@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { Category } from "@/lib/queries/categories";
 
 import { blankDraft } from "./listing-draft";
+import { blankTicket } from "./listing-pricing";
 import type { ListingDraft } from "./listing-draft.types";
-import { draftFromExperience, draftPrice, interestTags, namesFromTags, orderedPhotos, privatePrice, toDraftPayload, toExperiencePayload } from "./listing-payload";
+import { draftFromExperience, interestTags, namesFromTags, orderedPhotos, toDraftPayload, toExperiencePayload } from "./listing-payload";
 
 const cat = (id: number, slug: string, text: string, children: Category[] = []): Category => ({
   id, parent_id: null, slug, text, category_type: "interest", is_active: true, children,
@@ -13,6 +14,8 @@ const TREE = [
   cat(1, "nature-outdoors", "Nature & outdoors", [cat(2, "beaches-waterfronts", "Beaches & waterfronts")]),
   cat(3, "food-drinks", "Local food & drinks", [cat(4, "cooking-class", "Cooking class")]),
 ];
+
+const NO_PRICING = { prices: [], addons: [], rules: [] };
 
 const draft = (over: Partial<ListingDraft> = {}): ListingDraft => ({
   ...blankDraft(),
@@ -32,7 +35,7 @@ const draft = (over: Partial<ListingDraft> = {}): ListingDraft => ({
   dur: "3",
   minG: "2",
   maxG: "8",
-  price: "15000",
+  pricing: { tickets: [blankTicket({ label: "Adult", amount: "15000" })], addons: [], discounts: [] },
   inc: ["Breakfast", ""],
   exc: ["Transport"],
   bring: ["Sunscreen"],
@@ -116,10 +119,6 @@ describe("toExperiencePayload", () => {
     expect(payload).toMatchObject({ area: null, tags: [], swim_requirement: null, dietary_options: [], what_to_wear_items: [], host_note: null });
   });
 
-  it("has a private group price only when the host set one", () => {
-    expect([privatePrice({ priv: "60000" }), privatePrice({ priv: "" }), privatePrice({ priv: "0" })]).toEqual([60000, null, null]);
-  });
-
   it("sends a one-off's date, and stops a repeating schedule on its end date", () => {
     const once = toExperiencePayload(draft({ whenType: "once", date: "2026-12-05", slots: ["16:00"] }), TREE, "2026-11-10");
     expect(once).toMatchObject({ schedule_type: "one_off", event_start_date: "2026-12-05", start_times: ["16:00"], recurrence_type: null });
@@ -188,15 +187,6 @@ describe("toDraftPayload", () => {
   });
 });
 
-describe("draftPrice", () => {
-  it("reads the price, or null before one is set", () => {
-    expect(draftPrice({ price: "15000" })).toBe(15000);
-    expect(draftPrice({ price: "0" })).toBe(0);
-    expect(draftPrice({ price: " " })).toBeNull();
-    expect(draftPrice({ price: "abc" })).toBeNull();
-  });
-});
-
 describe("helpers", () => {
   it("finds category slugs by name, and nothing for a category itin doesn't have", () => {
     expect(interestTags(TREE, ["Nature & outdoors"], [])).toEqual(["nature-outdoors"]);
@@ -256,7 +246,7 @@ describe("draftFromExperience", () => {
         host_note: "See you at the jetty",
       },
       TREE,
-      { price: 15000, privatePrice: 60000 },
+      { prices: [{ id: "t1", label: "Adult", amount: "15000.00", pricing_unit: "per_person", guest_type: "adult" }, { id: "t2", label: "Private group", amount: "60000.00", pricing_unit: "per_booking" }], addons: [], rules: [] },
     );
     expect(d).toMatchObject({
       editingId: "e1",
@@ -270,8 +260,9 @@ describe("draftFromExperience", () => {
       slots: ["07:30"],
       dur: "1.5",
       maxG: "8",
-      price: "15000",
-      priv: "60000",
+      pricing: expect.objectContaining({
+        tickets: [expect.objectContaining({ id: "t1", label: "Adult", amount: "15000", guest: "adult" }), expect.objectContaining({ id: "t2", label: "Private group", amount: "60000", unit: "per_booking" })],
+      }),
       area: "Lekki",
       tags: ["Golden hour"],
       swim: "No swimming needed",
@@ -291,8 +282,9 @@ describe("draftFromExperience", () => {
   });
 
   it("treats an experience with no schedule as on request, and ignores values the builder doesn't offer", () => {
-    const d = draftFromExperience({ id: "e2", status: "ACTIVE", title: "Pottery", fitness_level: "extreme", cover_image_url: "c" }, [], { price: null, privatePrice: null });
-    expect(d).toMatchObject({ whenType: "request", fitness: "", price: "", priv: "", photos: ["c"], cats: [], subs: [], tags: [], wear: [""], quote: "" });
+    const d = draftFromExperience({ id: "e2", status: "ACTIVE", title: "Pottery", fitness_level: "extreme", cover_image_url: "c" }, [], NO_PRICING);
+    expect(d).toMatchObject({ whenType: "request", fitness: "", photos: ["c"], cats: [], subs: [], tags: [], wear: [""], quote: "" });
+    expect(d.pricing.tickets).toMatchObject([{ label: "Adult", amount: "" }]);
   });
 });
 
@@ -316,7 +308,7 @@ describe("country, currency and a custom cancellation policy", () => {
   });
 
   it("opens an edit with the listing's country and currency, not Nigeria and naira", () => {
-    const d = draftFromExperience({ id: "e3", status: "ACTIVE", title: "Cape walk", country: "South Africa", currency: "ZAR" }, [], { price: null, privatePrice: null });
+    const d = draftFromExperience({ id: "e3", status: "ACTIVE", title: "Cape walk", country: "South Africa", currency: "ZAR" }, [], NO_PRICING);
     expect(d).toMatchObject({ country: "South Africa", currency: "ZAR" });
   });
 
@@ -328,7 +320,7 @@ describe("country, currency and a custom cancellation policy", () => {
 
   it("keeps the custom policy Helm set instead of turning it into a 24 hour full refund", () => {
     const exp = { id: "e4", status: "ACTIVE" as const, title: "Dinner", refund_policy: "custom", free_cancellation_hours: null };
-    const d = draftFromExperience(exp, [], { price: null, privatePrice: null });
+    const d = draftFromExperience(exp, [], NO_PRICING);
     expect(d.refund).toBe("custom");
     expect(toExperiencePayload(d, TREE, "2026-12-01")).toMatchObject({ refund_policy: "custom", free_cancellation_hours: null });
   });

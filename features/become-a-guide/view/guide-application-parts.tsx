@@ -101,7 +101,7 @@ export function ApplicationCard({ stepLabel, children }: { stepLabel: string; ch
   return (
     <div className="min-h-dvh bg-[linear-gradient(180deg,rgba(244,242,238,0.87)_0%,#fff_100%)] sm:px-6 sm:py-16">
       <div className="mx-auto flex w-full flex-col gap-6 bg-white px-4 py-8 sm:max-w-[595px] sm:rounded-xl sm:border sm:border-[#E0DFDD] sm:px-6 sm:py-9">
-        <Image src="/logo/myjourny-logo.svg" alt="MyJourny" width={211} height={36} priority className="h-9 w-auto self-start" />
+        <Image src="/logo/myjourny-logo.svg" alt="Myjourny" width={211} height={36} priority className="h-9 w-auto self-start" />
         <p className="font-sans text-base text-[#6F6B72]">{stepLabel}</p>
         {children}
       </div>

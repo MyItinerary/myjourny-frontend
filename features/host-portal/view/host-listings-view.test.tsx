@@ -27,6 +27,7 @@ const row = (l: HostListing, selected = false) => ({
   listing: l,
   selected,
   price: "₦10,000",
+  priceUnit: "per person",
   href: `/host/dashboard/listings/${l.id}`,
   actions: [
     { action: "edit" as const, label: "Edit", danger: false },
@@ -289,5 +290,10 @@ describe("HostListingsView, delete dialogs", () => {
   it("leaves out the rating when there isn't one", async () => {
     renderWithProviders(<HostListingsView vm={vm({ dialog: { kind: "ok", id: "l1", title: "Night Market Walk", rating: null } })} />);
     expect(await screen.findByText(/past bookings and reviews\. That cannot be undone/)).toBeInTheDocument();
+  });
+
+  it("shows how each price is charged under it", () => {
+    renderWithProviders(<HostListingsView vm={vm()} />);
+    expect(screen.getAllByText("per person").length).toBeGreaterThan(0);
   });
 });

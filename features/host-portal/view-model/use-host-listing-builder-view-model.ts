@@ -72,10 +72,22 @@ import type {
   RefundPolicy,
   ToggleKey,
 } from "../model/listing-draft.types";
-import { draftFromExperience, draftPrice, orderedPhotos, privatePrice, toDraftPayload, toExperiencePayload } from "../model/listing-payload";
+import { draftFromExperience, orderedPhotos, toDraftPayload, toExperiencePayload } from "../model/listing-payload";
 import { draftFromTemplate, hasContent, templateById } from "../model/listing-templates";
 import { rememberSavedListing } from "../model/last-saved";
 import { HOST_PORTAL_BASE } from "../model/nav";
+import {
+  ADDON_UNITS,
+  blankAddon,
+  blankDiscount,
+  blankTicket,
+  countsGuests,
+  GUEST_TYPES,
+  RULE_DAYS,
+  ticketReady,
+  TICKET_UNITS,
+} from "../model/listing-pricing";
+import type { DraftAddon, DraftDiscount, DraftPricing, DraftTicket } from "../model/listing-pricing.types";
 import { draftSummary, type SummaryRow } from "../model/listing-summary";
 import { POPULAR_LOCATIONS } from "../model/popular-locations";
 import type { HostPageHeader } from "./use-host-home-view-model";
@@ -201,8 +213,8 @@ export type HostListingBuilderViewModel = {
     onUrl: (url: string) => void;
     onImport: () => void;
   };
-  /** The private group option on the price step. */
-  privateGroup: { on: boolean; onChange: (on: boolean) => void };
+  /** Tickets, add-ons and discounts on the price step. */
+  pricing: PricingEditor;
   place: {
     query: string;
     /** The search's dropdown is showing: results, or the offer to use what was typed. */
@@ -267,6 +279,62 @@ const samePlace = (a: { name: string; lat: number | null; lng: number | null }, 
   a.name === b.name.slice(0, 120) && a.lat === b.lat && a.lng === b.lng;
 const CATEGORY_STEP = 2;
 const CATEGORY_TIP_DELAY_MS = 2 * 60 * 1000;
+export type PricingEditor = {
+  tickets: DraftTicket[];
+  addons: DraftAddon[];
+  discounts: DraftDiscount[];
+  units: { ticket: typeof TICKET_UNITS; addon: typeof ADDON_UNITS; guest: typeof GUEST_TYPES; days: string[] };
+  /** A group discount needs a ticket charged per guest. */
+  canGroupDiscount: boolean;
+  /** A day-of-week rate needs a repeating schedule and a priced ticket to put it on. */
+  canDayRate: boolean;
+  /** Why a discount of that kind can't be added yet, or null. */
+  groupHint: string | null;
+  dayRateHint: string | null;
+  onTicket: (key: string, patch: Partial<DraftTicket>) => void;
+  onAddTicket: () => void;
+  onRemoveTicket: (key: string) => void;
+  onAddon: (key: string, patch: Partial<DraftAddon>) => void;
+  onAddAddon: () => void;
+  onRemoveAddon: (key: string) => void;
+  onDiscount: (key: string, patch: Partial<DraftDiscount>) => void;
+  onAddDiscount: (kind: DraftDiscount["kind"]) => void;
+  onRemoveDiscount: (key: string) => void;
+  onToggleDay: (key: string, day: number) => void;
+};
+
+function pricingEditor(draft: ListingDraft, update: (fn: (d: ListingDraft) => ListingDraft) => void): PricingEditor {
+  const { tickets, addons, discounts } = draft.pricing;
+  const change = (fn: (p: DraftPricing) => DraftPricing) => update((d) => ({ ...d, pricing: fn(d.pricing) }));
+  const patchBy = <T extends { key: string }>(list: T[], key: string, patch: Partial<T>) => list.map((x) => (x.key === key ? { ...x, ...patch } : x));
+  const canGroupDiscount = countsGuests(tickets);
+  const canDayRate = draft.whenType === "recurring" && tickets.some(ticketReady);
+  return {
+    tickets,
+    addons,
+    discounts,
+    units: { ticket: TICKET_UNITS, addon: ADDON_UNITS, guest: GUEST_TYPES, days: RULE_DAYS },
+    canGroupDiscount,
+    canDayRate,
+    groupHint: canGroupDiscount ? null : "Add a ticket charged per person first. A group discount counts guests.",
+    dayRateHint: canDayRate ? null : "Day rates are for experiences that repeat. Set a repeating schedule and a ticket price first.",
+    onTicket: (key, patch) => change((p) => ({ ...p, tickets: patchBy(p.tickets, key, patch) })),
+    onAddTicket: () => change((p) => ({ ...p, tickets: [...p.tickets, blankTicket()] })),
+    // A day rate belongs to its ticket, so it goes with it.
+    onRemoveTicket: (key) =>
+      change((p) => (p.tickets.length < 2 ? p : { ...p, tickets: p.tickets.filter((t) => t.key !== key), discounts: p.discounts.filter((x) => x.ticketKey !== key) })),
+    onAddon: (key, patch) => change((p) => ({ ...p, addons: patchBy(p.addons, key, patch) })),
+    onAddAddon: () => change((p) => ({ ...p, addons: [...p.addons, blankAddon()] })),
+    onRemoveAddon: (key) => change((p) => ({ ...p, addons: p.addons.filter((a) => a.key !== key) })),
+    onDiscount: (key, patch) => change((p) => ({ ...p, discounts: patchBy(p.discounts, key, patch) })),
+    onAddDiscount: (kind) =>
+      change((p) => ({ ...p, discounts: [...p.discounts, blankDiscount({ kind, ticketKey: kind === "day_of_week" ? (p.tickets.find(ticketReady)?.key ?? "") : "" })] })),
+    onRemoveDiscount: (key) => change((p) => ({ ...p, discounts: p.discounts.filter((x) => x.key !== key) })),
+    onToggleDay: (key, day) =>
+      change((p) => ({ ...p, discounts: p.discounts.map((x) => (x.key === key ? { ...x, days: x.days.includes(day) ? x.days.filter((d) => d !== day) : [...x.days, day].sort() } : x)) })),
+  };
+}
+
 type WordLimited = "hook" | "desc";
 const WORD_LIMITS: Record<WordLimited, number> = { hook: HOOK_MAX_WORDS, desc: DESC_MAX_WORDS };
 const REVIEW_STEP = 11;
@@ -326,7 +394,6 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
   const [bookingType, setBookingType] = useState<BookingType | "">("");
   const [reviewPlatform, setReviewPlatform] = useState("");
   const [reviewUrl, setReviewUrl] = useState("");
-  const [privateChoice, setPrivateChoice] = useState<boolean | null>(null);
   const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([1]));
 
   // Editing: load the listing into the draft once, unless this draft already is it.
@@ -340,7 +407,7 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     gcTime: 0,
   });
   useEffect(() => {
-    if (loadForEdit && listing.data) load(draftFromExperience(listing.data.experience, tree, listing.data.prices));
+    if (loadForEdit && listing.data) load(draftFromExperience(listing.data.experience, tree, listing.data.pricing));
   }, [loadForEdit, listing.data, tree, load]);
 
   // Starting from a template: fill in a fresh draft once, then drop it from the
@@ -481,7 +548,7 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     if (!canPublish || !today) return;
     const editing = Boolean(draft.editingId);
     save.mutate(
-      { id: draft.editingId, payload: toExperiencePayload(draft, tree, today), price: Number(draft.price), privatePrice: privatePrice(draft) },
+      { id: draft.editingId, payload: toExperiencePayload(draft, tree, today), pricing: draft.pricing },
       {
         onSuccess: () => {
           clear();
@@ -512,7 +579,7 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     }
     if (!today || save.isPending) return;
     save.mutate(
-      { id: draft.editingId, payload: toDraftPayload(draft, tree, today, draft.editingStatus === "DRAFT" ? "DRAFT" : "INACTIVE"), price: draftPrice(draft), privatePrice: privatePrice(draft) },
+      { id: draft.editingId, payload: toDraftPayload(draft, tree, today, draft.editingStatus === "DRAFT" ? "DRAFT" : "INACTIVE"), pricing: draft.pricing },
       {
         onSuccess: (saved) => {
           rememberSavedListing(saved.id);
@@ -676,14 +743,7 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
       // Nothing can be fetched yet, so say so rather than pretend.
       onImport: () => toast.info("Importing reviews isn't available yet, so nothing was imported."),
     },
-    // Until the host answers, a private price already on the listing counts as yes.
-    privateGroup: {
-      on: privateChoice ?? Boolean(draft.priv),
-      onChange: (on) => {
-        setPrivateChoice(on);
-        if (!on) set("priv", "");
-      },
-    },
+    pricing: pricingEditor(draft, update),
     place: {
       query,
       country: draft.country,

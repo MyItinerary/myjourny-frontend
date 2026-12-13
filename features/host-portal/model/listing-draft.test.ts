@@ -7,6 +7,7 @@ import {
   endTime, formatTime, hoursBetween, TIME_OPTIONS, timeChoices, timeRange,
   cancelHoursOf, cancelNoticesFor, CANCEL_NOTICES, MIN_CANCEL_HOURS,
 } from "./listing-draft";
+import { blankTicket } from "./listing-pricing";
 
 const complete = (): ListingDraft => ({
   ...blankDraft(),
@@ -14,7 +15,7 @@ const complete = (): ListingDraft => ({
   cats: ["Art & creativity"], subs: ["Photography walk"], tags: ["a", "b", "c"], cue: "The yellow gate", meetPhoto: "https://res.cloudinary.com/m.jpg",
   locations: [{ name: "Freedom Park", lat: 6.45, lng: 3.39 }],
   whenType: "recurring" as const, days: ["Sat"], slots: ["16:00"],
-  price: "9000", maxG: "8", refund: "full_refund_until", refundHours: "24", inc: ["Photos"], exc: ["Lunch"],
+  pricing: { tickets: [blankTicket({ label: "Adult", amount: "9000", guest: "adult" })], addons: [], discounts: [] }, maxG: "8", refund: "full_refund_until", refundHours: "24", inc: ["Photos"], exc: ["Lunch"],
   fitness: "easy", agePolicy: "minimum_age", ageMin: "12", access: "not_confirmed", safetyAgreed: true, photoRightsAgreed: true,
   photos: ["a", "b", "c", "d", "e"],
 });
@@ -112,9 +113,21 @@ describe("helpers", () => {
   it("splits a full group into what guests pay, our cut and what the host keeps", () => {
     expect(priceBreakdown(complete())).toEqual({
       line: "8 guests at ₦9,000 = ₦72,000",
-      gross: "₦72,000", commission: "₦10,800", net: "₦61,200", perSeat: "₦7,650",
+      gross: "₦72,000", commission: "₦10,800", net: "₦61,200", perSeat: "₦7,650", ticket: "Adult, per person",
     });
-    expect(priceBreakdown(blankDraft()).line).toBe("Fill in a group size and a price");
+    expect(priceBreakdown(blankDraft()).line).toBe("Add a ticket price");
+    expect(priceBreakdown({ ...complete(), maxG: "" }).line).toBe("Fill in a group size");
+  });
+
+  it("works a flat group ticket as one price for the whole group, not per guest", () => {
+    const flat = { ...complete(), pricing: { tickets: [blankTicket({ label: "Private group", amount: "50000", unit: "per_booking" as const })], addons: [], discounts: [] } };
+    expect(priceBreakdown(flat)).toMatchObject({ line: "₦50,000 for the group", gross: "₦50,000", net: "₦42,500", ticket: "Private group, per group" });
+  });
+
+  it("needs a ticket with a name and a price before the price section is done", () => {
+    expect(sectionsDone(complete())[5]).toBe(true);
+    expect(sectionsDone({ ...complete(), pricing: blankDraft().pricing })[5]).toBe(false);
+    expect(sectionsDone({ ...complete(), maxG: "" })[5]).toBe(false);
   });
 
   it("describes the meta line, photos and booking type", () => {

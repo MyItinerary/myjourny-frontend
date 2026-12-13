@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import type { HostListingBuilderViewModel } from "../view-model/use-host-listing-builder-view-model";
 import { DateField } from "./host-builder-date-field-view";
 import { ChoiceCard, Field, inputClass, LineList, Pill, StepHeading, TimeSelect } from "./host-builder-parts";
+import { PricingEditorView } from "./host-builder-pricing-view";
 
 type Props = { vm: HostListingBuilderViewModel };
 
@@ -114,15 +115,7 @@ export function StepWhen({ vm }: Props) {
 }
 
 export function StepPrice({ vm }: Props) {
-  const { draft, derived, privateGroup, onField } = vm;
-  const money = (key: "price" | "priv", label: string, placeholder: string) => (
-    <Field label={label}>
-      <div className="relative">
-        <span className="pointer-events-none absolute top-3.5 left-3.5 text-[15px] text-[#6F6B72]">₦</span>
-        <input inputMode="numeric" value={draft[key]} placeholder={placeholder} onChange={(e) => onField(key, numeric(e.target.value))} className={`${inputClass} pl-8`} />
-      </div>
-    </Field>
-  );
+  const { draft, derived, pricing, onField } = vm;
   return (
     <div>
       <StepHeading badge="Required" title="Group size and price" />
@@ -134,21 +127,10 @@ export function StepPrice({ vm }: Props) {
           <input inputMode="numeric" value={draft.maxG} placeholder="8" onChange={(e) => onField("maxG", numeric(e.target.value))} className={inputClass} />
         </Field>
       </div>
-      {money("price", "Price per person", "10,000")}
-      <div className="mb-[26px]">
-        <div className="mb-2 text-base font-medium text-[#333134]">Do you want to include a private group option?</div>
-        <div className="flex gap-2">
-          <Pill on={privateGroup.on} onClick={() => privateGroup.onChange(true)}>Yes</Pill>
-          <Pill on={!privateGroup.on} onClick={() => privateGroup.onChange(false)}>No</Pill>
-        </div>
-        {privateGroup.on && (
-          <div className="mt-4">
-            {money("priv", "Price for the private group", "50,000")}
-          </div>
-        )}
-      </div>
+      <PricingEditorView pricing={pricing} />
       <div className="rounded-2xl bg-[#F4F2EE] p-[18px]">
-        <div className="mb-3 text-[11px] font-medium tracking-[0.06em] text-[#6F6B72] uppercase">A full group</div>
+        <div className="mb-1 text-[11px] font-medium tracking-[0.06em] text-[#6F6B72] uppercase">Your earnings from a full group (only you see this)</div>
+        {derived.price.ticket && <div className="mb-3 text-xs text-[#6F6B72]">Worked out from your {derived.price.ticket} ticket, before any discount.</div>}
         <div className="mb-3.5 font-heading text-2xl leading-tight font-extrabold">{derived.price.line}</div>
         <dl className="flex flex-col gap-2 text-[13.5px]">
           <div className="flex justify-between"><dt className="text-[#6F6B72]">Guests pay</dt><dd className="font-medium">{derived.price.gross}</dd></div>
@@ -156,7 +138,7 @@ export function StepPrice({ vm }: Props) {
           <div className="flex justify-between border-t border-[#E9E1D2] pt-2 font-medium"><dt>You keep</dt><dd className="text-[#F5032D]">{derived.price.net}</dd></div>
         </dl>
         <p className="mt-3 text-xs leading-[1.55] text-[#6F6B72]">
-          That is {derived.price.perSeat} per seat, in your bank within 24 hours of the walk finishing. No listing fee, nothing else taken.
+          That is {derived.price.perSeat} per seat, in your bank within 24 hours of the walk finishing, less the bank transfer fee. No listing fee.
         </p>
       </div>
       <CancelNotice vm={vm} />
