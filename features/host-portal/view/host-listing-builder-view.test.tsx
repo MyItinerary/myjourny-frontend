@@ -91,7 +91,7 @@ describe("the experience builder", () => {
 
     await userEvent.type(screen.getByLabelText(/^Long description/), "Too short");
     expect(screen.getByText("Write at least 100 words. 98 to go.")).toBeInTheDocument();
-    expect(screen.getByText("2 of 1,000 words")).toBeInTheDocument();
+    expect(screen.getByText("2 of 500 words")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
   });
 

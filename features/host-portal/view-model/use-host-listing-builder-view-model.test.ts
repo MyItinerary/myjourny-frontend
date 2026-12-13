@@ -69,7 +69,7 @@ describe("the step navigator", () => {
     // Going back from an unfinished step flags it.
     act(() => result.current.onBack());
     expect(result.current.steps[0].attention).toBeNull();
-    expect(result.current.steps[2].attention).toBe("A location on the map, a meeting point and a photo");
+    expect(result.current.steps[2].attention).toBe("A location on the map");
     expect(result.current.steps[4].attention).toBeNull();
   });
 
@@ -293,21 +293,21 @@ describe("moving through the sections", () => {
     expect(result.current.derived.date.onClear).toBeNull();
   });
 
-  it("keeps the long description to 1,000 words and counts them", () => {
+  it("keeps the long description to 500 words and counts them", () => {
     const { result } = render();
-    expect(result.current.derived.descCount).toBe("0 of 1,000 words");
+    expect(result.current.derived.descCount).toBe("0 of 500 words");
     expect(result.current.derived.descError).toBeNull();
-    act(() => result.current.onField("desc", words(1200)));
-    expect(result.current.derived.descWords).toBe(1000);
-    expect(result.current.derived.descCount).toBe("1,000 of 1,000 words");
+    act(() => result.current.onField("desc", words(700)));
+    expect(result.current.derived.descWords).toBe(500);
+    expect(result.current.derived.descCount).toBe("500 of 500 words");
   });
 
-  it("keeps the short description to 100 words and counts them", () => {
+  it("keeps the short description to 500 characters and counts them", () => {
     const { result } = render();
-    expect(result.current.derived.hookCount).toBe("0 of 100 words");
-    act(() => result.current.onField("hook", words(130)));
-    expect(result.current.derived.hookCount).toBe("100 of 100 words");
-    expect(result.current.draft.hook.split(" ")).toHaveLength(100);
+    expect(result.current.derived.hookCount).toBe("0 of 500 characters");
+    act(() => result.current.onField("hook", "abcdefghi ".repeat(80)));
+    expect(result.current.draft.hook).toHaveLength(500);
+    expect(result.current.derived.hookCount).toBe("500 of 500 characters");
   });
 
   it("shows the tip for the field last clicked into", () => {

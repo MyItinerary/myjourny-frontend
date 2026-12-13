@@ -15,6 +15,8 @@ export type GuideExperience = {
   headline?: string | null;
   description?: string | null;
   city?: string | null;
+  country?: string | null;
+  currency?: string | null;
   duration_minutes?: number | null;
   group_size_min?: number | null;
   group_size_max?: number | null;

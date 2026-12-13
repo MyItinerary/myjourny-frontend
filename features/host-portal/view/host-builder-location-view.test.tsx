@@ -9,6 +9,9 @@ type Place = HostListingBuilderViewModel["place"];
 
 const place = (over: Partial<Place> = {}): Place => ({
   query: "",
+  country: "Nigeria",
+  countries: ["Nigeria", "Ghana"],
+  onCountry: vi.fn(),
   open: false,
   results: [],
   noMatch: false,
@@ -87,5 +90,13 @@ describe("LocationPicker", () => {
   it("warns when none of the locations is on the map", () => {
     render(<LocationPicker place={place({ needsPin: true })} />);
     expect(screen.getByText(/None of these are on the map yet/)).toBeInTheDocument();
+  });
+
+  it("offers a country and says which one was picked", async () => {
+    const onCountry = vi.fn();
+    render(<LocationPicker place={place({ onCountry })} />);
+    expect(screen.getByRole("combobox", { name: "Country" })).toHaveValue("Nigeria");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Country" }), "Ghana");
+    expect(onCountry).toHaveBeenCalledWith("Ghana");
   });
 });

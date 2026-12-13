@@ -307,3 +307,23 @@ describe("pickup", () => {
     expect(payload).toMatchObject({ pickup_available: false, pickup_note: null });
   });
 });
+
+describe("country, currency and a custom cancellation policy", () => {
+  it("saves the country the host picked and the currency the listing already had", () => {
+    const payload = toExperiencePayload(draft({ country: "Ghana", currency: "GHS" }), TREE, "2026-12-01");
+    expect(payload).toMatchObject({ country: "Ghana", currency: "GHS" });
+    expect(toExperiencePayload(draft(), TREE, "2026-12-01")).toMatchObject({ country: "Nigeria", currency: "NGN" });
+  });
+
+  it("opens an edit with the listing's country and currency, not Nigeria and naira", () => {
+    const d = draftFromExperience({ id: "e3", status: "ACTIVE", title: "Cape walk", country: "South Africa", currency: "ZAR" }, [], { price: null, privatePrice: null });
+    expect(d).toMatchObject({ country: "South Africa", currency: "ZAR" });
+  });
+
+  it("keeps the custom policy Helm set instead of turning it into a 24 hour full refund", () => {
+    const exp = { id: "e4", status: "ACTIVE" as const, title: "Dinner", refund_policy: "custom", free_cancellation_hours: null };
+    const d = draftFromExperience(exp, [], { price: null, privatePrice: null });
+    expect(d.refund).toBe("custom");
+    expect(toExperiencePayload(d, TREE, "2026-12-01")).toMatchObject({ refund_policy: "custom", free_cancellation_hours: null });
+  });
+});

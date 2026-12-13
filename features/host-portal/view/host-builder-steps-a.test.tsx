@@ -113,7 +113,7 @@ describe("title and description", () => {
   it("counts words in the long description", async () => {
     renderWithProviders(<Harness which="basics" />);
     await userEvent.type(screen.getByLabelText(/^Long description/), "one two three");
-    expect(screen.getByText("3 of 1,000 words")).toBeInTheDocument();
+    expect(screen.getByText("3 of 500 words")).toBeInTheDocument();
     expect(screen.getByText("Write at least 100 words. 97 to go.")).toBeInTheDocument();
   });
 
@@ -134,7 +134,7 @@ describe("title and description", () => {
     renderWithProviders(<Harness which="basics" />);
     await userEvent.type(screen.getByLabelText(/^Short description/), "Six streets");
     expect(screen.getByLabelText(/^Short description/)).toHaveValue("Six streets");
-    expect(screen.getByText("2 of 100 words")).toBeInTheDocument();
+    expect(screen.getByText("11 of 500 characters")).toBeInTheDocument();
   });
 });
 
@@ -171,5 +171,24 @@ describe("where you meet", () => {
     expect(screen.getByRole("switch", { name: "Pickup available" })).toHaveAttribute("aria-checked", "true");
     await userEvent.type(screen.getByLabelText("Where can you pick guests up?"), "Hotels in Lekki");
     expect(screen.getByLabelText("Where can you pick guests up?")).toHaveValue("Hotels in Lekki");
+  });
+});
+
+describe("the meeting point photo", () => {
+  it("is optional until pickup is on, and says so", async () => {
+    renderWithProviders(<Harness which="where" />);
+    expect(screen.getByText("(optional)")).toBeInTheDocument();
+    expect(screen.getByText("Specific meeting point (optional)")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("switch", { name: /Pickup available/ }));
+    expect(screen.queryByText("(optional)")).not.toBeInTheDocument();
+    expect(screen.getByText("Specific meeting point")).toBeInTheDocument();
+  });
+
+  it("shows the photo inside the upload box once it is chosen", () => {
+    window.localStorage.setItem("myjourny:host-listing-draft", JSON.stringify({ meetPhoto: "https://res.cloudinary.com/demo/gate.jpg" }));
+    renderWithProviders(<Harness which="where" />);
+    const photo = screen.getByRole("img", { name: "Meeting point" });
+    expect(photo.closest("label")).toBe(screen.getByLabelText("Photo of the meeting point").closest("label"));
+    expect(screen.getByText("Choose a different photo")).toBeInTheDocument();
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { blankDraft, CATEGORIES, sectionsDone, SUBCATEGORIES } from "./listing-draft";
+import { blankDraft, sectionsDone } from "./listing-draft";
 import { draftFromTemplate, hasContent, LISTING_TEMPLATES, templateById } from "./listing-templates";
 
 describe("LISTING_TEMPLATES", () => {
@@ -8,10 +8,21 @@ describe("LISTING_TEMPLATES", () => {
     expect(LISTING_TEMPLATES.map((t) => t.card.id)).toEqual(["portrait-walk", "market-to-plate", "boat-morning"]);
   });
 
-  it("uses categories and subcategories the builder offers", () => {
-    for (const { fill } of LISTING_TEMPLATES) {
-      for (const c of fill.cats!) expect(CATEGORIES).toContain(c);
-      for (const s of fill.subs!) expect(fill.cats!.flatMap((c) => SUBCATEGORIES[c])).toContain(s);
+  it("uses the category and subcategory names the API serves", () => {
+    // The names itin seeds (scripts/seed_interest_categories.sh). A name outside this list never reaches the API.
+    const API: Record<string, string[]> = {
+      "Local food & drinks": ["Street food & markets", "Cafés & coffee culture", "Bars & nightlife drinks"],
+      "Culture & history": ["Museums & heritage sites", "Local traditions & festivals", "Historic neighborhoods & landmarks"],
+      "Nature & outdoors": ["Hiking & trails", "Beaches & waterfronts", "Parks & green spaces"],
+      "Art & creativity": ["Galleries & exhibitions", "Street art & murals", "Design & creative spaces"],
+      "Wellness & calm": ["Spas & massage", "Yoga & meditation", "Quiet retreats & nature escapes"],
+      "Street life": ["Markets & vendors", "Neighborhood walks", "Local hangout spots"],
+      "Events & live shows": ["Concerts & festivals", "Comedy & theatre", "Sports & watch parties"],
+    };
+    for (const { fill, card } of LISTING_TEMPLATES) {
+      for (const c of fill.cats!) expect(Object.keys(API)).toContain(c);
+      for (const s of fill.subs!) expect(fill.cats!.flatMap((c) => API[c])).toContain(s);
+      expect(fill.cats).toContain(card.eyebrow);
     }
   });
 
