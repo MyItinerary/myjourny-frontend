@@ -10,6 +10,7 @@ import type {
   Choice,
   DraftLocation,
   FitnessLevel,
+  CancelNotice,
   CancelTier,
   ListingDraft,
   PriceBreakdown,
@@ -381,4 +382,31 @@ export const CANCEL_TIERS: CancelTier[] = [
 export function cancelTierOf(d: Pick<ListingDraft, "refund" | "refundHours">): CancelTier["key"] | "" {
   if (d.refund !== "full_refund_until") return "";
   return CANCEL_TIERS.find((t) => t.hours !== null && String(t.hours) === d.refundHours)?.key ?? "";
+}
+
+/** The shortest notice a guide can set: a guest can always cancel for a full refund until 24 hours before. */
+export const MIN_CANCEL_HOURS = 24;
+
+/** How long before the start a guest can still cancel for a full refund. */
+export const CANCEL_NOTICES: CancelNotice[] = [
+  { hours: 24, label: "24 hours before", sub: "Our standard, and the shortest notice you can pick." },
+  { hours: 48, label: "48 hours before", sub: "Guests cancel at least two days ahead to get their money back." },
+  { hours: 72, label: "3 days before", sub: "Guests cancel at least three days ahead to get their money back." },
+  { hours: 168, label: "7 days before", sub: "Guests cancel at least a week ahead to get their money back." },
+];
+
+/** The notice the draft saves, never under 24 hours; null when the listing has no full-refund window.
+ * A listing with no refund policy saved yet follows ours, a full refund up to 24 hours before, as saving it does. */
+export function cancelHoursOf(d: Pick<ListingDraft, "refund" | "refundHours">): number | null {
+  if (d.refund !== "full_refund_until" && d.refund !== "") return null;
+  const hours = Math.round(Number(d.refundHours));
+  return Number.isFinite(hours) && hours > MIN_CANCEL_HOURS ? hours : MIN_CANCEL_HOURS;
+}
+
+/** The notices to offer: ours, plus a longer one the listing already has (say, set in Helm). */
+export function cancelNoticesFor(d: Pick<ListingDraft, "refund" | "refundHours">): CancelNotice[] {
+  const hours = cancelHoursOf(d);
+  if (hours === null || CANCEL_NOTICES.some((n) => n.hours === hours)) return CANCEL_NOTICES;
+  const saved = { hours, label: `${hours} hours before`, sub: "The notice this listing already has." };
+  return [...CANCEL_NOTICES, saved].sort((a, b) => a.hours - b.hours);
 }

@@ -16,6 +16,8 @@ import {
   firstIncomplete,
   subcategoryGroups,
   BOOKING_TYPES,
+  cancelHoursOf,
+  cancelNoticesFor,
   CATEGORIES,
   checklistFor,
   COMMISSION_PERCENT,
@@ -183,6 +185,12 @@ export type HostListingBuilderViewModel = {
   booking: {
     types: { key: BookingType; label: string; sub: string; selected: boolean }[];
     onType: (type: BookingType) => void;
+  };
+  /** "If a guest cancels": how long before the start a guest can cancel for a full refund. */
+  cancellation: {
+    notices: { hours: number; label: string; sub: string; selected: boolean; onPick: () => void }[];
+    /** Set when the listing has a policy our team set, which picking a notice replaces. */
+    teamNote: string | null;
   };
   /** The review page: what the host entered on each step, with a way back to edit it. */
   review: {
@@ -692,6 +700,20 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     booking: {
       types: BOOKING_TYPES.map((t) => ({ ...t, selected: bookingType === t.key })),
       onType: setBookingType,
+    },
+    cancellation: {
+      notices: cancelNoticesFor(draft).map((n) => ({
+        ...n,
+        // No notice is picked while the listing keeps a policy our team set.
+        selected: n.hours === cancelHoursOf(draft),
+        onPick: () => update((d) => ({ ...d, refund: "full_refund_until", refundHours: String(n.hours) })),
+      })),
+      teamNote:
+        draft.refund === "custom"
+          ? "This listing has a cancellation policy our team set. Pick a notice below to replace it, or leave it as it is."
+          : draft.refund === "non_refundable"
+            ? "This listing is set to no refunds. Pick a notice below to give guests a full refund window."
+            : null,
     },
     review: STEP_LABELS.slice(0, REVIEW_STEP - 1).map((label, i) => {
       const n = (i + 1) as BuilderStepNumber;

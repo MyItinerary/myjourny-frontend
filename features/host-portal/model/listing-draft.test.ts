@@ -5,6 +5,7 @@ import {
   basicsWritten, blankDraft, capWords, descLengthOk, wordCountLine, descShortBy, checklistFor, doneCountOf, firstIncomplete, metaLine, photoHint, photoLabel,
   isChoice, FITNESS_LEVELS, needsAge, priceBreakdown, sectionsDone, slotSummary, upcomingDates, wordCount,
   endTime, formatTime, hoursBetween, TIME_OPTIONS, timeChoices, timeRange,
+  cancelHoursOf, cancelNoticesFor, CANCEL_NOTICES, MIN_CANCEL_HOURS,
 } from "./listing-draft";
 import { blankTicket } from "./listing-pricing";
 
@@ -234,3 +235,33 @@ describe("the meeting point fields", () => {
     expect(checklistFor(pickup).find((c) => c.step === 3)?.label).toContain("where you pick guests up");
   });
 });
+
+describe("how long before a guest can cancel", () => {
+  it("never goes under 24 hours", () => {
+    expect(MIN_CANCEL_HOURS).toBe(24);
+    expect(CANCEL_NOTICES.every((n) => n.hours >= MIN_CANCEL_HOURS)).toBe(true);
+    expect(cancelHoursOf({ refund: "full_refund_until", refundHours: "6" })).toBe(24);
+    expect(cancelHoursOf({ refund: "full_refund_until", refundHours: "" })).toBe(24);
+    expect(cancelHoursOf({ refund: "full_refund_until", refundHours: "abc" })).toBe(24);
+    expect(cancelHoursOf({ refund: "full_refund_until", refundHours: "48" })).toBe(48);
+  });
+
+  it("treats a listing with no refund policy saved as our 24 hours, which is what saving it sets", () => {
+    expect(cancelHoursOf({ refund: "", refundHours: "" })).toBe(24);
+    expect(cancelNoticesFor({ refund: "", refundHours: "" })).toBe(CANCEL_NOTICES);
+  });
+
+  it("has no notice for a listing without a full-refund window", () => {
+    expect(cancelHoursOf({ refund: "non_refundable", refundHours: "24" })).toBeNull();
+    expect(cancelHoursOf({ refund: "custom", refundHours: "" })).toBeNull();
+    expect(cancelNoticesFor({ refund: "custom", refundHours: "" })).toBe(CANCEL_NOTICES);
+  });
+
+  it("adds a longer notice the listing already has, in order", () => {
+    expect(cancelNoticesFor({ refund: "full_refund_until", refundHours: "72" })).toBe(CANCEL_NOTICES);
+    expect(cancelNoticesFor({ refund: "full_refund_until", refundHours: "96" }).map((n) => [n.hours, n.label])).toEqual([
+      [24, "24 hours before"], [48, "48 hours before"], [72, "3 days before"], [96, "96 hours before"], [168, "7 days before"],
+    ]);
+  });
+});
+
