@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 import type { HostListingBuilderViewModel } from "../view-model/use-host-listing-builder-view-model";
 import { DateField } from "./host-builder-date-field-view";
-import { Field, inputClass, LineList, Pill, StepHeading, TimeSelect } from "./host-builder-parts";
+import { ChoiceCard, Field, inputClass, LineList, Pill, StepHeading, TimeSelect } from "./host-builder-parts";
 
 type Props = { vm: HostListingBuilderViewModel };
 
@@ -159,13 +159,35 @@ export function StepPrice({ vm }: Props) {
           That is {derived.price.perSeat} per seat, in your bank within 24 hours of the walk finishing. No listing fee, nothing else taken.
         </p>
       </div>
-      <p className="mt-6 rounded-[14px] bg-[#FAF9F7] p-4 text-[13px] leading-[1.6] text-[#6F6B72] shadow-[inset_0_0_0_1px_#E9E1D2]">
-        Our cancellation policy lets guests cancel up to 24 hours before the experience and get a full refund.{" "}
-        <Link href="/legal/cancellations" className="font-medium text-[#F5032D] underline underline-offset-2">
-          Read the cancellation policy
-        </Link>
-      </p>
+      <CancelNotice vm={vm} />
     </div>
+  );
+}
+
+/** "If a guest cancels": the notice a guest needs to give for a full refund, 24 hours at the least. */
+function CancelNotice({ vm }: Props) {
+  const { notices, teamNote } = vm.cancellation;
+  return (
+    <fieldset className="mt-6">
+      <legend className="mb-1 text-base font-medium text-[#333134]">If a guest cancels</legend>
+      <p className="mb-3 text-[13px] leading-[1.55] text-[#6F6B72]">
+        Guests get a full refund if they cancel at least this long before it starts. After that, they get nothing back.
+      </p>
+      {teamNote && <p className="mb-3 rounded-[14px] bg-[#FAF9F7] p-3 text-[13px] leading-[1.55] text-[#6F6B72] shadow-[inset_0_0_0_1px_#E9E1D2]">{teamNote}</p>}
+      <div className="mb-3 flex flex-col gap-2">
+        {notices.map((n) => (
+          <ChoiceCard key={n.hours} radio selected={n.selected} onClick={n.onPick}>
+            <span className="flex flex-col gap-0.5">
+              <span className="text-[13.5px] font-medium">{n.label}</span>
+              <span className="text-xs leading-[1.5] text-[#6F6B72]">{n.sub}</span>
+            </span>
+          </ChoiceCard>
+        ))}
+      </div>
+      <Link href="/legal/cancellations" className="text-[13px] font-medium text-[#F5032D] underline underline-offset-2">
+        Read the cancellation policy
+      </Link>
+    </fieldset>
   );
 }
 

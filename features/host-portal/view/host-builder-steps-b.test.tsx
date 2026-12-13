@@ -138,12 +138,24 @@ describe("group size and price", () => {
     expect(screen.getByLabelText(/Price for the private group/)).toHaveValue("");
   });
 
-  it("explains our cancellation policy instead of asking for one", () => {
+  it("asks how much notice a guest gives to cancel, starting at our 24 hours", async () => {
     renderWithProviders(<Harness which="price" />);
-    expect(screen.queryByText("If a guest cancels")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/Hours before the start/)).not.toBeInTheDocument();
-    expect(screen.getByText(/cancel up to 24 hours before the experience and get a full refund/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Read the cancellation policy" })).toHaveAttribute("href", "/legal/cancellations");
+    const group = screen.getByRole("group", { name: "If a guest cancels" });
+    const notices = within(group).getAllByRole("button");
+    expect(notices.map((b) => b.textContent)).toEqual([
+      expect.stringMatching(/^24 hours before/),
+      expect.stringMatching(/^48 hours before/),
+      expect.stringMatching(/^3 days before/),
+      expect.stringMatching(/^7 days before/),
+    ]);
+    // Nothing shorter than 24 hours, and no "no refunds" choice.
+    expect(within(group).queryByRole("button", { name: /No refunds/ })).not.toBeInTheDocument();
+    expect(within(group).getByRole("button", { name: /^24 hours before/ })).toHaveAttribute("aria-pressed", "true");
+
+    await userEvent.click(within(group).getByRole("button", { name: /^3 days before/ }));
+    expect(within(group).getByRole("button", { name: /^3 days before/ })).toHaveAttribute("aria-pressed", "true");
+    expect(within(group).getByRole("button", { name: /^24 hours before/ })).toHaveAttribute("aria-pressed", "false");
+    expect(within(group).getByRole("link", { name: "Read the cancellation policy" })).toHaveAttribute("href", "/legal/cancellations");
   });
 });
 

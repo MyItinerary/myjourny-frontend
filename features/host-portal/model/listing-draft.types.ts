@@ -126,4 +126,7 @@ export type PriceBreakdown = {
 
 export type BookingType = "instant" | "request";
 
+/** One notice a guide can pick: a full refund for guests who cancel at least this many hours before. */
+export type CancelNotice = { hours: number; label: string; sub: string };
+
 export type CancelTier = { key: "Flexible" | "Moderate" | "Strict"; label: string; sub: string; hours: number | null };
