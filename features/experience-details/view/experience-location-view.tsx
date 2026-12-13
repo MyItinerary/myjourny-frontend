@@ -30,8 +30,23 @@ export function ExperienceLocationView({
         <div className="mt-4 flex flex-col gap-3">
           <p className="flex items-start gap-2 text-base text-foreground">
             <MapPin className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />
-            {landmark.text}
+            {landmark.stops.length > 1 ? `Meet at ${landmark.text}` : landmark.text}
           </p>
+          {landmark.stops.length > 1 && (
+            <div className="flex flex-col gap-2">
+              <p className="text-sm font-medium text-foreground">Places on this experience</p>
+              <ol aria-label="Places on this experience" className="flex flex-col gap-1.5">
+                {landmark.stops.map((stop, i) => (
+                  <li key={`${stop}:${i}`} className="flex items-start gap-2 text-sm text-muted-foreground">
+                    <span className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-foreground">
+                      {i + 1}
+                    </span>
+                    {stop}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
           {landmark.photoUrl && (
             <Image
               src={landmark.photoUrl}

@@ -91,6 +91,7 @@ describe("toExperiencePayload", () => {
       meeting_landmark: "Five Cowries jetty",
       meeting_instructions: "The blue gate",
       meeting_photo_url: "https://res.cloudinary.com/demo/gate.jpg",
+      locations: [{ name: "Five Cowries jetty", latitude: 6.44, longitude: 3.42 }],
       whats_included: ["Breakfast"],
       whats_not_included: ["Transport"],
       what_to_bring_items: ["Sunscreen"],
@@ -143,14 +144,19 @@ describe("toExperiencePayload", () => {
     expect(payload).toMatchObject({ min_age: null, free_cancellation_hours: null, fitness_level: null });
   });
 
-  it("sends every location by name, pinned at the first one on the map", () => {
+  it("sends every location, main meeting point first, pinned at the first one on the map", () => {
     const payload = toExperiencePayload(
       draft({ locations: [{ name: "the old fig tree", lat: null, lng: null }, { name: "Freedom Park", lat: 6.45, lng: 3.39 }, { name: "Tinubu Square", lat: 6.46, lng: 3.38 }] }),
       TREE,
       "2026-11-10",
     );
-    expect(payload).toMatchObject({ meeting_landmark: "the old fig tree, Freedom Park, Tinubu Square", latitude: 6.45, longitude: 3.39 });
-    expect(toExperiencePayload(draft({ locations: [] }), TREE, "2026-11-10")).toMatchObject({ meeting_landmark: null, latitude: null, longitude: null });
+    expect(payload).toMatchObject({ meeting_landmark: "Freedom Park, the old fig tree, Tinubu Square", latitude: 6.45, longitude: 3.39 });
+    expect(payload.locations).toEqual([
+      { name: "Freedom Park", latitude: 6.45, longitude: 3.39 },
+      { name: "the old fig tree", latitude: null, longitude: null },
+      { name: "Tinubu Square", latitude: 6.46, longitude: 3.38 },
+    ]);
+    expect(toExperiencePayload(draft({ locations: [] }), TREE, "2026-11-10")).toMatchObject({ meeting_landmark: null, latitude: null, longitude: null, locations: [] });
   });
 
   it("keeps within itin's limits", () => {
@@ -279,6 +285,29 @@ describe("draftFromExperience", () => {
       photos: ["a", "b"],
       cover: 0,
     });
+  });
+
+  it("reads every saved location back, in order", () => {
+    const d = draftFromExperience(
+      {
+        id: "e3",
+        status: "ACTIVE",
+        title: "Island walk",
+        meeting_landmark: "Freedom Park, Tinubu Square",
+        latitude: 6.45,
+        longitude: 3.39,
+        locations: [
+          { name: "Freedom Park", latitude: 6.45, longitude: 3.39 },
+          { name: "Tinubu Square", latitude: 6.46, longitude: 3.38 },
+        ],
+      },
+      [],
+      { prices: [], addons: [], rules: [] },
+    );
+    expect(d.locations).toEqual([
+      { name: "Freedom Park", lat: 6.45, lng: 3.39 },
+      { name: "Tinubu Square", lat: 6.46, lng: 3.38 },
+    ]);
   });
 
   it("treats an experience with no schedule as on request, and ignores values the builder doesn't offer", () => {

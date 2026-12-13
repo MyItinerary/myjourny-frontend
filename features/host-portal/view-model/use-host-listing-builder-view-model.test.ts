@@ -537,7 +537,7 @@ describe("photos", () => {
 });
 
 describe("the location search", () => {
-  it("shows results only after a keystroke, and picks more than one, keeping the list open", async () => {
+  it("shows results only after a keystroke, and clears and closes the search after each pick", async () => {
     const { result } = render();
     act(() => result.current.place.onOpen());
     expect(result.current.place.open).toBe(false);
@@ -549,14 +549,53 @@ describe("the location search", () => {
 
     act(() => result.current.place.onToggle(result.current.place.results[0]));
     expect(result.current.draft.locations).toEqual([{ name: "Freedom Park", lat: FREEDOM_PARK.lat, lng: FREEDOM_PARK.lng }]);
-    expect(result.current.place.results[0].picked).toBe(true);
-    expect(result.current.place.open).toBe(true);
+    expect(result.current.place).toMatchObject({ query: "", open: false });
 
+    // Searching again shows it as picked, and picking it again takes it off.
+    act(() => result.current.place.onQuery("freedom"));
+    await waitFor(() => expect(result.current.place.results[0]?.picked).toBe(true));
     act(() => result.current.place.onToggle(result.current.place.results[0]));
     expect(result.current.draft.locations).toEqual([]);
+    expect(result.current.place).toMatchObject({ query: "", open: false });
+  });
 
-    act(() => result.current.place.onClose());
-    expect(result.current.place.open).toBe(false);
+  it("numbers the locations with the main meeting point first, and can make another one the main one", () => {
+    const { result } = render();
+    act(() => result.current.onField("locations", [
+      { name: "the old fig tree", lat: null, lng: null },
+      { name: "Freedom Park", lat: 6.45, lng: 3.39 },
+      { name: "Tinubu Square", lat: 6.46, lng: 3.38 },
+    ]));
+    expect(result.current.place.selected.map((l) => [l.number, l.name, l.main])).toEqual([
+      [1, "Freedom Park", true],
+      [2, "the old fig tree", false],
+      [3, "Tinubu Square", false],
+    ]);
+    // Only another place on the map can be the main meeting point.
+    expect(result.current.place.selected.map((l) => Boolean(l.onMakeMain))).toEqual([false, false, true]);
+
+    act(() => result.current.place.selected[2].onMakeMain!());
+    expect(result.current.place.selected.map((l) => [l.number, l.name, l.main])).toEqual([
+      [1, "Tinubu Square", true],
+      [2, "the old fig tree", false],
+      [3, "Freedom Park", false],
+    ]);
+
+    act(() => result.current.place.selected[1].onRemove());
+    expect(result.current.draft.locations.map((l) => l.name)).toEqual(["Tinubu Square", "Freedom Park"]);
+  });
+
+  it("stops adding places once a listing has as many as it can take", async () => {
+    const { result } = render();
+    const ten = Array.from({ length: 10 }, (_, i) => ({ name: `Stop ${i + 1}`, lat: 6 + i / 100, lng: 3 }));
+    act(() => result.current.onField("locations", ten));
+    expect(result.current.place).toMatchObject({ full: true, maxLocations: 10 });
+
+    act(() => result.current.place.suggestions[0].onPick());
+    act(() => result.current.place.onQuery("the old fig tree"));
+    await waitFor(() => expect(result.current.place.noMatch).toBe(true));
+    act(() => result.current.place.onUseTyped());
+    expect(result.current.draft.locations).toHaveLength(10);
   });
 
   it("offers popular places to pick without searching, and moves a picked one into the locations", () => {

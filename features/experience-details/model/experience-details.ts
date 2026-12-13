@@ -209,8 +209,10 @@ export function previewParagraphs(paragraphs: string[], limit: number): string[]
 
 /** The public landmark and photo, shown above the map; null without a landmark. */
 export function meetingLandmark(experience: ExperienceDetailsFields): MeetingLandmark | null {
-  const text = experience.meeting_landmark?.trim();
-  return text ? { text, photoUrl: experience.meeting_photo_url || null } : null;
+  const stops = (experience.locations ?? []).map((l) => l.name?.trim() ?? "").filter(Boolean);
+  // With several places, the main meeting point leads and the rest are listed in order.
+  const text = (stops.length > 1 ? stops[0] : experience.meeting_landmark?.trim()) || stops[0];
+  return text ? { text, photoUrl: experience.meeting_photo_url || null, stops: stops.length > 1 ? stops : [] } : null;
 }
 
 const OSM_EMBED = "https://www.openstreetmap.org/export/embed.html";

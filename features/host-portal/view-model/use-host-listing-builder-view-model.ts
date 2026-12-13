@@ -73,6 +73,7 @@ import type {
   ToggleKey,
 } from "../model/listing-draft.types";
 import { draftFromExperience, orderedPhotos, toDraftPayload, toExperiencePayload } from "../model/listing-payload";
+import { mainFirstOrder, makeMain, MAX_LOCATIONS } from "../model/listing-locations";
 import { draftFromTemplate, hasContent, templateById } from "../model/listing-templates";
 import { rememberSavedListing } from "../model/last-saved";
 import { HOST_PORTAL_BASE } from "../model/nav";
@@ -223,8 +224,12 @@ export type HostListingBuilderViewModel = {
     results: (PlaceResult & { picked: boolean })[];
     /** Searched, and nothing matched. */
     noMatch: boolean;
-    /** The locations picked, in order, each with a close button. */
-    selected: { key: string; name: string; pinned: boolean; onRemove: () => void }[];
+    /** The locations picked, numbered as guests see them: the main meeting point first, then the
+     * rest as picked. Each has a remove button, and each other one on the map can become the main one. */
+    selected: { key: string; number: number; name: string; pinned: boolean; main: boolean; onRemove: () => void; onMakeMain: (() => void) | null }[];
+    /** As many locations as a listing can have are picked. */
+    full: boolean;
+    maxLocations: number;
     /** Popular places not picked yet, to pick without searching. */
     suggestions: { key: string; name: string; onPick: () => void }[];
     /** Some locations are picked but none is on the map. */
@@ -236,7 +241,7 @@ export type HostListingBuilderViewModel = {
     onQuery: (query: string) => void;
     onOpen: () => void;
     onClose: () => void;
-    /** Picks a search result, or unpicks it when it's already picked. The dropdown stays open for more. */
+    /** Picks a search result, or unpicks it when it's already picked. The search then clears and closes. */
     onToggle: (place: PlaceResult) => void;
     /** Adds what was typed, with no pin. */
     onUseTyped: () => void;
@@ -504,6 +509,7 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
   const togglePlace = (place: PlaceResult) =>
     update((d) => {
       if (d.locations.some((l) => samePlace(l, place))) return { ...d, locations: d.locations.filter((l) => !samePlace(l, place)) };
+      if (d.locations.length >= MAX_LOCATIONS) return d;
       const first = d.locations.length === 0;
       return {
         ...d,
@@ -753,12 +759,21 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
       open: placeOpen && typing && searched,
       results: results.map((r) => ({ ...r, picked: draft.locations.some((l) => samePlace(l, r)) })),
       noMatch: searched && results.length === 0,
-      selected: draft.locations.map((l, i) => ({
-        key: `${l.name}:${l.lat}:${l.lng}:${i}`,
-        name: l.name,
-        pinned: isPinned(l),
-        onRemove: () => update((d) => ({ ...d, locations: d.locations.filter((_, j) => j !== i) })),
-      })),
+      selected: mainFirstOrder(draft.locations).map((i, n) => {
+        const l = draft.locations[i];
+        const main = n === 0 && isPinned(l);
+        return {
+          key: `${l.name}:${l.lat}:${l.lng}:${i}`,
+          number: n + 1,
+          name: l.name,
+          pinned: isPinned(l),
+          main,
+          onRemove: () => update((d) => ({ ...d, locations: d.locations.filter((_, j) => j !== i) })),
+          onMakeMain: !main && isPinned(l) ? () => update((d) => ({ ...d, locations: makeMain(d.locations, i) })) : null,
+        };
+      }),
+      full: draft.locations.length >= MAX_LOCATIONS,
+      maxLocations: MAX_LOCATIONS,
       suggestions: POPULAR_LOCATIONS.filter((p) => !draft.locations.some((l) => samePlace(l, p))).map((p) => ({
         key: p.name,
         name: p.name,
@@ -771,10 +786,14 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
       },
       onOpen: () => setPlaceOpen(true),
       onClose: () => setPlaceOpen(false),
-      onToggle: togglePlace,
+      onToggle: (place) => {
+        togglePlace(place);
+        setQuery("");
+        setPlaceOpen(false);
+      },
       onUseTyped: () => {
         const name = query.trim().slice(0, 120);
-        if (name) update((d) => ({ ...d, locations: [...d.locations, { name, lat: null, lng: null }] }));
+        if (name && draft.locations.length < MAX_LOCATIONS) update((d) => ({ ...d, locations: [...d.locations, { name, lat: null, lng: null }] }));
         setQuery("");
         setPlaceOpen(false);
       },
