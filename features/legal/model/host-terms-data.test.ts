@@ -18,6 +18,7 @@ describe("hostTermsData", () => {
     expect(hostTermsData.shortVersion?.items[1].text).toContain(
       "The bank transfer fee for your payout comes out of your payout.",
     );
+    expect(hostTermsData.shortVersion?.items[2].text).not.toContain("72 hours");
     expect(hostTermsData.shortVersion?.items[5].text).toBe("We never sell ranking or placement.");
   });
 

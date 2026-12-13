@@ -21,7 +21,7 @@ export const hostTermsData: TermsData = {
       },
       {
         id: "short-3",
-        text: "You are paid **24 hours after the experience ends**. Your first three experiences are paid after 72 hours.",
+        text: "You are paid **24 hours after the experience ends**.",
       },
       {
         id: "short-4",
@@ -268,7 +268,7 @@ export const hostTermsData: TermsData = {
         {
           number: "6.4",
           boldPrefix: "When you are paid.",
-          text: "We release your payout **24 hours after your experience ends**. For your first three experiences, we release payouts after 72 hours while we get to know you. Payouts go to your verified bank account in naira.",
+          text: "We release your payout **24 hours after your experience ends**. Payouts go to your verified bank account in naira.",
         },
         {
           number: "6.5",
