@@ -12,7 +12,7 @@ export type ExperiencePayload = {
   description: string | null;
   city: string | null;
   country: string;
-  currency: "NGN";
+  currency: string;
   latitude: number | null;
   longitude: number | null;
   duration_minutes: number | null;
@@ -115,15 +115,15 @@ export function toExperiencePayload(d: ListingDraft, tree: Category[], today: st
   const hours = number(d.dur);
   const age = isChoice(AGE_POLICIES, d.agePolicy) ? d.agePolicy : null;
   // A draft with no refund setting follows our policy: a full refund up to 24 hours before.
-  const refund = isChoice(REFUND_POLICIES, d.refund) ? d.refund : "full_refund_until";
+  const refund = d.refund === "custom" || isChoice(REFUND_POLICIES, d.refund) ? d.refund : "full_refund_until";
   return {
     title: d.title.trim(),
     status: "ACTIVE",
     headline: text(d.hook),
     description: text(d.desc),
     city: text(d.city),
-    country: "Nigeria",
-    currency: "NGN",
+    country: d.country || "Nigeria",
+    currency: d.currency || "NGN",
     latitude: mainPin(d)?.lat ?? null,
     longitude: mainPin(d)?.lng ?? null,
     duration_minutes: hours ? Math.round(hours * 60) : null,
@@ -223,6 +223,8 @@ export function draftFromExperience(exp: GuideExperience, tree: Category[], pric
     desc: exp.description ?? "",
     cats,
     subs,
+    country: exp.country ?? "Nigeria",
+    currency: exp.currency ?? "NGN",
     city: exp.city ?? "Lagos",
     area: exp.area ?? "",
     locations: exp.meeting_landmark ? [{ name: exp.meeting_landmark, lat: exp.latitude ?? null, lng: exp.longitude ?? null }] : [],
@@ -247,7 +249,7 @@ export function draftFromExperience(exp: GuideExperience, tree: Category[], pric
     ageMin: asText(exp.min_age),
     access: isChoice(ACCESS_OPTIONS, exp.accessibility ?? "") ? (exp.accessibility as ListingDraft["access"]) : "",
     accessNote: exp.accessibility_note ?? "",
-    refund: isChoice(REFUND_POLICIES, exp.refund_policy ?? "") ? (exp.refund_policy as ListingDraft["refund"]) : "",
+    refund: isChoice(REFUND_POLICIES, exp.refund_policy ?? "") || exp.refund_policy === "custom" ? (exp.refund_policy as ListingDraft["refund"]) : "",
     refundHours: asText(exp.free_cancellation_hours),
     weather: Boolean(exp.weather_dependent),
     languages: exp.languages ?? [],

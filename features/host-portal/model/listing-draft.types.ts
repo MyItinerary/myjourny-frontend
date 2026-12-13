@@ -8,7 +8,8 @@ export type ToggleKey = "tags" | "days" | "diet" | "subs" | "languages";
 export type FitnessLevel = "easy" | "moderate" | "high" | "very_high" | "not_applicable";
 export type AgePolicy = "all_ages" | "minimum_age" | "adult_required_under" | "adults_only";
 export type Accessibility = "wheelchair_accessible" | "partly_accessible" | "not_suitable" | "not_confirmed";
-export type RefundPolicy = "full_refund_until" | "non_refundable";
+/** `custom` is set by Helm; the builder keeps it as it is but doesn't offer it. */
+export type RefundPolicy = "full_refund_until" | "non_refundable" | "custom";
 export type Choice<T extends string> = { key: T; label: string };
 
 /** Everything a host fills in while building a listing. Numbers stay strings so empty inputs stay empty. */
@@ -52,6 +53,10 @@ export type ListingDraft = {
   access: Accessibility | "";
   /** Stairs, sand, how far the walk is. */
   accessNote: string;
+  /** Where it runs. Nigeria unless the host picks another country. */
+  country: string;
+  /** What the listing is priced in. New listings are NGN; an edit keeps what was saved. */
+  currency: string;
   refund: RefundPolicy | "";
   /** Hours before the start a guest can still cancel for a full refund. */
   refundHours: string;

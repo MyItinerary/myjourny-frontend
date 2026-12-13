@@ -19,11 +19,11 @@ type NominatimResult = { name?: string; display_name: string; lat: string; lon: 
 
 /** Places matching what the guide typed, each with its map pin. OpenStreetMap's
  * Nominatim, as helm uses: no key, and light enough for a guide typing. */
-export async function searchPlaces(query: string, city: string): Promise<PlaceResult[]> {
+export async function searchPlaces(query: string, city: string, country = "ng"): Promise<PlaceResult[]> {
   const url = new URL("https://nominatim.openstreetmap.org/search");
   url.searchParams.set("format", "jsonv2");
   url.searchParams.set("limit", "5");
-  url.searchParams.set("countrycodes", "ng");
+  if (country) url.searchParams.set("countrycodes", country);
   url.searchParams.set("addressdetails", "1");
   url.searchParams.set("q", city ? `${query}, ${city}` : query);
   const response = await fetch(url.toString(), { headers: { Accept: "application/json" } });
@@ -46,11 +46,11 @@ export async function searchPlaces(query: string, city: string): Promise<PlaceRe
 }
 
 /** Search once the guide has typed three letters; `query` is already debounced. */
-export function usePlaceSearch(query: string, city: string) {
+export function usePlaceSearch(query: string, city: string, country = "ng") {
   const q = query.trim();
   return useQuery({
-    queryKey: ["places", q, city],
-    queryFn: () => searchPlaces(q, city),
+    queryKey: ["places", q, city, country],
+    queryFn: () => searchPlaces(q, city, country),
     enabled: q.length >= 3,
     staleTime: 10 * 60_000,
   });

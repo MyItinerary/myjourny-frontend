@@ -46,6 +46,9 @@ import {
   wordCount,
   capWords,
   DESC_MAX_WORDS,
+  COUNTRIES,
+  countryCode,
+  HOOK_MAX_CHARS,
   HOOK_MAX_WORDS,
   wordCountLine,
   descShortBy,
@@ -206,6 +209,10 @@ export type HostListingBuilderViewModel = {
     suggestions: { key: string; name: string; onPick: () => void }[];
     /** Some locations are picked but none is on the map. */
     needsPin: boolean;
+    /** The country places are searched in, and the ones to choose from. */
+    country: string;
+    countries: string[];
+    onCountry: (country: string) => void;
     onQuery: (query: string) => void;
     onOpen: () => void;
     onClose: () => void;
@@ -362,7 +369,11 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
   const canPublish = doneCount === 8 && !publishBlock && !save.isPending && uploading === 0;
 
   const set = <K extends keyof ListingDraft>(key: K, value: ListingDraft[K]) =>
-    update((d) => ({ ...d, [key]: key in WORD_LIMITS ? capWords(value as string, WORD_LIMITS[key as WordLimited]) : value }));
+    update((d) => {
+      if (!(key in WORD_LIMITS)) return { ...d, [key]: value };
+      const words = capWords(value as string, WORD_LIMITS[key as WordLimited]);
+      return { ...d, [key]: key === "hook" ? words.slice(0, HOOK_MAX_CHARS) : words };
+    });
   // Each required step has to be filled in before the host moves past it.
   const daily = draft.every === 1 && WEEK_DAYS.every((day) => draft.days.includes(day));
   const furthest = firstIncomplete(draft, subsAvailable);
@@ -392,8 +403,8 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
 
   const typing = query.trim().length > 0;
   const searchFor = useDebounced(typing ? query : "", 400);
-  // Anywhere in Nigeria: the city comes from the place picked, not the other way round.
-  const search = usePlaceSearch(searchFor, "");
+  // Anywhere in the chosen country: the city comes from the place picked, not the other way round.
+  const search = usePlaceSearch(searchFor, "", countryCode(draft.country));
   const results = typing && searchFor === query ? (search.data ?? []) : [];
   const searched = typing && searchFor === query && (search.isSuccess || search.isError || query.trim().length < 3);
 
@@ -653,6 +664,10 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     },
     place: {
       query,
+      country: draft.country,
+      // A listing saved in a country we don't list (say, from Helm) keeps it in the dropdown.
+      countries: COUNTRIES.some((c) => c.name === draft.country) ? COUNTRIES.map((c) => c.name) : [...COUNTRIES.map((c) => c.name), draft.country],
+      onCountry: (country) => update((d) => ({ ...d, country })),
       open: placeOpen && typing && searched,
       results: results.map((r) => ({ ...r, picked: draft.locations.some((l) => samePlace(l, r)) })),
       noMatch: searched && results.length === 0,
@@ -685,7 +700,7 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     derived: {
       titleCount: draft.title.length,
       descWords: wordCount(draft.desc),
-      hookCount: wordCountLine(wordCount(draft.hook), HOOK_MAX_WORDS),
+      hookCount: `${draft.hook.length.toLocaleString("en-US")} of ${HOOK_MAX_CHARS} characters`,
       descCount: wordCountLine(wordCount(draft.desc), DESC_MAX_WORDS),
       descError: descShortBy(wordCount(draft.desc)),
       upcoming: today ? upcomingDates(draft, new Date(`${today}T00:00:00`)) : [],

@@ -40,6 +40,7 @@ export function StepBasics({ vm }: Props) {
         <textarea
           value={draft.hook}
           rows={3}
+          maxLength={500}
           placeholder="Three hours, six streets, and photos of you that you will actually use."
           onChange={(e) => onField("hook", e.target.value)}
           onFocus={() => onFocusField("hook")}
@@ -136,46 +137,53 @@ export function StepWhere({ vm }: Props) {
         </p>
       </div>
       <LocationPicker place={place} />
-      <Field label="Specific meeting point" sub={'Give a specific description that helps people find the spot, for example "behind the black 2 storey building".'} className="mb-6">
+      <Field label={draft.pickup ? "Specific meeting point" : "Specific meeting point (optional)"} sub={'Give a specific description that helps people find the spot, for example "behind the black 2 storey building".'} className="mb-6">
         <input value={draft.cue} placeholder="Behind the black 2 storey building" onChange={(e) => onField("cue", e.target.value)} className={inputClass} />
       </Field>
-      <div className={FIELD_LABEL}>Photo of the meeting point</div>
-      <label
-        htmlFor={fileId}
-        className="flex min-h-[180px] w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[14px] bg-[#FCFCFC] p-5 text-center shadow-[inset_0_0_0_1px_#E0DFDD] hover:bg-[#FAF9F7]"
-      >
-        <Upload className="size-6 text-[#6F6B72]" />
-        <span className="text-[13.5px] font-medium">
-          {vm.uploading > 0 ? "Uploading…" : draft.meetPhoto ? "Choose a different photo" : "Choose a photo"}
-        </span>
-        <span className="text-[11.5px] text-[#6F6B72]">JPG or PNG, up to 10 MB</span>
-        <input
-          id={fileId}
-          type="file"
-          accept="image/*"
-          aria-label="Photo of the meeting point"
-          className="sr-only"
-          onChange={(e) => {
-            onMeetPhoto(e.target.files?.[0]);
-            // Cleared, so picking the same photo again (say, after deleting it) still uploads.
-            e.target.value = "";
-          }}
-        />
-      </label>
-      {draft.meetPhoto && (
-        <div className="relative mt-3 h-[72px] w-24 overflow-hidden rounded-xl">
-          {/* eslint-disable-next-line @next/next/no-img-element -- the photo the host just uploaded */}
-          <img src={draft.meetPhoto} alt="Meeting point" className="size-full object-cover" />
+      <div className={FIELD_LABEL}>
+        Photo of the meeting point
+        {!draft.pickup && <span className="ml-1.5 font-normal text-[#6F6B72]">(optional)</span>}
+      </div>
+      <div className="relative">
+        <label
+          htmlFor={fileId}
+          className="relative flex min-h-[180px] w-full cursor-pointer flex-col items-center justify-center gap-1.5 overflow-hidden rounded-[14px] bg-[#FCFCFC] p-5 text-center shadow-[inset_0_0_0_1px_#E0DFDD] hover:bg-[#FAF9F7]"
+        >
+          {draft.meetPhoto && (
+            // eslint-disable-next-line @next/next/no-img-element -- the photo the host just uploaded
+            <img src={draft.meetPhoto} alt="Meeting point" className="absolute inset-0 size-full object-cover" />
+          )}
+          <span className={cn("relative flex flex-col items-center gap-1.5", draft.meetPhoto && "rounded-lg bg-white/90 px-3 py-2")}>
+            <Upload className="size-6 text-[#6F6B72]" />
+            <span className="text-[13.5px] font-medium">
+              {vm.uploading > 0 ? "Uploading…" : draft.meetPhoto ? "Choose a different photo" : "Choose a photo"}
+            </span>
+            {!draft.meetPhoto && <span className="text-[11.5px] text-[#6F6B72]">JPG or PNG, up to 10 MB</span>}
+          </span>
+          <input
+            id={fileId}
+            type="file"
+            accept="image/*"
+            aria-label="Photo of the meeting point"
+            className="sr-only"
+            onChange={(e) => {
+              onMeetPhoto(e.target.files?.[0]);
+              // Cleared, so picking the same photo again (say, after deleting it) still uploads.
+              e.target.value = "";
+            }}
+          />
+        </label>
+        {draft.meetPhoto && (
           <button
             type="button"
             aria-label="Delete the meeting point photo"
             onClick={() => onField("meetPhoto", "")}
-            className="absolute top-1 right-1 flex size-6 cursor-pointer items-center justify-center rounded-full bg-white/90 text-[#333134] hover:bg-white"
+            className="absolute top-2 right-2 flex size-7 cursor-pointer items-center justify-center rounded-full bg-white/90 text-[#333134] hover:bg-white"
           >
-            <X className="size-3.5" />
+            <X className="size-4" />
           </button>
-        </div>
-      )}
+        )}
+      </div>
       <div className="mt-6 rounded-[14px] bg-white p-4 shadow-[inset_0_0_0_1px_#E7E7E7]">
         <SwitchRow
           title="Pickup available"

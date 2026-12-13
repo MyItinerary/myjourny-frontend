@@ -71,7 +71,29 @@ export const LANGUAGES: { code: string; label: string }[] = [
   { code: "ha", label: "Hausa" },
   { code: "pcm", label: "Nigerian Pidgin" },
   { code: "fr", label: "French" },
+  { code: "es", label: "Spanish" },
+  { code: "pt", label: "Portuguese" },
+  { code: "de", label: "German" },
+  { code: "ar", label: "Arabic" },
 ];
+
+/** The countries a host can run an experience in. `code` is the ISO code place search is limited to. */
+export const COUNTRIES: { name: string; code: string }[] = [
+  { name: "Nigeria", code: "ng" },
+  { name: "Ghana", code: "gh" },
+  { name: "Kenya", code: "ke" },
+  { name: "South Africa", code: "za" },
+  { name: "Egypt", code: "eg" },
+  { name: "Morocco", code: "ma" },
+  { name: "Senegal", code: "sn" },
+  { name: "Rwanda", code: "rw" },
+  { name: "Tanzania", code: "tz" },
+  { name: "United Kingdom", code: "gb" },
+  { name: "United States", code: "us" },
+];
+
+/** The ISO code for place search; empty (search anywhere) when the country isn't one we list. */
+export const countryCode = (country: string) => COUNTRIES.find((c) => c.name === country)?.code ?? "";
 
 export const DIETS = ["Vegetarian", "No pork", "Halal", "Nut allergy", "Cannot accommodate"];
 export const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -123,7 +145,7 @@ export const needsAge = (policy: ListingDraft["agePolicy"]) => policy === "minim
 
 export const blankDraft = (): ListingDraft => ({
   title: "", hook: "", desc: "", cats: [], subs: [], tags: [],
-  city: "Lagos", area: "", locations: [], cue: "", meetPhoto: "",
+  country: "Nigeria", currency: "NGN", city: "Lagos", area: "", locations: [], cue: "", meetPhoto: "",
   whenType: "", date: "", days: [], every: 1, until: "", slots: [], dur: "",
   minG: "", maxG: "", price: "", priv: "",
   inc: [""], exc: [""], bring: [""], wear: [""],
@@ -143,7 +165,7 @@ export function sectionsDone(d: ListingDraft, subsAvailable: SubsAvailable = tru
   return {
     1: basicsWritten(d),
     2: categoriesPicked(d, subsAvailable),
-    3: Boolean(d.city && mainPin(d) && d.cue && d.meetPhoto && (!d.pickup || d.pickupNote.trim())),
+    3: Boolean(d.city && mainPin(d) && (!d.pickup || (d.cue.trim() && d.meetPhoto && d.pickupNote.trim()))),
     4: Boolean(
       d.whenType === "request" ||
         (d.whenType === "once" && d.date && filled(d.slots).length) ||
@@ -171,7 +193,7 @@ export const doneCountOf = (d: ListingDraft, subsAvailable: SubsAvailable = true
 const CHECKLIST: [BuilderStepNumber, string][] = [
   [1, "Title, short description and a long description of 100 words or more"],
   [2, "A category, a subcategory and a tag"],
-  [3, "A location on the map, a meeting point and a photo"],
+  [3, "A location on the map"],
   [4, "Date and time"],
   [5, "Group size and price"],
   [6, "What is and is not included"],
@@ -192,9 +214,11 @@ export const wordCount = (text: string) => (text.trim() ? text.trim().split(/\s+
 
 /** The long description: enough to picture the whole thing, short enough to read. */
 export const DESC_MIN_WORDS = 100;
-export const DESC_MAX_WORDS = 1000;
+export const DESC_MAX_WORDS = 500;
 /** The short description: two or three sentences. */
 export const HOOK_MAX_WORDS = 100;
+/** The short description is also capped in characters, as itin stores it. */
+export const HOOK_MAX_CHARS = 500;
 
 export const descLengthOk = (text: string) => {
   const words = wordCount(text);

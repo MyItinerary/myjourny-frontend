@@ -136,7 +136,8 @@ describe("pickup in the checklist", () => {
 describe("firstIncomplete", () => {
   it("is the first required step not filled in, or the last step once all eight are", () => {
     expect(firstIncomplete(blankDraft())).toBe(1);
-    expect(firstIncomplete({ ...complete(), cue: "" })).toBe(3);
+    expect(firstIncomplete({ ...complete(), locations: [] })).toBe(3);
+    expect(firstIncomplete({ ...complete(), pickup: true, pickupNote: "Any hotel", cue: "" })).toBe(3);
     expect(firstIncomplete({ ...complete(), photos: [] })).toBe(8);
     expect(firstIncomplete(complete())).toBe(11);
   });
@@ -163,11 +164,11 @@ describe("start times", () => {
 describe("the long description's length", () => {
   const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(" ");
 
-  it("needs between 100 and 1,000 words", () => {
+  it("needs between 100 and 500 words", () => {
     expect(descLengthOk(words(99))).toBe(false);
     expect(descLengthOk(words(100))).toBe(true);
-    expect(descLengthOk(words(1000))).toBe(true);
-    expect(descLengthOk(words(1001))).toBe(false);
+    expect(descLengthOk(words(500))).toBe(true);
+    expect(descLengthOk(words(501))).toBe(false);
   });
 
   it("cuts text off after the limit, keeping its spacing, and leaves shorter text alone", () => {
@@ -207,5 +208,16 @@ describe("start and end times", () => {
     expect(hoursBetween("22:00", "01:00")).toBe("3");
     expect(hoursBetween("16:00", "16:00")).toBe("24");
     expect(hoursBetween("", "19:00")).toBe("");
+  });
+});
+
+describe("the meeting point fields", () => {
+  it("are optional until pickup is on, then the meeting point, its photo and the pickup note are all needed", () => {
+    const base = { ...complete(), cue: "", meetPhoto: "" };
+    expect(sectionsDone(base)[3]).toBe(true);
+    const pickup = { ...base, pickup: true, pickupNote: "Any hotel" };
+    expect(sectionsDone(pickup)[3]).toBe(false);
+    expect(sectionsDone({ ...pickup, cue: "Gate", meetPhoto: "https://x/m.jpg" })[3]).toBe(true);
+    expect(checklistFor(pickup).find((c) => c.step === 3)?.label).toContain("where you pick guests up");
   });
 });
