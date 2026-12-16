@@ -1,11 +1,14 @@
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
+import { type BookingTicketViewModel, useBookingTicketViewModel } from "@/features/booking-ticket";
+
 import { useReceiptQuery } from "../model/receipt-api";
 import type { ReceiptData } from "../model/receipt.types";
 
 export interface ReceiptViewModel {
   receipt: ReceiptData | null;
+  ticket: BookingTicketViewModel;
   isLoading: boolean;
   isError: boolean;
   errorStatus: number | null;
@@ -25,6 +28,7 @@ export function useReceiptViewModel(options?: UseReceiptViewModelOptions): Recei
   const [isDownloading, setIsDownloading] = useState(false);
 
   const receipt = data ?? null;
+  const ticket = useBookingTicketViewModel(receipt?.ticketSource ?? null);
 
   const errorStatus =
     (error as { response?: { status?: number } } | null)?.response?.status ??
@@ -52,6 +56,7 @@ export function useReceiptViewModel(options?: UseReceiptViewModelOptions): Recei
 
   return {
     receipt,
+    ticket,
     isLoading,
     isError: !receipt && (isError || !bookingId),
     errorStatus: !bookingId ? 404 : errorStatus,

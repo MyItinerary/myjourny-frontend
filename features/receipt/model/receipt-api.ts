@@ -15,6 +15,9 @@ export interface ApiBookingResponse {
   session_end_at?: string | null;
   created_at?: string | null;
   receipt_url?: string | null;
+  check_in_token?: string | null;
+  checked_in_at?: string | null;
+  no_show_at?: string | null;
   user_full_name?: string | null;
   meeting_point?: {
     city?: string | null;
@@ -123,6 +126,12 @@ export function mapBookingToReceipt(booking: ApiBookingResponse): ReceiptData {
     partySizeLabel: partySize ? `${partySize} guest${partySize === 1 ? "" : "s"}` : null,
     taxesAndFeesNote: null,
     receiptUrl: safeReceiptUrl(booking.receipt_url),
+    ticketSource: {
+      id: booking.id,
+      check_in_token: booking.check_in_token ?? null,
+      checked_in_at: booking.checked_in_at ?? null,
+      no_show_at: booking.no_show_at ?? null,
+    },
     status,
   };
 }

@@ -25,6 +25,7 @@ const mockReceipt: ReceiptData = {
 describe("ReceiptView", () => {
   const defaultProps = {
     receipt: mockReceipt,
+    ticket: { ticket: null, note: "" },
     isLoading: false,
     isError: false,
     errorStatus: null,
@@ -146,5 +147,21 @@ describe("ReceiptView", () => {
 
     const dashes = screen.getAllByText("—");
     expect(dashes.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("renders the scannable ticket QR and booking code when present", () => {
+    render(
+      <ReceiptView
+        {...defaultProps}
+        ticket={{
+          ticket: { state: "ready", token: "a.b.c", code: "AB12CD34" },
+          note: "Show this to your host when you arrive.",
+        }}
+      />
+    );
+
+    expect(screen.getByRole("heading", { name: "Your ticket" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Ticket QR code for booking AB12CD34" })).toBeInTheDocument();
+    expect(screen.getByText("AB12CD34")).toBeInTheDocument();
   });
 });
