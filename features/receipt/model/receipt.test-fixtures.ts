@@ -15,5 +15,11 @@ export const SAMPLE_RECEIPT: ReceiptData = {
   totalPriceFormatted: "₦24,000",
   partySizeLabel: "1 guest",
   taxesAndFeesNote: "Taxes and fees included",
+  ticketSource: {
+    id: "ab12cd34-5678-4000-8000-000000000000",
+    check_in_token: "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhYjEyY2QzNCJ9.sig",
+    checked_in_at: null,
+    no_show_at: null,
+  },
   status: "paid",
 };

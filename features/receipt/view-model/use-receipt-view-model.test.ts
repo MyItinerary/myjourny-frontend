@@ -109,6 +109,11 @@ describe("useReceiptViewModel", () => {
 
     expect(result.current.receipt?.orderNumber).toBe("MJ-EV-48213");
     expect(result.current.receipt?.billedTo).toBe("Ireti George");
+    expect(result.current.ticket.ticket).toEqual({
+      state: "ready",
+      token: "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhYjEyY2QzNCJ9.sig",
+      code: "AB12CD34",
+    });
     expect(result.current.isError).toBe(false);
   });
 

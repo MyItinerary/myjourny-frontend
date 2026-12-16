@@ -110,4 +110,20 @@ describe("receipt-api", () => {
     expect(validZeroPrice.paidAmount).toBe(0);
     expect(validZeroPrice.totalPriceFormatted).toBe("$0");
   });
+
+  it("maps booking check-in fields into ticketSource for the receipt QR", () => {
+    const mapped = mapBookingToReceipt({
+      id: "ab12cd34-5678-4000-8000-000000000000",
+      check_in_token: "a.b.c",
+      checked_in_at: null,
+      no_show_at: null,
+    });
+
+    expect(mapped.ticketSource).toEqual({
+      id: "ab12cd34-5678-4000-8000-000000000000",
+      check_in_token: "a.b.c",
+      checked_in_at: null,
+      no_show_at: null,
+    });
+  });
 });

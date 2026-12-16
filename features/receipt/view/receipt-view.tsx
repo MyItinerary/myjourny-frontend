@@ -4,11 +4,14 @@ import { CalendarDays, Check, Download, MapPin, RefreshCw } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
+import { BookingTicketView } from "@/features/booking-ticket";
+
 import type { ReceiptViewModel } from "../view-model/use-receipt-view-model";
 import { ReceiptSkeleton } from "./receipt-skeleton";
 
 export function ReceiptView({
   receipt,
+  ticket,
   isLoading,
   isError,
   errorStatus,
@@ -86,8 +89,9 @@ export function ReceiptView({
       </h1>
 
       <div className="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-12">
-        {/* Left Column: Receipt Card */}
-        <div className="rounded-[28px] border border-[#EBEBEB] bg-white p-6 shadow-xs sm:p-8 lg:col-span-7">
+        {/* Left Column: Receipt Card & Ticket QR */}
+        <div className="lg:col-span-7">
+          <div className="rounded-[28px] border border-[#EBEBEB] bg-white p-6 shadow-xs sm:p-8">
           <div className="text-center">
             <div className="flex justify-center">
               {receipt.status === "paid" ? (
@@ -193,6 +197,8 @@ export function ReceiptView({
               </p>
             )}
           </div>
+          </div>
+          <BookingTicketView {...ticket} />
         </div>
 
         {/* Right Column: Actions & Order Details */}
