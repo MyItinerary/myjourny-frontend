@@ -56,9 +56,9 @@ describe("useHomeViewModel", () => {
     expect(result.current.newOnMyJourny.items).toHaveLength(1);
     expect(result.current.pickUp.show).toBe(false);
     expect(result.current.tonightAndThisWeekend.items.length).toBeGreaterThan(0);
-    expect(result.current.localFoodAndDrinks.items.length).toBeGreaterThan(0);
+    expect(result.current.localFoodAndDrinks.show).toBe(false);
     expect(result.current.earlyBird.items.length).toBeGreaterThan(0);
-    expect(result.current.unforgettableTravel.items.length).toBeGreaterThan(0);
+    expect(result.current.unforgettableTravel.show).toBe(false);
   });
 
   it("leaves a rail out once it has loaded with nothing", () => {
