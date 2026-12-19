@@ -3,25 +3,29 @@ import { describe, expect, it } from "vitest";
 import type { Category } from "@/lib/queries/categories";
 
 import { blankDraft } from "./listing-draft";
+import { blankTicket } from "./listing-pricing";
 import type { ListingDraft } from "./listing-draft.types";
-import { draftFromExperience, interestTags, orderedPhotos, privatePrice, toExperiencePayload } from "./listing-payload";
+import { draftFromExperience, interestTags, namesFromTags, orderedPhotos, toDraftPayload, toExperiencePayload } from "./listing-payload";
 
 const cat = (id: number, slug: string, text: string, children: Category[] = []): Category => ({
   id, parent_id: null, slug, text, category_type: "interest", is_active: true, children,
 });
-const TREE = [cat(1, "nature-outdoors", "Nature & outdoors", [cat(2, "beaches-waterfronts", "Beaches & waterfronts")])];
+const TREE = [
+  cat(1, "nature-outdoors", "Nature & outdoors", [cat(2, "beaches-waterfronts", "Beaches & waterfronts")]),
+  cat(3, "food-drinks", "Local food & drinks", [cat(4, "cooking-class", "Cooking class")]),
+];
+
+const NO_PRICING = { prices: [], addons: [], rules: [] };
 
 const draft = (over: Partial<ListingDraft> = {}): ListingDraft => ({
   ...blankDraft(),
   title: " Lagoon kayak and breakfast ",
   hook: "Paddle at sunrise",
   desc: "We meet at the jetty.",
-  cat: "Nature & outdoors",
-  sub: "Beaches & waterfronts",
+  cats: ["Nature & outdoors"],
+  subs: ["Beaches & waterfronts"],
   city: "Lagos",
-  landmark: "Five Cowries jetty",
-  lat: 6.44,
-  lng: 3.42,
+  locations: [{ name: "Five Cowries jetty", lat: 6.44, lng: 3.42 }],
   cue: "The blue gate",
   meetPhoto: "https://res.cloudinary.com/demo/gate.jpg",
   whenType: "recurring",
@@ -31,7 +35,7 @@ const draft = (over: Partial<ListingDraft> = {}): ListingDraft => ({
   dur: "3",
   minG: "2",
   maxG: "8",
-  price: "15000",
+  pricing: { tickets: [blankTicket({ label: "Adult", amount: "15000" })], addons: [], discounts: [] },
   inc: ["Breakfast", ""],
   exc: ["Transport"],
   bring: ["Sunscreen"],
@@ -43,6 +47,9 @@ const draft = (over: Partial<ListingDraft> = {}): ListingDraft => ({
   refund: "full_refund_until",
   refundHours: "24",
   weather: true,
+  languages: ["en", "pcm"],
+  pickup: true,
+  pickupNote: "Hotels in Lekki",
   photos: ["a", "b", "c"],
   cover: 1,
   area: "Lekki",
@@ -55,7 +62,7 @@ const draft = (over: Partial<ListingDraft> = {}): ListingDraft => ({
 });
 
 describe("toExperiencePayload", () => {
-  it("turns a repeating listing into what itin stores", () => {
+  it("turns a repeating experience into what itin stores", () => {
     expect(toExperiencePayload(draft(), TREE, "2026-11-10")).toEqual({
       title: "Lagoon kayak and breakfast",
       status: "ACTIVE",
@@ -84,6 +91,7 @@ describe("toExperiencePayload", () => {
       meeting_landmark: "Five Cowries jetty",
       meeting_instructions: "The blue gate",
       meeting_photo_url: "https://res.cloudinary.com/demo/gate.jpg",
+      locations: [{ name: "Five Cowries jetty", latitude: 6.44, longitude: 3.42 }],
       whats_included: ["Breakfast"],
       whats_not_included: ["Transport"],
       what_to_bring_items: ["Sunscreen"],
@@ -93,6 +101,9 @@ describe("toExperiencePayload", () => {
       accessibility: "not_suitable",
       accessibility_note: "Steps down to the water",
       weather_dependent: true,
+      languages: ["en", "pcm"],
+      pickup_available: true,
+      pickup_note: "Hotels in Lekki",
       refund_policy: "full_refund_until",
       free_cancellation_hours: 24,
       area: "Lekki",
@@ -109,10 +120,6 @@ describe("toExperiencePayload", () => {
     expect(payload).toMatchObject({ area: null, tags: [], swim_requirement: null, dietary_options: [], what_to_wear_items: [], host_note: null });
   });
 
-  it("has a private group price only when the host set one", () => {
-    expect([privatePrice({ priv: "60000" }), privatePrice({ priv: "" }), privatePrice({ priv: "0" })]).toEqual([60000, null, null]);
-  });
-
   it("sends a one-off's date, and stops a repeating schedule on its end date", () => {
     const once = toExperiencePayload(draft({ whenType: "once", date: "2026-12-05", slots: ["16:00"] }), TREE, "2026-11-10");
     expect(once).toMatchObject({ schedule_type: "one_off", event_start_date: "2026-12-05", start_times: ["16:00"], recurrence_type: null });
@@ -120,7 +127,7 @@ describe("toExperiencePayload", () => {
     expect(ending).toMatchObject({ recurrence_end_type: "on_date", recurrence_end_date: "2027-03-31" });
   });
 
-  it("sends no schedule for a listing guests ask about", () => {
+  it("sends no schedule for an experience guests ask about", () => {
     expect(toExperiencePayload(draft({ whenType: "request" }), TREE, "2026-11-10")).toMatchObject({
       schedule_type: null,
       recurrence_type: null,
@@ -137,18 +144,72 @@ describe("toExperiencePayload", () => {
     expect(payload).toMatchObject({ min_age: null, free_cancellation_hours: null, fitness_level: null });
   });
 
+  it("sends every location, main meeting point first, pinned at the first one on the map", () => {
+    const payload = toExperiencePayload(
+      draft({ locations: [{ name: "the old fig tree", lat: null, lng: null }, { name: "Freedom Park", lat: 6.45, lng: 3.39 }, { name: "Tinubu Square", lat: 6.46, lng: 3.38 }] }),
+      TREE,
+      "2026-11-10",
+    );
+    expect(payload).toMatchObject({ meeting_landmark: "Freedom Park, the old fig tree, Tinubu Square", latitude: 6.45, longitude: 3.39 });
+    expect(payload.locations).toEqual([
+      { name: "Freedom Park", latitude: 6.45, longitude: 3.39 },
+      { name: "the old fig tree", latitude: null, longitude: null },
+      { name: "Tinubu Square", latitude: 6.46, longitude: 3.38 },
+    ]);
+    expect(toExperiencePayload(draft({ locations: [] }), TREE, "2026-11-10")).toMatchObject({ meeting_landmark: null, latitude: null, longitude: null, locations: [] });
+  });
+
   it("keeps within itin's limits", () => {
-    const payload = toExperiencePayload(draft({ landmark: "x".repeat(200), inc: Array(12).fill("y".repeat(200)) }), TREE, "2026-11-10");
+    const payload = toExperiencePayload(draft({ locations: [{ name: "x".repeat(200), lat: 1, lng: 1 }], inc: Array(12).fill("y".repeat(200)) }), TREE, "2026-11-10");
     expect(payload.meeting_landmark).toHaveLength(120);
     expect(payload.whats_included).toHaveLength(10);
     expect(payload.whats_included[0]).toHaveLength(140);
   });
 });
 
+describe("toDraftPayload", () => {
+  it("saves a whole schedule as it is, but not live", () => {
+    const payload = toDraftPayload(draft(), TREE, "2026-11-10");
+    expect(payload).toEqual({ ...toExperiencePayload(draft(), TREE, "2026-11-10"), status: "INACTIVE" });
+  });
+
+  it("keeps a draft a draft", () => {
+    expect(toDraftPayload(draft(), TREE, "2026-11-10", "DRAFT")).toMatchObject({ status: "DRAFT" });
+  });
+
+  it("leaves out half a schedule, which itin would refuse", () => {
+    const empty = {
+      schedule_type: null, event_start_date: null, recurrence_type: null, recurrence_interval: null, recurrence_days: null,
+      recurrence_start_date: null, recurrence_end_type: null, recurrence_end_date: null, start_times: null,
+    };
+    expect(toDraftPayload(draft({ whenType: "once", date: "", slots: ["16:00"] }), TREE, "2026-11-10")).toMatchObject(empty);
+    expect(toDraftPayload(draft({ whenType: "once", date: "2026-12-05", slots: [] }), TREE, "2026-11-10")).toMatchObject(empty);
+    expect(toDraftPayload(draft({ days: [] }), TREE, "2026-11-10")).toMatchObject(empty);
+    expect(toDraftPayload(draft({ whenType: "once", date: "2026-12-05", slots: ["16:00"] }), TREE, "2026-11-10")).toMatchObject({
+      schedule_type: "one_off",
+      event_start_date: "2026-12-05",
+      status: "INACTIVE",
+    });
+  });
+});
+
 describe("helpers", () => {
   it("finds category slugs by name, and nothing for a category itin doesn't have", () => {
-    expect(interestTags(TREE, "Nature & outdoors", "")).toEqual(["nature-outdoors"]);
-    expect(interestTags(TREE, "Water activity", "Kayak and canoe")).toEqual([]);
+    expect(interestTags(TREE, ["Nature & outdoors"], [])).toEqual(["nature-outdoors"]);
+    expect(interestTags(TREE, ["Water activity"], ["Kayak and canoe"])).toEqual([]);
+  });
+
+  it("sends every category picked, each followed by its subcategories", () => {
+    expect(interestTags(TREE, ["Nature & outdoors", "Local food & drinks"], ["Cooking class", "Beaches & waterfronts"])).toEqual([
+      "nature-outdoors", "beaches-waterfronts", "food-drinks", "cooking-class",
+    ]);
+  });
+
+  it("reads slugs back into names, a subcategory bringing its category with it", () => {
+    expect(namesFromTags(TREE, ["cooking-class", "nature-outdoors", "unknown"])).toEqual({
+      cats: ["Local food & drinks", "Nature & outdoors"],
+      subs: ["Cooking class"],
+    });
   });
 
   it("puts the cover first", () => {
@@ -158,7 +219,7 @@ describe("helpers", () => {
 });
 
 describe("draftFromExperience", () => {
-  it("reads a listing back into the builder", () => {
+  it("reads an experience back into the builder", () => {
     const d = draftFromExperience(
       {
         id: "e1",
@@ -191,22 +252,23 @@ describe("draftFromExperience", () => {
         host_note: "See you at the jetty",
       },
       TREE,
-      { price: 15000, privatePrice: 60000 },
+      { prices: [{ id: "t1", label: "Adult", amount: "15000.00", pricing_unit: "per_person", guest_type: "adult" }, { id: "t2", label: "Private group", amount: "60000.00", pricing_unit: "per_booking" }], addons: [], rules: [] },
     );
     expect(d).toMatchObject({
       editingId: "e1",
       title: "Lagoon kayak",
-      cat: "Nature & outdoors",
-      sub: "Beaches & waterfronts",
-      lat: 6.44,
+      cats: ["Nature & outdoors"],
+      subs: ["Beaches & waterfronts"],
+      locations: [{ name: "Five Cowries jetty", lat: 6.44, lng: 3.42 }],
       whenType: "recurring",
       days: ["Sat"],
       every: 2,
       slots: ["07:30"],
       dur: "1.5",
       maxG: "8",
-      price: "15000",
-      priv: "60000",
+      pricing: expect.objectContaining({
+        tickets: [expect.objectContaining({ id: "t1", label: "Adult", amount: "15000", guest: "adult" }), expect.objectContaining({ id: "t2", label: "Private group", amount: "60000", unit: "per_booking" })],
+      }),
       area: "Lekki",
       tags: ["Golden hour"],
       swim: "No swimming needed",
@@ -225,8 +287,70 @@ describe("draftFromExperience", () => {
     });
   });
 
-  it("treats a listing with no schedule as on request, and ignores values the builder doesn't offer", () => {
-    const d = draftFromExperience({ id: "e2", status: "ACTIVE", title: "Pottery", fitness_level: "extreme", cover_image_url: "c" }, [], { price: null, privatePrice: null });
-    expect(d).toMatchObject({ whenType: "request", fitness: "", price: "", priv: "", photos: ["c"], cat: "", tags: [], wear: [""], quote: "" });
+  it("reads every saved location back, in order", () => {
+    const d = draftFromExperience(
+      {
+        id: "e3",
+        status: "ACTIVE",
+        title: "Island walk",
+        meeting_landmark: "Freedom Park, Tinubu Square",
+        latitude: 6.45,
+        longitude: 3.39,
+        locations: [
+          { name: "Freedom Park", latitude: 6.45, longitude: 3.39 },
+          { name: "Tinubu Square", latitude: 6.46, longitude: 3.38 },
+        ],
+      },
+      [],
+      { prices: [], addons: [], rules: [] },
+    );
+    expect(d.locations).toEqual([
+      { name: "Freedom Park", lat: 6.45, lng: 3.39 },
+      { name: "Tinubu Square", lat: 6.46, lng: 3.38 },
+    ]);
+  });
+
+  it("treats an experience with no schedule as on request, and ignores values the builder doesn't offer", () => {
+    const d = draftFromExperience({ id: "e2", status: "ACTIVE", title: "Pottery", fitness_level: "extreme", cover_image_url: "c" }, [], NO_PRICING);
+    expect(d).toMatchObject({ whenType: "request", fitness: "", photos: ["c"], cats: [], subs: [], tags: [], wear: [""], quote: "" });
+    expect(d.pricing.tickets).toMatchObject([{ label: "Adult", amount: "" }]);
+  });
+});
+
+describe("pickup", () => {
+  it("is saved as off while the host hasn't said where they can pick up, so the save isn't refused", () => {
+    const payload = toExperiencePayload(draft({ pickupNote: "  " }), TREE, "2026-11-10");
+    expect(payload).toMatchObject({ pickup_available: false, pickup_note: null });
+  });
+
+  it("drops the note once pickup is turned off", () => {
+    const payload = toExperiencePayload(draft({ pickup: false }), TREE, "2026-11-10");
+    expect(payload).toMatchObject({ pickup_available: false, pickup_note: null });
+  });
+});
+
+describe("country, currency and a custom cancellation policy", () => {
+  it("saves the country the host picked and the currency the listing already had", () => {
+    const payload = toExperiencePayload(draft({ country: "Ghana", currency: "GHS" }), TREE, "2026-12-01");
+    expect(payload).toMatchObject({ country: "Ghana", currency: "GHS" });
+    expect(toExperiencePayload(draft(), TREE, "2026-12-01")).toMatchObject({ country: "Nigeria", currency: "NGN" });
+  });
+
+  it("opens an edit with the listing's country and currency, not Nigeria and naira", () => {
+    const d = draftFromExperience({ id: "e3", status: "ACTIVE", title: "Cape walk", country: "South Africa", currency: "ZAR" }, [], NO_PRICING);
+    expect(d).toMatchObject({ country: "South Africa", currency: "ZAR" });
+  });
+
+  it("never saves less than 24 hours of notice", () => {
+    expect(toExperiencePayload(draft({ refundHours: "6" }), TREE, "2026-12-01")).toMatchObject({ free_cancellation_hours: 24 });
+    expect(toExperiencePayload(draft({ refundHours: "" }), TREE, "2026-12-01")).toMatchObject({ free_cancellation_hours: 24 });
+    expect(toExperiencePayload(draft({ refundHours: "72" }), TREE, "2026-12-01")).toMatchObject({ free_cancellation_hours: 72 });
+  });
+
+  it("keeps the custom policy Helm set instead of turning it into a 24 hour full refund", () => {
+    const exp = { id: "e4", status: "ACTIVE" as const, title: "Dinner", refund_policy: "custom", free_cancellation_hours: null };
+    const d = draftFromExperience(exp, [], NO_PRICING);
+    expect(d.refund).toBe("custom");
+    expect(toExperiencePayload(d, TREE, "2026-12-01")).toMatchObject({ refund_policy: "custom", free_cancellation_hours: null });
   });
 });

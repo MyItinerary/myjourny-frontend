@@ -1,3 +1,5 @@
+import type { BookingTicketSource } from "@/features/booking-ticket";
+
 export interface ReceiptLineItem {
   id?: string;
   label: string;
@@ -22,6 +24,7 @@ export interface ReceiptData {
   partySizeLabel?: string | null;
   taxesAndFeesNote?: string | null;
   receiptUrl?: string | null;
+  ticketSource?: BookingTicketSource | null;
   status: "paid" | "pending" | "refunded" | "partial" | "unpaid" | "unknown";
 }
 

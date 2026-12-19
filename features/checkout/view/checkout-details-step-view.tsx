@@ -1,4 +1,4 @@
-import { Check, Info, Lock } from "lucide-react";
+import { Check, Info } from "lucide-react";
 import Link from "next/link";
 
 import { GoogleAuthButton } from "@/components/onboarding/google-auth-button";
@@ -162,17 +162,6 @@ export function CheckoutDetailsStepView({ form }: { form: CheckoutViewModel["for
 
       {step === "pay" && (
         <>
-          {!form.free && (
-            <div className="flex items-start gap-4 rounded-lg bg-[#F4F2EE] p-4">
-              <Lock aria-hidden className="size-6 shrink-0 text-[#333134]" />
-              <div className="flex flex-col gap-2">
-                <p className="font-sans text-lg leading-[27px] font-semibold text-[#333134]">
-                  Payment secured by {form.payment.provider}
-                </p>
-                <p className="font-sans text-sm leading-[22px] text-[#757575]">{form.payment.methods}</p>
-              </div>
-            </div>
-          )}
           <Terms verb="confirming" />
           <Button type="submit" size="cta" disabled={!form.canPay} className="w-full">
             {form.pending ? (form.free ? "Booking…" : "Starting checkout…") : form.free ? "Confirm and book" : "Confirm and pay"}

@@ -32,13 +32,20 @@ vi.mock("@/features/checkout", () => ({
     heading = "You’re going!",
     body,
     confirmed = true,
+    bookingHref,
   }: {
     confirmation: object | null;
     heading?: string;
     body?: string;
     confirmed?: boolean;
+    bookingHref?: string;
   }) => (
-    <div data-testid="confirmed-booking" data-has-booking={confirmation ? "yes" : "no"} data-confirmed={String(confirmed)}>
+    <div
+      data-testid="confirmed-booking"
+      data-has-booking={confirmation ? "yes" : "no"}
+      data-confirmed={String(confirmed)}
+      data-booking-href={bookingHref ?? ""}
+    >
       <h1>{heading}</h1>
       {body && <p>{body}</p>}
     </div>
@@ -122,15 +129,18 @@ describe("BookingPaymentStatus", () => {
     expect(screen.getByRole("button", { name: "Try payment again" })).toBeInTheDocument();
   });
 
-  it("renders fallback confirmation note when booking could not be loaded after landing from success", () => {
+  it("shows the You're going page, words only, with a way to the booking, when it couldn't be loaded after a successful payment", () => {
     bookingState.data = undefined;
     bookingState.isLoading = false;
 
     renderWithProviders(<BookingPaymentStatus bookingId="b-1" landedFrom="success" />);
 
-    expect(screen.getByText("Thanks — we're confirming your payment")).toBeInTheDocument();
-    // No booking to show, so the same page with just the words.
-    expect(screen.getByTestId("confirmed-booking")).toHaveAttribute("data-has-booking", "no");
+    expect(screen.getByRole("heading", { name: "You’re going!" })).toBeInTheDocument();
+    expect(screen.queryByText("Thanks — we're confirming your payment")).not.toBeInTheDocument();
+    const page = screen.getByTestId("confirmed-booking");
+    expect(page).toHaveAttribute("data-has-booking", "no");
+    expect(page).toHaveAttribute("data-confirmed", "true");
+    expect(page).toHaveAttribute("data-booking-href", "/bookings/b-1");
   });
 
   it("renders fallback not completed note when booking could not be loaded after landing from cancel", () => {

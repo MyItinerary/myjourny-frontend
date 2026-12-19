@@ -4,6 +4,23 @@ import { E2E_API_URL } from "../playwright.config";
 
 type Handler = (route: Route) => Promise<void> | void;
 
+// Endpoints that answer with an object, not a list: an empty `[]` would crash
+// the pages that read them. Specs override these with real-looking data.
+const OBJECT_DEFAULTS: Record<string, unknown> = {
+  "GET /guide/dashboard": {
+    generated_at: "2026-09-19T09:00:00",
+    upcoming_sessions: [],
+    needs_you: [],
+    earnings: [],
+    counts: {
+      listings: { total: 0, active: 0, inactive: 0, draft: 0 },
+      bookings: { total: 0, upcoming: 0, completed: 0, cancelled: 0 },
+    },
+    reviews: { average_rating: null, rating_count: 0, recent: [] },
+  },
+  "GET /guide/earnings": { totals: [], bookings: [] },
+};
+
 /**
  * Stub every call to the itin API. Unmatched GETs return `[]` (enough for
  * list endpoints to render empty states); unmatched writes return 404 so a
@@ -18,6 +35,7 @@ export async function mockApi(page: Page, overrides: Record<string, Handler> = {
     const key = `${request.method()} ${pathname.replace(/\/$/, "")}`;
     const handler = overrides[key];
     if (handler) return handler(route);
+    if (key in OBJECT_DEFAULTS) return route.fulfill({ status: 200, json: OBJECT_DEFAULTS[key] });
     if (request.method() === "GET") return route.fulfill({ status: 200, json: [] });
     return route.fulfill({ status: 404, json: { detail: `Unstubbed ${key}` } });
   });

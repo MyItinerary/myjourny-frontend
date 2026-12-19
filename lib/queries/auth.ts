@@ -41,11 +41,19 @@ export type MeResponse = {
   completed: boolean;
   /** False for a password signup until the emailed link is opened. */
   is_email_verified?: boolean;
-  /** "guide" for someone who signed up through become-a-guide. */
-  signup_type?: "traveller" | "guide";
+  /** "guide" for someone who signed up through become-a-guide; "both" for a
+   * traveller who added hosting to their account. */
+  signup_type?: "traveller" | "guide" | "both";
   /** Where their guide application is; "none" for travellers. */
   guide_status?: GuideStatus;
+  /** Can open the host dashboard. */
+  is_host?: boolean;
 };
+
+/** Whether this account hosts. Older API responses only carry signup_type. */
+export function isHostAccount(me: Pick<MeResponse, "signup_type" | "is_host">): boolean {
+  return me.is_host ?? (me.signup_type === "guide" || me.signup_type === "both");
+}
 
 function toSessionUser(me: MeResponse): SessionUser {
   return { id: me.id, email: me.email, fullName: me.full_name, avatarUrl: me.avatar_url };
@@ -54,10 +62,6 @@ function toSessionUser(me: MeResponse): SessionUser {
 async function fetchMe(): Promise<MeResponse> {
   const { data } = await apiClient.get<MeResponse>("/auth/me");
   return data;
-}
-
-function notifySessionRoute() {
-  fetch("/api/auth/session", { method: "POST" }).catch(() => {});
 }
 
 // Register/login/google-auth all return tokens only, no user — set a
@@ -81,7 +85,6 @@ export async function completeAuth(tokens: Tokens, placeholderEmail: string | nu
     // block sign-in — the placeholder is still enough for useSession() to
     // treat this as authenticated; the next /auth/me query will retry.
   }
-  notifySessionRoute();
 }
 
 export function useRegister() {
@@ -105,7 +108,9 @@ export function useRegister() {
   });
 }
 
-export function useLogin() {
+/** `onAccepted`: the details were right and sign-in is going ahead (not a 2FA code request), called
+ * before the account is loaded, so a caller can cover that wait without covering a wrong password. */
+export function useLogin({ onAccepted }: { onAccepted?: () => void } = {}) {
   return useMutation({
     mutationFn: async (payload: { email: string; password: string; code?: string }) => {
       // /auth/login is OAuth2PasswordRequestForm-based (form-urlencoded),
@@ -115,7 +120,10 @@ export function useLogin() {
       const { data } = await apiClient.post<AuthResponse>("/auth/login", body);
       return data;
     },
-    onSuccess: (data, variables) => completeAuthUnlessChallenged(data, variables.email),
+    onSuccess: (data, variables) => {
+      if (!isTwoFactorChallenge(data)) onAccepted?.();
+      return completeAuthUnlessChallenged(data, variables.email);
+    },
     onError: (error, variables) =>
       toast.error(
         apiErrorMessage(error, variables.code ? "That code didn't work." : "Incorrect email or password.")
@@ -123,7 +131,8 @@ export function useLogin() {
   });
 }
 
-export function useGoogleAuth() {
+/** `onAccepted`: as for useLogin. */
+export function useGoogleAuth({ onAccepted }: { onAccepted?: () => void } = {}) {
   return useMutation({
     mutationFn: async (payload: {
       token: string;
@@ -137,7 +146,10 @@ export function useGoogleAuth() {
       });
       return data;
     },
-    onSuccess: (data) => completeAuthUnlessChallenged(data, null),
+    onSuccess: (data) => {
+      if (!isTwoFactorChallenge(data)) onAccepted?.();
+      return completeAuthUnlessChallenged(data, null);
+    },
     onError: (error) =>
       toast.error(apiErrorMessage(error, "Couldn't sign in with Google. Please try again.")),
   });
@@ -215,7 +227,6 @@ export function useCreateTempUser() {
         },
         { id: data.user_id, email: null, fullName: "Guest User", avatarUrl: null }
       );
-      notifySessionRoute();
     },
   });
 }
@@ -252,7 +263,6 @@ export function useLogout() {
       }
       clearAuth();
       clearPreferences();
-      await fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
     },
   });
 }

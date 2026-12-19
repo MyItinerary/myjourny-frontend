@@ -1,4 +1,4 @@
-export type HostNavKey = "dashboard" | "listings" | "calendar" | "bookings" | "earnings" | "profile" | "help";
+export type HostNavKey = "dashboard" | "listings" | "calendar" | "bookings" | "messages" | "reviews" | "earnings" | "profile" | "help";
 
 /** verified: individual host. business: registered business. review: application
  * in review. info: more information needed. */

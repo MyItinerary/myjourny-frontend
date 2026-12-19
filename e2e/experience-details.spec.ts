@@ -85,11 +85,9 @@ test("a guest sees the real itinerary, policy and rating, with no made-up detail
   await expect(page.getByText(/168 reviews/)).toHaveCount(0);
   await expect(page.getByText("Bank transfer and cash accepted")).toHaveCount(0);
   await expect(page.getByText("Up to 24 hours before, full refund")).toHaveCount(0);
-  // The policy is not in "Before you book": the booking card says 24 hours, and its tooltip carries the policy.
-  await expect(page.getByText("Free cancellation up to 24 hours before")).toHaveCount(0);
+  // The booking card says 24 hours, with no info icon beside it.
   await expect(page.getByText("You can only cancel up to 24 hours before the experience.").first()).toBeVisible();
-  await page.getByRole("button", { name: "About the cancellation policy" }).first().hover();
-  await expect(page.getByText("Free cancellation up to 24 hours before")).toBeVisible();
+  await expect(page.getByRole("button", { name: "About the cancellation policy" })).toHaveCount(0);
 
   // Guests get no coordinates, so only the city and the promise of the exact spot.
   await expect(page.getByText("Exact meeting point shared after booking.")).toBeVisible();
@@ -234,7 +232,7 @@ test("the page shows the host's fit details, lists, paragraphs and meeting landm
   const fit = page.locator("section").filter({ has: page.getByRole("heading", { name: "Before you book" }) });
   await expect(fit.getByText("Moderate. Two hours in a canoe")).toBeVisible();
   await expect(fit.getByText("Ages 12+")).toBeVisible();
-  await expect(fit.getByText("Not confirmed. Ask the host before you book.")).toBeVisible();
+  await expect(fit.getByText("Not confirmed. Ask the guide before you book.")).toBeVisible();
   await expect(fit.getByText("English, Yoruba")).toBeVisible();
   await expect(fit.getByText("If the weather stops it, you get a new date or a full refund.")).toBeVisible();
 
@@ -276,7 +274,7 @@ test("a listing that books on the host's site shows no booking card", async ({ p
   await page.goto("/experiences/exp-1");
   await expect(page.getByRole("heading", { name: "Makoko Floating Village Boat Tour" }).first()).toBeVisible();
 
-  await expect(page.getByRole("heading", { name: "Booked on the host's site" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Booked on the guide's site" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Log in to see the booking link" })).toHaveAttribute(
     "href",
     "/login?next=%2Fexperiences%2Fexp-1",
@@ -292,9 +290,35 @@ test("a signed-in user gets the host's booking link, never the log-in prompt", a
   );
   await page.goto("/experiences/exp-1");
 
-  await expect(page.getByRole("link", { name: /Book on the host's site/ })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: /Book on the guide's site/ })).toHaveAttribute(
     "href",
     "https://tickets.example.com/makoko",
   );
   await expect(page.getByText("Log in to see the booking link")).toHaveCount(0);
+});
+
+test("an adults-only listing offers no child ticket and says who can come", async ({ page }) => {
+  await mockApi(
+    page,
+    experienceApi(
+      { ...EXPERIENCE, age_policy: "adults_only" },
+      {
+        "GET /experiences/exp-1/pricing": (r: Route) =>
+          r.fulfill({
+            json: {
+              ...PRICING,
+              prices: [
+                { id: "adult", label: "Adult", amount: "7500", pricing_unit: "per_person", guest_type: "adult" },
+                { id: "child", label: "Child", amount: "4000", pricing_unit: "per_person", guest_type: "child" },
+              ],
+            },
+          }),
+      },
+    ),
+  );
+  await page.goto("/experiences/exp-1");
+
+  const card = page.locator("div.sticky");
+  await expect(card.getByText("Adults only. Children can't come on this experience.")).toBeVisible();
+  await expect(card.getByText("Child", { exact: true })).toHaveCount(0);
 });

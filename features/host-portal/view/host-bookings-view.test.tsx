@@ -38,6 +38,10 @@ const vm = (over: Partial<HostBookingsViewModel> = {}): HostBookingsViewModel =>
   query: "",
   onQuery: vi.fn(),
   resultLine: "All 2 bookings",
+  loading: false,
+  hasMore: false,
+  loadingMore: false,
+  onLoadMore: vi.fn(),
   hasFilters: false,
   onClearFilters: vi.fn(),
   groups: [{ key: "status", label: "Status", current: "Any", active: false, anyValue: "All", anyLabel: "Any status", options: [{ value: "Upcoming", label: "Upcoming", selected: false, subs: [] }] }],
@@ -55,6 +59,15 @@ const vm = (over: Partial<HostBookingsViewModel> = {}): HostBookingsViewModel =>
   onAccept: vi.fn(),
   onSayNo: vi.fn(),
   onReportNoShow: vi.fn(),
+  onUndoNoShow: vi.fn(),
+  savingNoShow: false,
+  onComplete: vi.fn(),
+  completing: false,
+  onStartCancel: vi.fn(),
+  onCancelReason: vi.fn(),
+  onConfirmCancel: vi.fn(),
+  onKeepBooking: vi.fn(),
+  cancellingBooking: false,
   ...over,
 });
 
@@ -63,7 +76,7 @@ describe("HostBookingsView, the table", () => {
     renderWithProviders(<HostBookingsView vm={vm()} />);
 
     expect(screen.getAllByRole("row")).toHaveLength(3);
-    for (const heading of ["Reference", "Guest", "Listing", "Date", "Guests", "They pay", "You receive", "Status"]) {
+    for (const heading of ["Reference", "Guest", "Experience", "Date", "Guests", "They pay", "You receive", "Status"]) {
       expect(screen.getByRole("columnheader", { name: heading })).toBeInTheDocument();
     }
     expect(screen.getByText("MJ-4502")).toBeInTheDocument();
@@ -82,6 +95,20 @@ describe("HostBookingsView, the table", () => {
 
     await user.click(screen.getByRole("row", { name: /Yemi Balogun/ }));
     expect(props.onOpen).toHaveBeenCalledWith("b6");
+  });
+
+  it("says it is loading, without claiming there are no bookings", () => {
+    renderWithProviders(<HostBookingsView vm={vm({ rows: [], loading: true, none: false })} />);
+    expect(screen.getByText("Loading your bookings…")).toBeInTheDocument();
+    expect(screen.queryByText("No bookings here")).not.toBeInTheDocument();
+  });
+
+  it("offers to load the next backend page", async () => {
+    const props = vm({ hasMore: true });
+    const { user } = renderWithProviders(<HostBookingsView vm={props} />);
+
+    await user.click(screen.getByRole("button", { name: "Show more bookings" }));
+    expect(props.onLoadMore).toHaveBeenCalled();
   });
 
   it("says there are no bookings, and offers to show everything", async () => {

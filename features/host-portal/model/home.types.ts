@@ -38,14 +38,16 @@ export type HomeListing = {
   href: string;
 };
 
-export type HomeReview = { name: string; stars: number; when: string; text: string };
+export type HomeReview = { id: string; name: string; stars: number; when: string; text: string };
 
 export type HomeNextExperience = {
   title: string;
   when: string;
   guests: string;
-  payout: string;
-  meeting: string;
+  /** What the host receives for this session, or null when nothing is booked yet. */
+  payout: string | null;
+  /** "Meeting at the yellow gate beside Freedom Park", or null when the listing has none. */
+  meeting: string | null;
   href: string;
 };
 
@@ -54,10 +56,15 @@ export type HostHomeData = {
   stats: HomeStat[];
   attention: HomeAttention[];
   listings: HomeListing[];
-  earnings: { total: string; months: { month: string; amountK: number }[] };
+  /** The last six months in the host's main currency; `total` is their sum. */
+  earnings: { total: string; currency: string; months: { month: string; amountK: number; label: string }[] };
   next: HomeNextExperience | null;
   reviews: HomeReview[];
 };
 
-/** "empty" is a host who is approved but hasn't listed anything yet. */
-export type HostHomeState = { kind: "empty" } | { kind: "full"; data: HostHomeData };
+/** "empty" is a host who has not listed anything yet. */
+export type HostHomeState =
+  | { kind: "loading" }
+  | { kind: "error" }
+  | { kind: "empty" }
+  | { kind: "full"; data: HostHomeData };

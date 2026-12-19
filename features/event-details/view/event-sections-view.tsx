@@ -2,14 +2,11 @@
 
 import {
   Car,
-  Languages,
   MapPin,
   Mic,
   Share2,
   ShoppingBag,
   Ticket,
-  UserCheck,
-  Users,
   Utensils,
   Zap,
   type LucideIcon,
@@ -42,15 +39,16 @@ const INCLUDED_ICONS: Record<EventIncludedIcon, LucideIcon> = {
   ticket: Ticket,
 };
 
-const FACT_ICONS: Record<EventFactIcon, LucideIcon> = {
+// The illustrations the experience page uses (Figma 2781:42760) where they fit; outline icons otherwise.
+const FACT_ICONS: Record<EventFactIcon, LucideIcon | string> = {
   ticket: Ticket,
-  accessibility: UserCheck,
+  accessibility: "/icons/details/accessibility.png",
   parking: Car,
   transfer: Share2,
-  age: Users,
+  age: "/icons/details/age.png",
   bag: ShoppingBag,
   dress: ShoppingBag,
-  language: Languages,
+  language: "/icons/details/languages.png",
 };
 
 type Props = {

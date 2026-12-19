@@ -21,9 +21,9 @@ export function emptyProfile(user: { fullName: string | null; email: string | nu
 
   return {
     setup: [
-      { title: "Confirm who you are", body: "Your NIN or driver licence, and one selfie. Takes about four minutes.", pane: "verify", done: false },
-      { title: "Write your public profile", body: "A photo of your face and a few lines about what you do. Guests book people.", pane: "public", done: false },
-      { title: "Add the account we pay into", body: "Nigerian bank account. The name has to match your ID.", pane: "payouts", done: false },
+      { title: "Verify your account", body: "Send us your NIN, passport or driver's licence.", pane: "verify", done: false },
+      { title: "Fill in your profile details", body: "Add a few lines about yourself and what you do.", pane: "public", done: false },
+      { title: "Add your bank details", body: "We pay you into this account. The name on it has to match your ID.", pane: "payouts", done: false },
     ],
     verifyLeft: 3,
     rows: {
@@ -31,7 +31,7 @@ export function emptyProfile(user: { fullName: string | null; email: string | nu
         row("Legal name", name || NOT_PROVIDED, name ? "Edit" : "Add", name ? {} : { muted: true }),
         row("What guests call you", first || NOT_PROVIDED, first ? "Edit" : "Add", {
           ...(first ? {} : { muted: true }),
-          help: "Your first name only is shown on listings and in the guest app.",
+          help: "Your first name only is shown on experiences and in the guest app.",
         }),
         todo("Phone number", NOT_PROVIDED, "Add", {
           help: "Booking requests reach you here on WhatsApp. Guests only see it 24 hours before an experience.",
@@ -52,12 +52,12 @@ export function emptyProfile(user: { fullName: string | null; email: string | nu
         row("Identity", "Not started", "Start", { chip: { text: "To do", kind: "In review" } }),
         row("Identity selfie", "Not started", "Start", { chip: { text: "To do", kind: "In review" } }),
         row("Bank account name", "Add a bank account first", "Add", { chip: { text: "To do", kind: "In review" } }),
-        row("Registered business", "You host as an individual", "Set up", {
+        row("Registered business", "You guide as an individual", "Set up", {
           chip: { text: "Not set up", kind: "Draft" },
           help: "A CAC number adds a Registered business badge, makes you eligible for company and agency bookings, and raises your payout limit. Nothing is taken away if you never do it.",
         }),
         todo("Certifications", "None on file", "Upload", {
-          help: "Optional, and only relevant for water, fitness and food. When you have one it gets a badge on the listing.",
+          help: "Optional, and only relevant for water, fitness and food. When you have one it gets a badge on the experience.",
         }),
       ],
       payouts: [
@@ -77,24 +77,16 @@ export function emptyProfile(user: { fullName: string | null; email: string | nu
         row("Where you are signed in", "This device", "See all"),
       ],
     },
-    notifications: [
-      { label: "Someone asks to book", channels: [true, true, true, true] },
-      { label: "A guest cancels", channels: [true, true, true, true] },
-      { label: "Money lands in your account", channels: [true, false, true, false] },
-      { label: "A review comes in", channels: [false, false, true, true] },
-      { label: "Tips and things we have changed", channels: [false, false, true, false] },
-    ],
-    schedule: "weekly",
     statements: [{ year: "This year, so far", sub: "Nothing earned yet" }],
     documents: [
       { name: "National identity number", sub: "Not sent yet", checked: false, action: "Upload" },
       { name: "Identity selfie", sub: "Not sent yet", checked: false, action: "Upload" },
       { name: "Bank account", sub: "No account added yet", checked: false, action: "Add" },
-      { name: "CAC certificate", sub: "You host as an individual, this is optional", checked: false, action: "Upload" },
+      { name: "CAC certificate", sub: "You guide as an individual, this is optional", checked: false, action: "Upload" },
     ],
     preview: {
       name: name || "Your name",
-      line: "Your trade · Your city · hosting since this year",
+      line: "Your trade · Your city · guiding since this year",
       badges: [],
       bio: "A few lines about what you do will show here.",
       languages: "the languages you add",

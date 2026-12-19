@@ -6,7 +6,7 @@ const listings = `${HOST_PORTAL_BASE}/listings`;
 
 // A host with a few weeks of history, as drawn in the design. Stand-in photos:
 // the design system's placeholder imagery isn't in this repo.
-// Used only for the `?preview=full` view while itin has no host API.
+// Used only for the local `?preview=full` design preview.
 export const SAMPLE_HOME: HostHomeData = {
   stats: [
     { label: "Bookings coming up", value: "4", note: "6 guests tomorrow", tone: "muted" },
@@ -71,13 +71,14 @@ export const SAMPLE_HOME: HostHomeData = {
   ],
   earnings: {
     total: "₦1,046,000",
+    currency: "NGN",
     months: [
-      { month: "Apr", amountK: 96 },
-      { month: "May", amountK: 132 },
-      { month: "Jun", amountK: 158 },
-      { month: "Jul", amountK: 204 },
-      { month: "Aug", amountK: 180 },
-      { month: "Sep", amountK: 248 },
+      { month: "Apr", amountK: 96, label: "₦96k" },
+      { month: "May", amountK: 132, label: "₦132k" },
+      { month: "Jun", amountK: 158, label: "₦158k" },
+      { month: "Jul", amountK: 204, label: "₦204k" },
+      { month: "Aug", amountK: 180, label: "₦180k" },
+      { month: "Sep", amountK: 248, label: "₦248k" },
     ],
   },
   next: {
@@ -90,12 +91,14 @@ export const SAMPLE_HOME: HostHomeData = {
   },
   reviews: [
     {
+      id: "sample-review-1",
       name: "Ifeoma A.",
       stars: 5,
       when: "3 days ago",
       text: "Went in thinking I photograph badly. Left with eleven pictures I actually like and a sunburn.",
     },
     {
+      id: "sample-review-2",
       name: "Segun O.",
       stars: 5,
       when: "last week",

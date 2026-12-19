@@ -25,18 +25,18 @@ const EMPTY_STATES: Record<
 > = {
   upcoming: {
     title: "Your experiences live here",
-    body: "Once you book, this is where you'll find your meeting point, your host's number, and everything you need on the day.",
+    body: "Once you book, this is where you'll find your meeting point, your guide's number, and everything you need on the day.",
     ctaLabel: "Get Started",
   },
   past: {
     title: "No past experiences",
     body: "You haven't completed any experiences yet. Once you take a trip, your details will be saved here.",
-    ctaLabel: "Homepage",
+    ctaLabel: "Discover experiences",
   },
   cancelled: {
     title: "No cancelled experiences",
     body: "You haven't cancelled any bookings. All your confirmed bookings remain on your schedule.",
-    ctaLabel: "Homepage",
+    ctaLabel: "Discover experiences",
   },
 };
 
@@ -64,7 +64,7 @@ export function MyExperiencesContent() {
   const currentEmptyState = !user
     ? {
       title: "Your experiences live here",
-      body: "Once you book, this is where you'll find your meeting point, your host's number, and everything you need on the day.",
+      body: "Once you book, this is where you'll find your meeting point, your guide's number, and everything you need on the day.",
       ctaLabel: "Get Started",
       href: "/login",
     }
@@ -191,7 +191,7 @@ export function MyExperiencesContent() {
             transition={{ duration: 0.2 }}
           >
             <EmptyStateView
-              imageSrc="/images/my-experiences/empty-experiences.png"
+              imageSrc="/images/my-experiences/empty-experiences-photos.png"
               title={currentEmptyState.title}
               body={currentEmptyState.body}
               ctaLabel={currentEmptyState.ctaLabel}

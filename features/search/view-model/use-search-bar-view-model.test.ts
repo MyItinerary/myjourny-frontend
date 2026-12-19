@@ -149,6 +149,15 @@ describe("useSearchBarViewModel", () => {
     expect(result.current.activeTab).toBe("who");
   });
 
+  it("sets dates outright for the phone sheet, staying on the same tab", () => {
+    const { result } = renderHookWithProviders(() => useSearchBarViewModel({ initialActiveTab: "when" }));
+
+    act(() => result.current.onSetDates({ start: new Date(2030, 5, 15), end: new Date(2030, 5, 16) }));
+    expect(result.current.selectedWhen).toBe("15 Jun – 16 Jun");
+    expect(result.current.draftRange).toEqual({ start: new Date(2030, 5, 15), end: new Date(2030, 5, 16) });
+    expect(result.current.activeTab).toBe("when");
+  });
+
   it("starts a new range when the second tap is earlier, and drops unapplied dates on close", () => {
     const { result } = renderHookWithProviders(() => useSearchBarViewModel());
 
@@ -171,7 +180,7 @@ describe("useSearchBarViewModel", () => {
     expect(result.current.guests.adults).toBe(1);
     expect(result.current.guests.children).toBe(1);
     expect(result.current.totalGuests).toBe(2);
-    expect(result.current.whoText).toContain("2 guests");
+    expect(result.current.whoText).toBe("1 adult, 1 child");
 
     act(() => {
       result.current.decrementGuest("adults");
@@ -275,6 +284,30 @@ describe("useSearchBarViewModel", () => {
     act(() => result.current.onApplyDates());
     act(() => result.current.onNavigateToEvent(event as never));
     expect(mockPush).toHaveBeenCalledWith("/search?q=Lagos%20Jazz%20Night&date=2030-06-01");
+  });
+
+  it("takes the guests to the results, counting adults and children as seats", () => {
+    const { result } = renderHookWithProviders(() => useSearchBarViewModel());
+
+    act(() => result.current.onSelectDestination({ id: "lagos", city: "Lagos, Nigeria", description: "" }));
+    act(() => result.current.onPickDate(new Date(2030, 5, 1)));
+    act(() => result.current.onApplyDates());
+    act(() => result.current.incrementGuest("adults"));
+    act(() => result.current.incrementGuest("adults"));
+    act(() => result.current.incrementGuest("children"));
+    act(() => result.current.incrementGuest("infants"));
+    act(() => result.current.onSearch());
+
+    expect(mockPush).toHaveBeenCalledWith("/cities/lagos?date=2030-06-01&guests=3&children=true");
+  });
+
+  it("searches with only a where, leaving guests and dates out", () => {
+    const { result } = renderHookWithProviders(() => useSearchBarViewModel());
+
+    act(() => result.current.setWhereInput("jazz"));
+    act(() => result.current.onSearch());
+
+    expect(mockPush).toHaveBeenCalledWith("/search?q=jazz");
   });
 
   it("takes a picked range to the city's results", () => {
@@ -384,7 +417,7 @@ describe("useSearchBarViewModel", () => {
     act(() => {
       result.current.incrementGuest("infants");
     });
-    expect(result.current.whoText).toBe("4 guests, 1 infant");
+    expect(result.current.whoText).toBe("3 adults, 1 infant");
   });
 
   describe("remembering the searched area", () => {

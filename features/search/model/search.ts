@@ -1,3 +1,4 @@
+import { categoryArt, EVENT_ART } from "@/lib/category-art";
 import { toIsoDay } from "@/lib/dates";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
@@ -11,6 +12,7 @@ import type {
   DestinationSuggestion,
   EventSuggestion,
   ExperienceSuggestion,
+  GuestCounts,
   SearchExperiencesParams,
 } from "./search.types";
 
@@ -30,10 +32,28 @@ export function withDate(path: string, isoDay: string | null, isoUntil?: string 
   return isoUntil ? `${path}${joiner}date=${isoDay}&until=${isoUntil}` : `${path}${joiner}date=${isoDay}`;
 }
 
+/** A results page link, carrying the party size and whether children are coming, when given. */
+export function withGuests(path: string, guests: number, children: boolean): string {
+  const params = [guests > 0 && `guests=${guests}`, children && "children=true"].filter(Boolean);
+  if (params.length === 0) return path;
+  return `${path}${path.includes("?") ? "&" : "?"}${params.join("&")}`;
+}
+
 /** The `date` and `until` a results link carries for the dates in the bar; past dates are dropped. */
 export function linkDates({ start, end }: DateRange): { day: string | null; until: string | null } {
   const day = start && start >= startOfToday() ? toIsoDay(start) : null;
   return { day, until: day && end && toIsoDay(end) !== day ? toIsoDay(end) : null };
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** "1 adult, 2 children, 1 infant"; only the groups picked. */
+export function formatGuests(counts: { adults: number; children: number; infants: number }): string {
+  const parts = [];
+  if (counts.adults > 0) parts.push(plural(counts.adults, "adult", "adults"));
+  if (counts.children > 0) parts.push(plural(counts.children, "child", "children"));
+  if (counts.infants > 0) parts.push(plural(counts.infants, "infant", "infants"));
+  return parts.join(", ");
 }
 
 export const DEFAULT_DESTINATIONS: DestinationSuggestion[] = [
@@ -48,7 +68,7 @@ export const DEFAULT_DESTINATIONS: DestinationSuggestion[] = [
   { id: "owerri", city: "Owerri, Nigeria", description: "For lively nightlife and hospitality" },
 ];
 
-export const DEFAULT_ACTIVITIES: ActivitySuggestion[] = [
+const ACTIVITIES: Omit<ActivitySuggestion, "icon">[] = [
   { id: "local-food-drinks", label: "Local food & drinks", subtitle: "Street eats, cafés, and culinary tours" },
   { id: "street-food-markets", label: "Street food & markets", subtitle: "Local delicacies and bustling night markets" },
   { id: "cafes-coffee-culture", label: "Cafés & coffee culture", subtitle: "Artisan coffee, cozy spots, and pastry shops" },
@@ -67,6 +87,18 @@ export const DEFAULT_ACTIVITIES: ActivitySuggestion[] = [
   { id: "events-live-shows", label: "Events & live shows", subtitle: "Concerts, festivals, and live music" },
 ];
 
+/** The category illustration for each activity: the same art as the "Discover by categories" pills. */
+export const DEFAULT_ACTIVITIES: ActivitySuggestion[] = ACTIVITIES.map((act) => ({
+  ...act,
+  icon: categoryArt(act.id, act.label),
+}));
+
+/** Events show the nav's Events illustration. */
+export const EVENT_ICON = EVENT_ART;
+
+/** Experiences show the nav's Experiences illustration. */
+export const EXPERIENCE_ICON = "/icons/nav/experiences.png";
+
 // HARDCODED until the backend has an events search. Replace with a query hook returning the same shape.
 export const DEFAULT_EVENTS: EventSuggestion[] = [
   { id: "lagos-jazz-night", title: "Lagos Jazz Night", subtitle: "Lagos · Live music · from NGN 8,000" },
@@ -76,6 +108,13 @@ export const DEFAULT_EVENTS: EventSuggestion[] = [
   { id: "ibadan-highlife-evening", title: "Ibadan Highlife Evening", subtitle: "Ibadan · Live music · from NGN 4,000" },
   { id: "art-film-weekender", title: "Art & Film Weekender", subtitle: "Lagos · Arts & film · from NGN 3,500" },
 ];
+
+/** "3 guests", "3 guests, 1 infant"; empty for nobody. */
+export function formatGuestsText(counts: GuestCounts) {
+  const total = counts.adults + counts.children + counts.infants;
+  if (total <= 0) return "";
+  return `${total} guest${total > 1 ? "s" : ""}${counts.infants > 0 ? `, ${counts.infants} infant${counts.infants > 1 ? "s" : ""}` : ""}`;
+}
 
 export function formatExperienceSubtitle(
   exp: Pick<ExperienceSuggestion, "city" | "price_from" | "currency" | "headline">,

@@ -13,11 +13,11 @@ test("confirmed receipt renders paid badge, pricing, and order details", async (
   });
 
   await mockApi(page, {
-    "GET /bookings/b-receipt-1": (r) =>
+    "GET /bookings/ab12cd34-5678-4000-8000-000000000000": (r) =>
       r.fulfill({
         status: 200,
         json: {
-          id: "b-receipt-1",
+          id: "ab12cd34-5678-4000-8000-000000000000",
           order_number: "MJ-48213",
           user_id: "user-1",
           paystack_reference: "MJPAY-7F3A91C2",
@@ -31,11 +31,12 @@ test("confirmed receipt renders paid badge, pricing, and order details", async (
           requested_datetime: "2026-11-14T09:00:00",
           user_full_name: "Ireti George",
           receipt_url: "https://api.example.com/receipt.pdf",
+          check_in_token: "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhYjEyY2QzNCJ9.sig",
         },
       }),
   });
 
-  await page.goto("/receipts/b-receipt-1");
+  await page.goto("/receipts/ab12cd34-5678-4000-8000-000000000000");
 
   await expect(page.getByRole("heading", { name: "Receipt" })).toBeVisible();
   await expect(page.getByText("Paid", { exact: true })).toBeVisible();
@@ -44,6 +45,10 @@ test("confirmed receipt renders paid badge, pricing, and order details", async (
   await expect(page.getByText("MJPAY-7F3A91C2")).toBeVisible();
   await expect(page.getByText("Ireti George")).toBeVisible();
   await expect(page.getByRole("button", { name: /Download PDF/i })).toBeVisible();
+
+  const ticket = page.getByRole("region", { name: "Your ticket" });
+  await expect(ticket.getByRole("img", { name: "Ticket QR code for booking AB12CD34" })).toBeVisible();
+  await expect(ticket.getByText("AB12CD34", { exact: true })).toBeVisible();
 });
 
 test("shows sign-in prompt when unauthenticated (401)", async ({ page }) => {

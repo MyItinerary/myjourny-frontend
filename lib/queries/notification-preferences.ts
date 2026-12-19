@@ -36,12 +36,13 @@ export const LOCKED_NOTIFICATION_TYPES: ReadonlySet<NotificationType> = new Set(
 
 const KEY = ["notifications", "preferences"] as const;
 
-export function useNotificationPreferences() {
+/** `enabled`: leave it off until the preferences are on screen. */
+export function useNotificationPreferences(enabled = true) {
   const { user } = useSession();
   return useQuery({
     queryKey: KEY,
     queryFn: async () => (await apiClient.get<NotificationPreferences>("/notifications/preferences")).data,
-    enabled: !!user,
+    enabled: enabled && !!user,
   });
 }
 

@@ -17,6 +17,7 @@ import {
 } from "@/lib/queries/wishlists";
 import { formatUpdated } from "@/lib/wishlist-format";
 import { NameWishlistDialog, DeleteWishlistDialog } from "@/components/wishlists/wishlist-dialogs";
+import { EmptyStateView } from "@/features/empty-state";
 
 const FALLBACK_IMAGE = "/images/home/experiences/kayaking.jpg";
 const PAGE_SIZE = 8;
@@ -43,24 +44,27 @@ export function WishlistDetailContent({ id }: { id: string }) {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <HomeNav />
-
       <main className="flex-1">
-        {/* Hero */}
-        <section className="bg-gradient-to-b from-[rgba(244,242,238,0.87)] to-white">
+        {/* Hero: the nav sits inside its soft wash, as on Home, Experiences and Events. */}
+        <section className="relative z-20 bg-gradient-to-b from-[rgba(244,242,238,0.87)] to-white">
+          <HomeNav />
           <div className="mx-auto w-full max-w-[1352px] px-6 pb-6 pt-6 sm:px-10 sm:pt-10 lg:px-20">
-            <nav className="text-sm text-[#212121]" aria-label="Breadcrumb">
-              <Link href="/wishlists" className="text-[#F5032D] hover:underline">
+            {/* Same breadcrumb as the results pages (search, cities, categories). */}
+            <nav className="flex items-center gap-1.5 text-base font-medium" aria-label="Breadcrumb">
+              <Link href="/wishlists" className="text-brand hover:underline">
                 Wishlists
               </Link>
-              <span className="mx-2">/</span>
-              <span>{collectionName}</span>
+              <span aria-hidden className="font-normal text-foreground">
+                /
+              </span>
+              <span className="text-foreground">{collectionName}</span>
             </nav>
-            <h1 className="mt-3 font-heading text-[32px] font-extrabold leading-[1.2] text-[#2C0101] sm:text-[52px]">
+            {/* Title and subtitle styled like My experiences. */}
+            <h1 className="mt-4 font-heading text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl lg:mt-[18px]">
               {collectionName}
             </h1>
-            <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-base text-[#6F6B72] sm:text-2xl">
+            <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-base text-[#6F6B72]">
                 {isLoading ? (
                   "Loading experiences…"
                 ) : isError && experiences.length === 0 ? (
@@ -113,18 +117,14 @@ export function WishlistDetailContent({ id }: { id: string }) {
               </button>
             </div>
           ) : experiences.length === 0 ? (
-            <div className="flex flex-col items-center gap-4 px-4 py-20 text-center">
-              <h2 className="font-heading text-2xl font-bold text-[#130404]">This wishlist is empty</h2>
-              <p className="max-w-sm text-base text-[#6F6B72]">
-                Tap the heart on any experience to save it to {collectionName}.
-              </p>
-              <Link
-                href="/"
-                className="mt-2 inline-flex items-center justify-center rounded-full bg-[#F5032D] px-4 py-3 text-base font-medium text-white transition-colors hover:bg-[#d90227]"
-              >
-                Browse experiences
-              </Link>
-            </div>
+            // The same empty state as the wishlists page (Figma 2781:10573), with this wishlist's words.
+            <EmptyStateView
+              imageSrc="/images/wishlists/empty-wishlist-heart-box.png"
+              title="This wishlist is empty"
+              body={`Tap the heart on any experience to save it to ${collectionName}.`}
+              ctaLabel="Browse experiences"
+              href="/"
+            />
           ) : (
             <>
               <div className="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">

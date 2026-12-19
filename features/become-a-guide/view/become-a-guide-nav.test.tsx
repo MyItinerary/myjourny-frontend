@@ -1,14 +1,23 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { BecomeAGuideNav } from "./become-a-guide-nav";
 
 describe("BecomeAGuideNav", () => {
-  it("renders logo and back to experiences link", () => {
-    render(<BecomeAGuideNav />);
+  it("renders logo, back to experiences and the Get Started button", () => {
+    render(<BecomeAGuideNav onStartApplication={() => {}} />);
 
-    expect(screen.getByRole("link", { name: /MyJourny home/i })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: /Myjourny home/i })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: /Back to experiences/i })).toHaveAttribute("href", "/experiences");
-    expect(screen.getByRole("link", { name: /Profile/i })).toHaveAttribute("href", "/profile");
+    expect(screen.getByRole("button", { name: "Get Started" })).toBeInTheDocument();
+  });
+
+  it("starts the application when Get Started is clicked", () => {
+    const onStartApplication = vi.fn();
+    render(<BecomeAGuideNav onStartApplication={onStartApplication} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Get Started" }));
+
+    expect(onStartApplication).toHaveBeenCalledTimes(1);
   });
 });

@@ -129,7 +129,6 @@ export function signOutLocally(queryClient: QueryClient) {
   clearPreferences();
   queryClient.clear();
   if (typeof window !== "undefined") {
-    fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
     window.location.href = "/";
   }
 }

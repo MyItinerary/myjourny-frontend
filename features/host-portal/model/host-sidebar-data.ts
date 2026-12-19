@@ -1,21 +1,37 @@
 import { useSession } from "@/lib/auth/session-store";
 
-import type { HostSidebarData } from "./host-portal.types";
+import { useGuideDashboard } from "./guide-dashboard";
+import type { HostSidebarData, HostVerification } from "./host-portal.types";
+import { isSample } from "./listings-data";
+import { useGuideVerification } from "./profile-data";
+import type { GuideVerification } from "./profile.types";
 
-// The host-facing counts and verification state aren't served to a host token
-// yet (itin's portal API is admin-only today), so the rail shows what the
-// session knows: the name and photo. Counts stay at zero (no pills or dots)
-// and the status line stays out until verification can be read. Wire the
-// real values in here once that API exists.
-export function useHostSidebarData(): HostSidebarData {
+function hostVerificationOf(verification: GuideVerification | null | undefined): HostVerification | null {
+  if (!verification) return null;
+  if (verification.status === "approved") {
+    return verification.applicant_type === "business" ? "business" : "verified";
+  }
+  if (verification.status === "pending") return "review";
+  if (verification.status === "rejected") return "info";
+  return null;
+}
+
+export function useHostSidebarData(preview: string | null): HostSidebarData {
   const { user, hydrated } = useSession();
+  const live = hydrated && !isSample(preview);
+  const dashboard = useGuideDashboard(live);
+  const verification = useGuideVerification(live);
+
   return {
-    counts: { listings: 0, bookings: 0 },
+    counts: {
+      listings: dashboard.data?.counts.listings.total ?? 0,
+      bookings: dashboard.data?.counts.bookings.upcoming ?? 0,
+    },
     host: {
       name: user?.fullName?.trim() || user?.email || "Your account",
       photoUrl: user?.avatarUrl ?? null,
-      verification: null,
-      loading: !hydrated,
+      verification: hostVerificationOf(verification.data),
+      loading: !hydrated || (live && (dashboard.isPending || verification.isPending)),
     },
   };
 }

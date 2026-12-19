@@ -86,7 +86,7 @@ describe("ExperienceLocationView", () => {
     renderWithProviders(
       <ExperienceLocationView
         location={{ mode: "approximate", label: "Lagos, Nigeria", embedUrl: "https://www.google.com/maps/embed/v1/view?key=k&center=6.5,3.39" }}
-        landmark={{ text: "The blue gate opposite the jetty", photoUrl: "https://img.example/gate.jpg" }}
+        landmark={{ text: "The blue gate opposite the jetty", photoUrl: "https://img.example/gate.jpg", stops: [] }}
       />,
     );
     expect(screen.getByText("The blue gate opposite the jetty")).toBeInTheDocument();
@@ -94,10 +94,32 @@ describe("ExperienceLocationView", () => {
   });
 
   it("still shows the landmark when there's no map to show", () => {
-    renderWithProviders(<ExperienceLocationView location={null} landmark={{ text: "The blue gate", photoUrl: null }} />);
+    renderWithProviders(<ExperienceLocationView location={null} landmark={{ text: "The blue gate", photoUrl: null, stops: [] }} />);
     expect(screen.getByRole("heading", { name: "Where you'll be" })).toBeInTheDocument();
     expect(screen.getByText("The blue gate")).toBeInTheDocument();
     expect(screen.queryByText(/Exact meeting point shared after booking/)).not.toBeInTheDocument();
+  });
+
+  it("lists every place, in order, when the experience goes to more than one", () => {
+    renderWithProviders(
+      <ExperienceLocationView
+        location={null}
+        landmark={{ text: "Tafawa Balewa Square", photoUrl: null, stops: ["Tafawa Balewa Square", "Cathedral Church of Christ", "Jankara Market"] }}
+      />,
+    );
+    expect(screen.getByText("Meet at Tafawa Balewa Square")).toBeInTheDocument();
+    const places = screen.getByRole("list", { name: "Places on this experience" });
+    expect(Array.from(places.querySelectorAll("li")).map((li) => li.textContent)).toEqual([
+      "1Tafawa Balewa Square",
+      "2Cathedral Church of Christ",
+      "3Jankara Market",
+    ]);
+  });
+
+  it("lists no places for a single meeting point", () => {
+    renderWithProviders(<ExperienceLocationView location={null} landmark={{ text: "The blue gate", photoUrl: null, stops: [] }} />);
+    expect(screen.queryByRole("list", { name: "Places on this experience" })).not.toBeInTheDocument();
+    expect(screen.getByText("The blue gate")).toBeInTheDocument();
   });
 
   it("shows nothing with neither a location nor a landmark", () => {

@@ -11,17 +11,18 @@ import { cn } from "@/lib/utils";
 import { eventsEnabled } from "@/lib/feature-flags";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { useSession } from "@/lib/auth/session-store";
-import { useLogout, useMe } from "@/lib/queries/auth";
+import { isHostAccount, useLogout, useMe } from "@/lib/queries/auth";
 import { useUnreadNotificationsCount } from "@/lib/queries/notifications";
 import { NotificationsDropdown } from "@/components/notifications/notifications-dropdown";
+import { MobileMenuView, openMobileSearch, useMobileMenuViewModel } from "@/features/mobile-nav";
 import { SearchBarView, useSearchBarViewModel } from "@/features/search";
 
-// Illustrated nav/menu icons (Figma "image 16"): the 44px artwork is cropped
-// to a 32px window, so it's shifted by -6px inside an overflow-clip box.
-function NavArt({ src, className }: { src: string; className?: string }) {
+// Illustrated nav/menu icons. The art fills its frame and renders flat: 32px in the
+// nav and search pills (Figma 2779:5933, 2303:1016), 38px in the menu tiles (Figma 2360:34328).
+function NavArt({ src, size = 32, className }: { src: string; size?: 32 | 38; className?: string }) {
   return (
-    <span className={cn("relative block size-8 shrink-0 overflow-hidden", className)}>
-      <Image src={src} alt="" width={44} height={44} className="absolute -left-1.5 -top-1.5 size-11 max-w-none" />
+    <span className={cn("relative block shrink-0", size === 38 ? "size-[38px]" : "size-8", className)}>
+      <Image src={src} alt="" width={size} height={size} className="size-full object-cover" />
     </span>
   );
 }
@@ -63,7 +64,7 @@ function MenuRow({
             className="absolute left-1/2 top-1/2 h-[110px] w-14 max-w-none -translate-x-1/2 -translate-y-1/2"
           />
         )}
-        <NavArt src={icon} className="relative" />
+        <NavArt src={icon} size={38} className="relative" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-center gap-2">
@@ -92,22 +93,9 @@ function MenuRow({
   );
 }
 
-// Scrolled-state search pill (Figma 2303:1016): the artwork is cropped to a
-// 37×26 window inside a 32.667px box.
+// Scrolled-state search pill (Figma 2303:1016): the artwork fills its frame at a flat 32px.
 function CompactArt({ src }: { src: string }) {
-  return (
-    <span className="relative block size-[32.667px] shrink-0">
-      <span className="absolute left-[-2.17px] top-[3.33px] block h-[26px] w-[37px] overflow-hidden">
-        <Image
-          src={src}
-          alt=""
-          width={36}
-          height={36}
-          className="absolute left-[calc(50%+0.37px)] top-[-4.88px] size-[35.75px] max-w-none -translate-x-1/2"
-        />
-      </span>
-    </span>
-  );
+  return <NavArt src={src} />;
 }
 
 const COMPACT_SEARCH_TABS = [
@@ -126,18 +114,32 @@ export interface NavSearchSummary {
   who?: string;
 }
 
-export function HomeNav({ className, searchSummary }: { className?: string; searchSummary?: NavSearchSummary }) {
+export function HomeNav({
+  className,
+  searchSummary,
+  hideCompactSearch = false,
+}: {
+  className?: string;
+  searchSummary?: NavSearchSummary;
+  hideCompactSearch?: boolean;
+}) {
   const { user } = useSession();
-  // Guides get a way back to their dashboard where everyone else is invited to become one.
+  // Hosts get a way over to their dashboard where everyone else is invited to become one. Until a
+  // signed-in account has loaded neither shows, so a host never sees "Become a guide" flash up.
   const { data: me } = useMe();
   const guideLink =
-    me?.signup_type === "guide"
-      ? { href: "/host/dashboard", label: "Switch to host dashboard", sublabel: "Manage your listings and bookings" }
-      : { href: "/become-a-guide", label: "Become a guide", sublabel: "Make extra income from what you already love doing" };
+    user && !me
+      ? null
+      : me && isHostAccount(me)
+        ? { href: "/host/dashboard", label: "Switch to guide dashboard", sublabel: "Manage your listings and bookings" }
+        : { href: "/become-a-guide", label: "Become a guide", sublabel: "Make extra income from what you already love doing" };
   const router = useRouter();
   const pathname = usePathname();
   // "My experiences" lives in the account menu, not the pill bar, so its pages
   // (and bookings) light up no pill. /experiences and /events are the discovery pages.
+  // Home, Experiences and Events have their own search box in the hero, so the header's button only
+  // appears once that's scrolled past; everywhere else (Wishlists included) it's always there.
+  const heroHasSearch = pathname === "/" || pathname === "" || pathname === "/experiences" || pathname === "/events";
   const currentPathTab = pathname?.startsWith("/wishlists") || pathname === "/wishlist"
     ? "wishlist"
     : pathname === "/experiences" || pathname?.startsWith("/experiences/")
@@ -185,8 +187,12 @@ export function HomeNav({ className, searchSummary }: { className?: string; sear
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const unreadCount = useUnreadNotificationsCount();
   const [isScrolled, setIsScrolled] = useState(false);
-  // The compact search pill takes over the centre once scrolled, or always on a results page.
-  const compact = isScrolled || !!searchSummary;
+  // The compact search pill takes over the centre once scrolled (unless the hero
+  // search bar has a dropdown open), or always on a results page.
+  const compact = !hideCompactSearch && (isScrolled || !!searchSummary);
+  // The bell and profile buttons sit on sand once the header is glass: when scrolled, and always on a
+  // results page (Figma 2779:10531).
+  const sandButtons = isScrolled || !!searchSummary;
   const menuContainerRef = useRef<HTMLDivElement>(null);
   const notifContainerRef = useRef<HTMLDivElement>(null);
 
@@ -196,22 +202,20 @@ export function HomeNav({ className, searchSummary }: { className?: string; sear
 
   useEffect(() => {
     function handleScroll() {
-      // Navbar becomes fixed when scrolling starts
-      const scrolled = window.scrollY > 20;
-      setIsScrolled(scrolled);
-      if (!scrolled && !searchSummary) {
-        setIsSearchExpanded(false);
-        setActiveSearchTab(null);
-      }
+      // Navbar becomes fixed when scrolling starts; keep any open search bar
+      // expanded so scrolling up to inspect a dropdown doesn't close it.
+      setIsScrolled(window.scrollY > 20);
     }
     window.addEventListener("scroll", handleScroll, { passive: true });
     handleScroll();
     return () => window.removeEventListener("scroll", handleScroll);
-  }, [searchSummary]);
+  }, []);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
-      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
+      // The phone menu is portalled out of the container, so a tap inside it isn't an outside click.
+      const inMobileMenu = (e.target as Element).closest?.("[data-mobile-menu]");
+      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node) && !inMobileMenu) {
         setProfileMenuOpen(false);
       }
       if (notifContainerRef.current && !notifContainerRef.current.contains(e.target as Node)) {
@@ -266,8 +270,7 @@ export function HomeNav({ className, searchSummary }: { className?: string; sear
         <header
           className={cn(
             "fixed top-0 left-0 right-0 z-50 transition-all duration-300",
-            // Mobile (Figma 700:30178): the same 93% white glass at all times.
-            "max-lg:bg-[rgba(255,255,255,0.93)] max-lg:backdrop-blur-md",
+            // Every width: blends into the hero at the top, and turns to the 93% white glass once scrolled.
             isScrolled
               ? cn(
                   "bg-[rgba(255,255,255,0.93)] backdrop-blur-md",
@@ -292,10 +295,10 @@ export function HomeNav({ className, searchSummary }: { className?: string; sear
             }}
           >
             {/* Logo */}
-            <Link href="/" aria-label="MyJourny home" className="flex shrink-0 items-center">
+            <Link href="/" aria-label="Myjourny home" className="flex shrink-0 items-center">
               <Image
                 src="/logo/myjourny-logo.svg"
-                alt="MyJourny"
+                alt="Myjourny"
                 width={167}
                 height={29}
                 priority
@@ -306,7 +309,9 @@ export function HomeNav({ className, searchSummary }: { className?: string; sear
 
             {/* Desktop Center: Nav Pills <-> Compact Search Transformation */}
             <div className="absolute left-1/2 hidden -translate-x-1/2 items-center lg:flex">
-              <AnimatePresence mode="wait">
+              {/* Every page mounts its own nav, so no entrance animation on mount: the pills would
+                  fade in again after each click. Only the switch to and from the compact pill animates. */}
+              <AnimatePresence mode="wait" initial={false}>
                 {!compact ? (
                   <motion.nav
                     layout="position"
@@ -410,23 +415,30 @@ export function HomeNav({ className, searchSummary }: { className?: string; sear
 
             {/* Right Nav: Notifications + Profile Icon Trigger + Dropdown Menu */}
             <div className="relative flex items-center gap-[11px] shrink-0 lg:gap-3">
-              {/* Mobile: just a search button; the full bar opens only when it's tapped. */}
-              <button
-                type="button"
-                aria-label="Search"
-                aria-expanded={isSearchExpanded}
-                onClick={() => (isSearchExpanded ? handleCloseSearch() : handleOpenSearch("where"))}
-                className="flex size-12 shrink-0 items-center justify-center rounded-[12px] bg-[#F4F2EE] transition-colors hover:bg-[#eae8e3] cursor-pointer lg:hidden"
-              >
-                <Image src="/icons/nav/search-sm.svg" alt="" width={20} height={20} unoptimized />
-              </button>
+              {/* Mobile: just a search button; it opens the phone search sheet. */}
+              {(!heroHasSearch || isScrolled) && (
+                <button
+                  type="button"
+                  aria-label="Search"
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setProfileMenuOpen(false);
+                    openMobileSearch();
+                  }}
+                  className="flex size-12 shrink-0 items-center justify-center rounded-[12px] bg-[#F4F2EE] transition-colors hover:bg-[#eae8e3] cursor-pointer lg:hidden"
+                >
+                  <Image src="/icons/nav/search-sm.svg" alt="" width={20} height={20} unoptimized />
+                </button>
+              )}
 
-              <Link
-                href={guideLink.href}
-                className="hidden text-base font-medium text-foreground transition-colors hover:text-brand xl:inline-block mr-1"
-              >
-                {guideLink.label}
-              </Link>
+              {guideLink && (
+                <Link
+                  href={guideLink.href}
+                  className="hidden text-base font-medium text-foreground transition-colors hover:text-brand xl:inline-block mr-1"
+                >
+                  {guideLink.label}
+                </Link>
+              )}
 
               {user && (
                 <div ref={notifContainerRef} className="relative hidden lg:block">
@@ -441,7 +453,7 @@ export function HomeNav({ className, searchSummary }: { className?: string; sear
                     className={cn(
                       "relative flex shrink-0 items-center justify-center rounded-[12px] text-[#333134] transition-all cursor-pointer",
                       "size-11 lg:size-12",
-                      isScrolled
+                      sandButtons
                         ? "bg-[#F4F2EE] hover:bg-[#eae8e3]"
                         : "bg-[#FFF] hover:bg-white/90 shadow-[0_1px_4px_rgba(0,0,0,0.04)]",
                       notificationsOpen && "ring-2 ring-brand/20 bg-[#F4F2EE]"
@@ -487,14 +499,14 @@ export function HomeNav({ className, searchSummary }: { className?: string; sear
                   className={cn(
                     "flex shrink-0 items-center justify-center rounded-[12px] text-[#333134] transition-all cursor-pointer",
                     "size-12",
-                    isScrolled
+                    sandButtons
                       ? "bg-[#F4F2EE] hover:bg-[#eae8e3]"
                       : "bg-[#FFF] hover:bg-white/90 shadow-[0_1px_4px_rgba(0,0,0,0.04)]",
                     profileMenuOpen && "ring-2 ring-brand/20 bg-[#F4F2EE]"
                   )}
                   style={{
                     borderRadius: "12px",
-                    background: profileMenuOpen || isScrolled ? "#F4F2EE" : "#FFF",
+                    background: profileMenuOpen || sandButtons ? "#F4F2EE" : "#FFF",
                   }}
                 >
                   <UserAvatar user={user} />
@@ -508,40 +520,12 @@ export function HomeNav({ className, searchSummary }: { className?: string; sear
                       animate={{ opacity: 1, scale: 1, y: 0 }}
                       exit={{ opacity: 0, scale: 0.95, y: -6 }}
                       transition={{ duration: 0.18, ease: "easeOut" }}
-                      className="absolute right-0 top-[calc(100%+12px)] z-50 max-h-[calc(100dvh-96px)] w-[401px] max-w-[calc(100vw-32px)] overflow-y-auto rounded-[20px] bg-white p-5 shadow-[0_12px_44px_rgba(0,0,0,0.12)] border border-[#F0EFEB]"
+                      className="absolute right-0 top-[calc(100%+12px)] z-50 max-h-[calc(100dvh-96px)] w-[401px] max-w-[calc(100vw-32px)] overflow-y-auto rounded-[20px] bg-white p-5 shadow-[0_12px_44px_rgba(0,0,0,0.12)] border border-[#F0EFEB] max-lg:hidden"
                     >
-                      <div className="lg:hidden">
-                        <MenuRow
-                          href="/"
-                          onClick={() => setProfileMenuOpen(false)}
-                          icon="/icons/nav/home.png"
-                          label="Home"
-                        />
-                        <MenuRow
-                          href="/experiences"
-                          onClick={() => setProfileMenuOpen(false)}
-                          icon="/icons/nav/experiences.png"
-                          label="Experiences"
-                        />
-                        {eventsEnabled() && (
-                          <MenuRow
-                            href="/events"
-                            onClick={() => setProfileMenuOpen(false)}
-                            icon="/icons/nav/events.png"
-                            label="Events"
-                          />
-                        )}
-                        <MenuRow
-                          href={user ? "/wishlists" : "/login"}
-                          onClick={() => setProfileMenuOpen(false)}
-                          icon="/icons/nav/wishlist.png"
-                          label="Wishlists"
-                        />
-                      </div>
                       <MenuRow
                         href="/my-experiences"
                         onClick={() => setProfileMenuOpen(false)}
-                        icon="/icons/nav/experiences.png"
+                        icon="/icons/nav/my-experiences.png"
                         label="My experiences"
                       />
                       <MenuRow
@@ -557,23 +541,20 @@ export function HomeNav({ className, searchSummary }: { className?: string; sear
                         icon="/icons/nav/account-settings.png"
                         label="Account settings"
                       />
-                      <MenuRow
-                        href="#"
-                        onClick={() => setProfileMenuOpen(false)}
-                        icon="/icons/nav/help.png"
-                        label="Help center"
-                      />
 
-                      <div className="my-3 h-px w-full bg-[#EEEEEE]" />
-
-                      <MenuRow
-                        href={guideLink.href}
-                        onClick={() => setProfileMenuOpen(false)}
-                        icon="/icons/nav/become-guide.png"
-                        label={guideLink.label}
-                        sublabel={guideLink.sublabel}
-                        accent
-                      />
+                      {guideLink && (
+                        <>
+                          <div className="my-3 h-px w-full bg-[#EEEEEE]" />
+                          <MenuRow
+                            href={guideLink.href}
+                            onClick={() => setProfileMenuOpen(false)}
+                            icon="/icons/nav/become-guide.png"
+                            label={guideLink.label}
+                            sublabel={guideLink.sublabel}
+                            accent
+                          />
+                        </>
+                      )}
 
                       <div className="my-3 h-px w-full bg-[#EEEEEE]" />
 
@@ -593,6 +574,8 @@ export function HomeNav({ className, searchSummary }: { className?: string; sear
                     </motion.div>
                   )}
                 </AnimatePresence>
+                {/* Phones get the full-screen menu instead of the dropdown. */}
+                {profileMenuOpen && <MobileMenu onClose={() => setProfileMenuOpen(false)} />}
               </div>
             </div>
           </div>
@@ -625,6 +608,11 @@ export function HomeNav({ className, searchSummary }: { className?: string; sear
       </div>
     </>
   );
+}
+
+function MobileMenu({ onClose }: { onClose: () => void }) {
+  const vm = useMobileMenuViewModel({ onClose });
+  return <MobileMenuView {...vm} />;
 }
 
 function compactLabel(id: (typeof COMPACT_SEARCH_TABS)[number]["id"], fallback: string, summary?: NavSearchSummary) {

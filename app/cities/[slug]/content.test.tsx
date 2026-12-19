@@ -17,7 +17,11 @@ const cityQueryState = vi.hoisted(() => ({
 }));
 
 const searchParams = vi.hoisted(() => ({ current: new URLSearchParams() }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => searchParams.current }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => searchParams.current,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/cities/lagos",
+}));
 
 vi.mock("@/components/home/home-nav", () => ({ HomeNav: () => <nav data-testid="home-nav" /> }));
 vi.mock("@/features/footer", () => ({ Footer: () => <footer data-testid="footer" /> }));
@@ -88,6 +92,13 @@ describe("CityContent", () => {
     searchParams.current = new URLSearchParams("date=2030-06-01");
     renderWithProviders(<CityContent cityName="Abuja" />);
     expect(cityQueryState.lastFilters).toMatchObject({ city: "Abuja", date: "2030-06-01" });
+    searchParams.current = new URLSearchParams();
+  });
+
+  it("asks for listings that fit the guests from the search bar", () => {
+    searchParams.current = new URLSearchParams("date=2030-06-01&guests=3&children=true");
+    renderWithProviders(<CityContent cityName="Abuja" />);
+    expect(cityQueryState.lastFilters).toMatchObject({ city: "Abuja", date: "2030-06-01", guests: 3, children: true });
     searchParams.current = new URLSearchParams();
   });
 

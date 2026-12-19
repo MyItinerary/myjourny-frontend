@@ -28,14 +28,11 @@ export function UserAvatar({ user, className }: { user: AvatarUser | null; class
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
   if (!user) {
+    // Figma 2779:10524: a 38px illustration centred on the 48px button's own background.
     return (
-      <Image
-        src="/icons/nav/profile-button.png"
-        alt=""
-        width={48}
-        height={48}
-        className={cn("size-full rounded-[12px] object-cover", className)}
-      />
+      <span className={cn("flex size-full items-center justify-center", className)}>
+        <Image src="/icons/nav/profile-button.png" alt="" width={38} height={38} className="size-[79.17%] object-cover" />
+      </span>
     );
   }
 

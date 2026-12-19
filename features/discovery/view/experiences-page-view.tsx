@@ -16,6 +16,7 @@ export function ExperiencesPageView({
   pickedForYou,
   nearYouInLagos,
   categories,
+  categoriesVisible,
   cities,
 }: ExperiencesPageViewModel) {
   return (
@@ -23,7 +24,7 @@ export function ExperiencesPageView({
       <DiscoveryHeroView
         hero={hero}
         title="Experiences worth showing up for"
-        subtitle="Tours, tastings, workshops, and hidden spots, hosted by locals."
+        subtitle="Tours, tastings, workshops, and hidden spots, guided by locals."
         titleWidth={644}
       />
 
@@ -71,7 +72,7 @@ export function ExperiencesPageView({
       )}
 
       <Reveal>
-        <CategoryPillsView categories={categories} hrefBase="/categories" />
+        <CategoryPillsView categories={categories} hrefBase="/categories" visibleCount={categoriesVisible} />
       </Reveal>
 
       {cities.show && (

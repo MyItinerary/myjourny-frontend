@@ -15,7 +15,7 @@ export function EventCategoryView({ label }: EventCategoryViewModel) {
         <DetailBreadcrumbs items={[{ label: "Home page", href: "/" }, { label: "Events" }, { label }]} />
         <h1 className="mt-4 font-heading text-2xl font-extrabold text-foreground lg:text-[32px]">{label} events</h1>
         <EmptyStateView
-          imageSrc="/images/my-experiences/empty-experiences.png"
+          imageSrc="/images/my-experiences/empty-experiences-photos.png"
           title={`No ${label.toLowerCase()} events yet`}
           body="New events in this category will show up here as soon as they are listed."
           ctaLabel="Back to home"

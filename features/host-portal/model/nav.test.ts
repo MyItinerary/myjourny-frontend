@@ -3,12 +3,14 @@ import { describe, expect, it } from "vitest";
 import { activeNavKey, countLabel, HOST_NAV_ITEMS } from "./nav";
 
 describe("HOST_NAV_ITEMS", () => {
-  it("lists the seven destinations in order", () => {
+  it("lists the nine destinations in order", () => {
     expect(HOST_NAV_ITEMS.map((i) => i.label)).toEqual([
       "Home",
-      "Listings",
+      "Experiences",
       "Calendar",
       "Bookings",
+      "Messages",
+      "Reviews",
       "Earnings",
       "Profile",
       "Help",
@@ -24,7 +26,7 @@ describe("activeNavKey", () => {
     expect(activeNavKey("/host/dashboard/earnings")).toBe("earnings");
   });
 
-  it("keeps Listings active while the builder is open", () => {
+  it("keeps Experiences active while the builder is open", () => {
     expect(activeNavKey("/host/dashboard/listings")).toBe("listings");
     expect(activeNavKey("/host/dashboard/listings/new")).toBe("listings");
     expect(activeNavKey("/host/dashboard/listings/abc/edit")).toBe("listings");

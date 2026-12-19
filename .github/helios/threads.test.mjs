@@ -18,7 +18,7 @@ const {
   formatThreadForReply,
   sameLogin,
 } = threads;
-const BOT = "myjourny-review[bot]";
+const BOT = "mj-scout[bot]";
 
 const node = (over = {}) => ({
   id: "T1",
@@ -32,13 +32,13 @@ const node = (over = {}) => ({
       {
         databaseId: 1,
         body: "🔴 **Blocker: Wrong value**\n\nUse 2.",
-        author: { login: "myjourny-review" },
+        author: { login: "mj-scout" },
       },
       { databaseId: 2, body: "Fixed in abc", author: { login: "dev" } },
       {
         databaseId: 3,
         body: "Confirmed, thanks!",
-        author: { login: "myjourny-review" },
+        author: { login: "mj-scout" },
       },
     ],
   },
@@ -54,7 +54,7 @@ test("parseFinding reads severity and title from the bot's comment format", () =
 });
 
 test("sameLogin ignores the REST-only [bot] suffix", () => {
-  assert.ok(sameLogin("myjourny-review", BOT));
+  assert.ok(sameLogin("mj-scout", BOT));
   assert.ok(!sameLogin("someone", BOT));
 });
 
@@ -82,7 +82,7 @@ test("toBotThreads keeps only threads the bot started, with replies", () => {
             {
               databaseId: 8,
               body: "no format",
-              author: { login: "myjourny-review" },
+              author: { login: "mj-scout" },
             },
           ],
         },
@@ -105,7 +105,7 @@ test("toBotThreads keeps only threads the bot started, with replies", () => {
     title: "Wrong value",
     replies: [
       { author: "dev", fromBot: false, body: "Fixed in abc" },
-      { author: "myjourny-review", fromBot: true, body: "Confirmed, thanks!" },
+      { author: "mj-scout", fromBot: true, body: "Confirmed, thanks!" },
     ],
   });
   assert.equal(out[1].line, 9); // falls back to originalLine

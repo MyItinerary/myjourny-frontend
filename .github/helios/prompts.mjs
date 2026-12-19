@@ -1,4 +1,4 @@
-// MyJourny Review (internally "helios"): builds the Claude prompts from the
+// MJ Scout (internally "helios"): builds the Claude prompts from the
 // trusted prompt files plus PR / thread context.
 import fs from "node:fs";
 import path from "node:path";

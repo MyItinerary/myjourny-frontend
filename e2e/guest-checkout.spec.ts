@@ -138,6 +138,21 @@ test("after paying, the booking page says you're going", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "You’re going!" })).toBeVisible();
   await expect(page.locator("a", { hasText: "View booking" })).toHaveAttribute("href", "/bookings/b-1");
   await expect(page.getByText("Lagos Food Walk").first()).toBeVisible();
+  // The confirmed booking's check illustration sits above the heading, and has loaded.
+  const check = page.locator('img[src*="booking-confirmed.png"]');
+  await expect(check).toBeVisible();
+  await expect.poll(() => check.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+});
+
+test("back from paying but not signed in here, the booking page still says you're going", async ({ page }) => {
+  await mockApi(page, {});
+
+  await page.goto("/bookings/b-1/success");
+
+  await expect(page.getByRole("heading", { name: "You’re going!" })).toBeVisible();
+  await expect(page.getByText("Thanks — we're confirming your payment")).toHaveCount(0);
+  await expect(page.locator("a", { hasText: "View booking" })).toHaveAttribute("href", "/bookings/b-1");
+  await expect(page.locator("a", { hasText: "Back to home" })).toHaveAttribute("href", "/");
 });
 
 test("a declined card offers to try the payment again instead of waiting", async ({ page }) => {
@@ -271,7 +286,8 @@ test("a guest whose email already has an account logs in, then pays", async ({ p
 
   // Logged in, the page behind the sheet is now the last step: nothing is booked until Confirm and pay.
   await expect(page.getByText("Welcome back!")).toHaveCount(0);
-  await expect(page.getByText("Payment secured by Paystack")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirm and pay" })).toBeVisible();
+  await expect(page.getByText(/Payment secured by/)).toHaveCount(0);
   expect(bookingBody).toBeNull();
   await page.getByRole("button", { name: "Confirm and pay" }).click();
 
@@ -374,6 +390,6 @@ test("an account made with Google is offered Google, not a password", async ({ p
   await page.getByLabel("Phone number").fill("7016377711");
   await page.getByRole("button", { name: "Login and continue to book" }).click();
 
-  await expect(page.getByText("juliet@example.com signs in with Google")).toBeVisible();
+  await expect(page.getByText("This email usually signs in with Google.")).toBeVisible();
   await expect(page.getByPlaceholder("Enter password")).toHaveCount(0);
 });

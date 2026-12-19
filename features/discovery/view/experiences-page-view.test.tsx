@@ -31,6 +31,7 @@ function viewModel(overrides: Partial<ExperiencesPageViewModel> = {}): Experienc
     pickedForYou: rail(true),
     nearYouInLagos: rail(true),
     categories: [],
+    categoriesVisible: 7,
     cities: { cities: [], show: true },
     ...overrides,
   };
@@ -41,7 +42,7 @@ describe("ExperiencesPageView", () => {
     renderWithProviders(<ExperiencesPageView {...viewModel()} />);
 
     expect(screen.getByLabelText("Experiences worth showing up for")).toBeInTheDocument();
-    expect(screen.getByText("Tours, tastings, workshops, and hidden spots, hosted by locals.")).toBeInTheDocument();
+    expect(screen.getByText("Tours, tastings, workshops, and hidden spots, guided by locals.")).toBeInTheDocument();
     const labels = screen.getAllByRole("region").map((section) => section.getAttribute("aria-label"));
     expect(labels).toEqual([
       "Pick up where you left off",

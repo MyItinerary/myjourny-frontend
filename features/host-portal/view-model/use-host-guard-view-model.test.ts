@@ -47,7 +47,7 @@ describe("useHostGuardViewModel", () => {
     expect(render()).toEqual({ ready: true, banner: null });
   });
 
-  it("lets a guide in review look around, and says so", () => {
+  it("lets a guide in review look around, and says they're in review", () => {
     state.access = "pending";
     const vm = render();
     expect(vm.ready).toBe(true);

@@ -13,8 +13,23 @@ describe("HomeWhyBookView", () => {
 
     expect(screen.getByRole("heading", { name: "Why book with us?" })).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
-    for (const title of ["Curated, not just listed", "Verified hosts", "Made for you"]) {
+    for (const title of ["Curated, not just listed", "Verified guides", "Made for you"]) {
       expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
+    }
+  });
+
+  it("shows each reason's illustration unframed at 95px", () => {
+    const { container } = renderWithProviders(<HomeWhyBookView />);
+
+    const art = [...container.querySelectorAll("li img")];
+    expect(art.map((img) => decodeURIComponent(img.getAttribute("src") ?? ""))).toEqual([
+      expect.stringContaining("/images/home/why-book-with-us/curated.png"),
+      expect.stringContaining("/images/home/why-book-with-us/verified-hosts.png"),
+      expect.stringContaining("/images/home/why-book-with-us/made-for-you.png"),
+    ]);
+    for (const img of art) {
+      expect(img).toHaveClass("size-[95px]", "object-contain");
+      expect(img.parentElement!.className).not.toMatch(/border|rounded/);
     }
   });
 

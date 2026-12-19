@@ -35,6 +35,6 @@ export const experienceDetails: ExperienceDetailsViewModel = {
   description: { paragraphs: ["Paddle out as the sun comes up."], long: true, expanded: false, onToggle: () => {} },
   rating: "4.0",
   location: { mode: "label", label: "Tarkwa Bay, Lagos" },
-  landmark: { text: "Meet at the yellow gate", photoUrl: null },
+  landmark: { text: "Meet at the yellow gate", photoUrl: null, stops: [] },
   isBooked: false,
 };

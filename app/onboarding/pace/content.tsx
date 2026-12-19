@@ -1,11 +1,5 @@
 "use client";
 
-import {
-  CompassIcon,
-  ScalesIcon,
-  UmbrellaIcon,
-  ZapFastIcon,
-} from "@/components/icons/onboarding-icons";
 import { PillQuestionScreen, type PillOption } from "@/components/onboarding/pill-question-screen";
 import { useCategories, type Category } from "@/lib/queries/categories";
 import { getPreferences, setPreference } from "@/lib/onboarding/preferences-store";
@@ -14,11 +8,11 @@ import { getPreferences, setPreference } from "@/lib/onboarding/preferences-stor
 // exactly as pixel-verified; only the id (now a real backend slug, not an
 // arbitrary local one) changed. "Exploratory" is a newer category
 // (itin#41) sitting between balanced and high.
-const ENERGY_METADATA: Record<string, { icon: typeof UmbrellaIcon; label: string; description: string }> = {
-  chill: { icon: UmbrellaIcon, label: "Relaxed", description: "Slow starts, easy plans" },
-  balanced: { icon: ScalesIcon, label: "Balanced mix", description: "A mix of downtime and doing things" },
-  exploratory: { icon: CompassIcon, label: "Exploratory", description: "Discovering new spots as you go" },
-  high: { icon: ZapFastIcon, label: "Packed and energetic", description: "High energy, back-to-back plans" },
+const ENERGY_METADATA: Record<string, { label: string; description: string }> = {
+  chill: { label: "Relaxed", description: "Slow starts, easy plans" },
+  balanced: { label: "Balanced mix", description: "A mix of downtime and doing things" },
+  exploratory: { label: "Exploratory", description: "Discovering new spots as you go" },
+  high: { label: "Packed and energetic", description: "High energy, back-to-back plans" },
 };
 
 const ENERGY_FALLBACK: Category[] = [
@@ -38,7 +32,7 @@ export function PaceContent() {
       // A category itin adds later that this screen doesn't know how to
       // decorate (icon/copy) yet — skip it rather than render undecorated.
       if (!meta) return null;
-      return { id: category.slug, icon: meta.icon, label: meta.label, description: meta.description };
+      return { id: category.slug, icon: `/images/onboarding/pace/${category.slug}.png`, label: meta.label, description: meta.description };
     })
     .filter((option): option is PillOption => option !== null);
 
@@ -46,10 +40,13 @@ export function PaceContent() {
     <PillQuestionScreen
       heading="What kind of pace do you enjoy when exploring?"
       subtitle="This helps us match experiences to your vibe."
+      illustration="/images/onboarding/pace.png"
+      // Figma 2068:25083: 474px at 32px (14.8em), so it breaks as "…do you / enjoy when exploring?"
+      // at whatever size the heading scales to.
+      headingClassName="lg:max-w-[14.8em]"
       options={options}
       maxSelected={1}
       continueHref="/onboarding/interests"
-      backHref="/onboarding/get-to-know-you"
       onContinue={(selected) => setPreference("energyLevel", selected[0])}
       getInitialSelected={() => {
         const value = getPreferences().energyLevel;

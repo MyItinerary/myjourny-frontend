@@ -11,10 +11,13 @@ import {
   GENRE_CATEGORY_SLUGS,
   isTypeShown,
   ROW_CATEGORIES,
+  SHOW_SUBCATEGORIES_WITHOUT_QUIZ,
   SUBCATEGORIES,
   TIME_OF_DAY_OPTIONS,
   type CatalogCategory,
+  type CatalogSubcategory,
 } from "./filter-catalog";
+import { FALLBACK_TAXONOMY, focusCategory, type Taxonomy } from "./category-taxonomy";
 import type {
   DateRange,
   DurationBand,
@@ -129,10 +132,10 @@ function dropTypeSpecific(filters: ResultsFilters, type: ListingType): ResultsFi
  * Subcategories are filters of their own, but only experiences have them; Genre needs Music or Parties.
  * While events are hidden, the Events type is dropped too, since there's no chip to remove it with.
  */
-function normalize(input: ResultsFilters): ResultsFilters {
+function normalize(input: ResultsFilters, known?: ReadonlySet<string>): ResultsFilters {
   const filters = isTypeShown("events") ? input : withoutEvents(input);
-  const subcategories =
-    activeType(filters) === "events" ? [] : filters.subcategories.filter((slug) => subcategoryBySlug.has(slug));
+  const isKnown = (slug: string) => (known ? known.has(slug) : subcategoryBySlug.has(slug));
+  const subcategories = activeType(filters) === "events" ? [] : filters.subcategories.filter(isKnown);
   const withSubs = { ...filters, subcategories };
   return isGenreVisible(withSubs) ? withSubs : { ...withSubs, groups: omit(withSubs.groups, ["genre"]) };
 }
@@ -146,7 +149,11 @@ function withoutEvents(filters: ResultsFilters): ResultsFilters {
  * Chooses or clears a type. Choosing one limits categories to its own and adds its filters;
  * whatever no longer applies is removed, and `cleared` says how many filters that was.
  */
-export function toggleType(filters: ResultsFilters, type: ListingType): { filters: ResultsFilters; cleared: number } {
+export function toggleType(
+  filters: ResultsFilters,
+  type: ListingType,
+  known?: ReadonlySet<string>,
+): { filters: ResultsFilters; cleared: number } {
   const types = filters.types.includes(type) ? filters.types.filter((t) => t !== type) : [...filters.types, type];
   const next = activeType({ ...filters, types });
   let result: ResultsFilters = { ...filters, types };
@@ -164,13 +171,38 @@ export function toggleType(filters: ResultsFilters, type: ListingType): { filter
     cleared += dropped;
     result = { ...result, categories: result.categories.filter(keep) };
   }
-  const normalized = normalize(result);
+  const normalized = normalize(result, known);
   cleared += result.subcategories.length - normalized.subcategories.length;
   return { filters: normalized, cleared };
 }
 
-export function normalizeFilters(filters: ResultsFilters): ResultsFilters {
-  return normalize(filters);
+/**
+ * `known` is every subcategory slug there is (from the taxonomy); without it, the catalogue's.
+ */
+export function normalizeFilters(filters: ResultsFilters, known?: ReadonlySet<string>): ResultsFilters {
+  return normalize(filters, known);
+}
+
+/**
+ * Swaps the picked category for another. Price, area, time of day and dates carry over. What belongs to the
+ * old category (its subcategories) or to the other type is cleared, and `cleared` says how many filters that was.
+ */
+export function changeCategory(
+  filters: ResultsFilters,
+  slug: string,
+  known?: ReadonlySet<string>,
+): { filters: ResultsFilters; cleared: number } {
+  const kind = categoryBySlug.get(slug)?.kind ?? "experiences";
+  const other: ListingType = kind === "experiences" ? "events" : "experiences";
+  const cleared =
+    filters.subcategories.length +
+    typeSpecificCount(filters, other) +
+    filters.categories.filter((s) => s !== slug && categoryBySlug.get(s)?.kind === other).length;
+  const next = dropTypeSpecific(
+    { ...filters, types: filters.types.filter((t) => t === kind), categories: [slug], subcategories: [] },
+    other,
+  );
+  return { filters: normalize(next, known), cleared };
 }
 
 /** Badge on "Filters": every filter that's on, categories and subcategories included. */
@@ -215,7 +247,12 @@ function languagesLabel(filters: ResultsFilters): string | null {
  * on their own (events have none, so they keep their categories); otherwise it is the categories.
  * (The taste-quiz prompt lives in the panel only.) Derived, so removing a chip puts it back in its slot.
  */
-export function buildRowChips(filters: ResultsFilters, { tookQuiz }: { tookQuiz: boolean }): RowChip[] {
+export function buildRowChips(
+  filters: ResultsFilters,
+  { tookQuiz, taxonomy }: { tookQuiz: boolean; taxonomy?: Taxonomy },
+): RowChip[] {
+  const focus = focusCategory(filters.categories);
+  if (focus) return buildFocusRow(filters, focus, (taxonomy ?? FALLBACK_TAXONOMY)[focus.slug] ?? [], tookQuiz);
   const type = activeType(filters);
   const subcategoriesAsFilters = tookQuiz && type !== "events";
 
@@ -281,6 +318,56 @@ export function buildRowChips(filters: ResultsFilters, { tookQuiz }: { tookQuiz:
   ];
 }
 
+/** Whether this guest can pick subcategories: after the taste quiz, unless the setting shows them to everyone. */
+export function subcategoriesUnlocked(tookQuiz: boolean): boolean {
+  return tookQuiz || SHOW_SUBCATEGORIES_WITHOUT_QUIZ;
+}
+
+/**
+ * The row once an experience category is picked: that category (with an X), its subcategories (picked ones
+ * first, newest first), then Dates, Time of day and Price. No other categories. Before the taste quiz the
+ * subcategories stay out of the row (the panel says how to unlock them), apart from any already picked.
+ */
+function buildFocusRow(
+  filters: ResultsFilters,
+  focus: CatalogCategory,
+  subcategories: CatalogSubcategory[],
+  tookQuiz: boolean,
+): RowChip[] {
+  const subChip = (sub: CatalogSubcategory, selected: boolean): RowChip => ({
+    kind: "subcategory",
+    key: `sub-${sub.slug}`,
+    slug: sub.slug,
+    label: sub.label,
+    selected,
+  });
+  const picked = filters.subcategories.flatMap((slug) => {
+    const sub = subcategories.find((s) => s.slug === slug);
+    return sub ? [subChip(sub, true)] : [];
+  });
+  const rest = subcategoriesUnlocked(tookQuiz)
+    ? subcategories.filter((s) => !filters.subcategories.includes(s.slug)).map((s) => subChip(s, false))
+    : [];
+
+  const dateLabel = hasDateRange(filters.dateRange) ? formatDateRange(filters.dateRange) : null;
+  const timeLabel = TIME_OF_DAY_OPTIONS.find((o) => o.value === filters.timeOfDay)?.label ?? null;
+  const priceLabel = filters.free ? "Free" : hasPrice(filters.price) ? formatPriceRange(filters.price) : null;
+
+  return [
+    { kind: "category", key: `cat-${focus.slug}`, slug: focus.slug, label: focus.label, selected: true },
+    ...picked,
+    ...rest,
+    { kind: "dropdown", key: "dd-dates", id: "dates", label: dateLabel ?? "Dates", active: dateLabel !== null },
+    { kind: "dropdown", key: "dd-time", id: "timeOfDay", label: timeLabel ?? "Time of day", active: timeLabel !== null },
+    { kind: "dropdown", key: "dd-price", id: "price", label: priceLabel ?? "Price", active: priceLabel !== null },
+  ];
+}
+
+/** "Local food & drinks in Lagos": the heading once an experience category is picked. */
+export function buildFocusHeading(categoryLabel: string, city = "Lagos"): string {
+  return `${categoryLabel} in ${city}`;
+}
+
 /** "Lagos" -> "Things to do in Lagos"; any other search is shown as typed. */
 export function buildResultsHeading(subject: { kind: "city" | "category" | "query"; label: string }): string {
   switch (subject.kind) {
@@ -338,6 +425,7 @@ export function toExperienceFilters(filters: ResultsFilters): ExperienceFilters 
   const duration = durationBand(filters.duration);
   return {
     date: singleDay(filters.dateRange),
+    guests: filters.groupSize > 1 ? filters.groupSize : undefined,
     // The listing takes one interest slug: the newest subcategory, else the newest category.
     interest: filters.subcategories[0] ?? filters.categories[0],
     price_min: filters.free ? undefined : (filters.price.min ?? undefined),
@@ -353,6 +441,8 @@ export function useResultsListing(params: {
   /** The category the page is about; a category chosen in the row takes over from it. */
   interest?: string;
   search?: string;
+  /** Children are coming: adults-only listings drop out. */
+  children?: boolean;
   filters: ResultsFilters;
   pageSize: number;
 }) {
@@ -360,6 +450,7 @@ export function useResultsListing(params: {
   return useInfiniteFilteredExperiences({
     city: params.city,
     search: params.search,
+    children: params.children || undefined,
     pageSize: params.pageSize,
     ...mapped,
     interest: mapped.interest ?? params.interest,

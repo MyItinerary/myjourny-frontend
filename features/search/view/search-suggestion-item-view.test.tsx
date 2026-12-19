@@ -32,6 +32,51 @@ describe("SearchSuggestionList", () => {
     onSelectEvent: vi.fn(),
   };
 
+  it("shows an activity's category illustration, the compass when it has none, and the Events illustration for events", () => {
+    const { container } = renderWithProviders(
+      <SearchSuggestionList
+        {...defaultProps}
+        activities={[
+          { id: "hiking-trails", label: "Hiking & trails", subtitle: "Walks", icon: "/images/discovery/categories/hiking-trails.png" },
+          { id: "food", label: "Local food", subtitle: "Eats" },
+        ]}
+      />,
+    );
+
+    const hiking = screen.getByRole("button", { name: /Hiking & trails/ }).querySelector("img")!;
+    expect(hiking.getAttribute("src")).toContain(encodeURIComponent("/images/discovery/categories/hiking-trails.png"));
+    expect(screen.getByRole("button", { name: /Local food/ }).querySelector("svg")).toBeInTheDocument();
+
+    const event = screen.getByRole("button", { name: /Lagos Jazz Night/ }).querySelector("img")!;
+    expect(event.getAttribute("src")).toContain(encodeURIComponent("/icons/nav/events.png"));
+    expect(container.querySelector(".lucide-ticket")).not.toBeInTheDocument();
+  });
+
+  it("shows destinations with the pin illustration and experiences with the Experiences illustration", () => {
+    renderWithProviders(<SearchSuggestionList {...defaultProps} />);
+    const art = (name: RegExp) => decodeURIComponent(screen.getByRole("button", { name }).querySelector("img")?.getAttribute("src") ?? "");
+
+    expect(art(/Lagos, Nigeria/)).toContain("/icons/search/destination-pin.png");
+    expect(art(/Nike Art Gallery Deep Dive/)).toContain("/icons/nav/experiences.png");
+  });
+
+  it("styles destinations, activities, experiences and events alike: label, 42px tile, 32px art, title and subtitle", () => {
+    renderWithProviders(<SearchSuggestionList {...defaultProps} />);
+
+    for (const label of ["Suggested Destinations", "Activities & Experiences", "Experiences", "Events"]) {
+      expect(screen.getByText(label)).toHaveClass("text-[11px]", "font-bold", "uppercase");
+    }
+    for (const name of [/Lagos, Nigeria/, /Local food/, /Nike Art Gallery Deep Dive/, /Lagos Jazz Night/]) {
+      const row = screen.getByRole("button", { name });
+      const tile = row.firstElementChild!;
+      expect(tile).toHaveClass("size-[42px]");
+      expect(row.querySelector("img, svg")).toHaveClass(row.querySelector("img") ? "size-8" : "size-5");
+      const [title, subtitle] = row.lastElementChild!.children;
+      expect(title).toHaveClass("text-sm", "font-semibold");
+      expect(subtitle).toHaveClass("text-xs");
+    }
+  });
+
   it("renders destinations and triggers callback on click", async () => {
     const onSelectDestination = vi.fn();
     const { user } = renderWithProviders(
@@ -58,8 +103,8 @@ describe("SearchSuggestionList", () => {
     const onSelectEvent = vi.fn();
     const { user } = renderWithProviders(<SearchSuggestionList {...defaultProps} onSelectEvent={onSelectEvent} />);
 
-    const headings = screen.getAllByText(/^(Destinations|Activities & Experiences|Experiences|Events)$/).map((h) => h.textContent);
-    expect(headings).toEqual(["Destinations", "Activities & Experiences", "Experiences", "Events"]);
+    const headings = screen.getAllByText(/^(Suggested Destinations|Activities & Experiences|Experiences|Events)$/).map((h) => h.textContent);
+    expect(headings).toEqual(["Suggested Destinations", "Activities & Experiences", "Experiences", "Events"]);
     expect(screen.getByText("Lagos · Live music · from NGN 8,000")).toBeInTheDocument();
     await user.click(screen.getByText("Lagos Jazz Night"));
     expect(onSelectEvent).toHaveBeenCalledWith(defaultProps.events[0]);

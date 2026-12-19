@@ -15,9 +15,7 @@ import { useTasteQuizAudience, useTasteQuizCtaViewModel } from "@/features/taste
 
 import {
   DUMMY_EARLY_BIRD,
-  DUMMY_LOCAL_FOOD_AND_DRINKS,
   DUMMY_POPULAR_EVENTS,
-  DUMMY_UNFORGETTABLE_TRAVEL,
 } from "../model/home-dummy-rails";
 import { useHomeHeroViewModel, type HomeHeroViewModel } from "./use-home-hero-view-model";
 import { useTasteQuizPopupViewModel, type TasteQuizPopupViewModel } from "./use-taste-quiz-popup-view-model";
@@ -98,11 +96,12 @@ export function useHomeViewModel(): HomeViewModel {
     // See more goes to /events, which is a 404 while events are off.
     tonightAndThisWeekend: rail(eventsEnabled() ? DUMMY_POPULAR_EVENTS : [], false),
     pickedForYou,
-    localFoodAndDrinks: rail(DUMMY_LOCAL_FOOD_AND_DRINKS, false),
+    // Placeholder cards with no real data behind them; hidden until the API has the listing (see home-dummy-rails.ts).
+    localFoodAndDrinks: rail([], false),
     // Sample events, hidden while events are off.
     earlyBird: rail(eventsEnabled() ? DUMMY_EARLY_BIRD : [], false),
     newOnMyJourny: rail((newestQuery.data?.items ?? []).map(experienceListItemToCardProps), newestQuery.isPending),
-    unforgettableTravel: rail(DUMMY_UNFORGETTABLE_TRAVEL, false),
+    unforgettableTravel: rail([], false),
     tasteQuizPopup: useTasteQuizPopupViewModel(useTasteQuizCtaViewModel()),
     cities: useDiscoverCitiesViewModel(),
   };

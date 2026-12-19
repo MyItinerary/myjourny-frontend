@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -57,21 +58,33 @@ function StatusGlyph({ kind }: { kind: HostStatus["glyph"] }) {
 }
 
 // Figma / handoff "Sidebar Nav": the host portal's left rail. 240px, or 72px
-// collapsed, with the seven destinations and the host card pinned to the bottom.
-export function HostSidebarView({ open, onToggle, items, host }: HostSidebarViewModel) {
+// collapsed, with the eight destinations, and the way back to travelling above
+// the host card pinned to the bottom.
+export function HostSidebarView({
+  open,
+  onToggle,
+  onLogout,
+  loggingOut,
+  items,
+  host,
+  notifications,
+}: HostSidebarViewModel & {
+  /** The notifications bell, drawn just under the nav links. */
+  notifications?: ReactNode;
+}) {
   const dotOnAvatar = !open && host.status?.dotOnAvatar ? TONE[host.status.tone].dot : null;
 
   return (
     <aside
       className={cn(
-        "sticky top-0 flex h-dvh shrink-0 flex-col bg-[#FAF9F7] px-[14px] pt-[22px] pb-[14px] shadow-[inset_-1px_0_0_#E7E7E7] transition-[width] duration-200 ease-[cubic-bezier(.4,0,.2,1)]",
+        "sticky top-0 z-30 flex h-dvh shrink-0 flex-col bg-[#FAF9F7] px-[14px] pt-[22px] pb-[14px] shadow-[inset_-1px_0_0_#E7E7E7] transition-[width] duration-200 ease-[cubic-bezier(.4,0,.2,1)]",
         open ? "w-[240px]" : "w-[72px]",
       )}
     >
       <div className="flex min-h-6 items-center gap-2 px-1.5 pb-[22px]">
         {open && (
           <>
-            <Image src="/images/host-portal/mark-red.svg" alt="Myjourny" width={22} height={22} className="size-[22px] shrink-0" />
+            <Image src="/images/host-portal/mark-red.svg" alt="Myjourny" width={32} height={32} className="size-8 shrink-0" />
             <span className="font-heading text-base font-extrabold tracking-[-0.2px] text-[#333134]">myjourny</span>
           </>
         )}
@@ -103,7 +116,7 @@ export function HostSidebarView({ open, onToggle, items, host }: HostSidebarView
         </button>
       </div>
 
-      <nav aria-label="Host portal" className="flex flex-col gap-0.5">
+      <nav aria-label="Guide portal" className="flex flex-col gap-0.5">
         {items.map((item) => (
           <Link
             key={item.key}
@@ -151,9 +164,57 @@ export function HostSidebarView({ open, onToggle, items, host }: HostSidebarView
         ))}
       </nav>
 
+      {notifications}
+
+      <Link
+        href="/"
+        aria-label={open ? undefined : "Switch to guest"}
+        title={open ? undefined : "Switch to guest"}
+        className={cn(
+          "mt-auto",
+          "mb-2 flex h-[38px] items-center gap-2.5 rounded-full text-[13.5px] font-medium text-[#333134] transition-colors duration-[120ms] hover:bg-[#F4F2EE] active:bg-[#EEECE7]",
+          FOCUS_RING,
+          open ? "w-full justify-start px-2.5" : "w-[44px] justify-center self-center px-0",
+        )}
+      >
+        <svg
+          aria-hidden
+          width={20}
+          height={20}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.9}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="shrink-0 text-[#6F6B72]"
+        >
+          <path d="M7 7h11l-3-3M17 17H6l3 3" />
+        </svg>
+        {open && <span className="whitespace-nowrap">Switch to guest</span>}
+      </Link>
+
+      <button
+        type="button"
+        onClick={onLogout}
+        disabled={loggingOut}
+        aria-label={open ? undefined : "Log out"}
+        title={open ? undefined : "Log out"}
+        className={cn(
+          "mb-2 flex h-[38px] cursor-pointer items-center gap-2.5 rounded-full text-[13.5px] text-[#6F6B72] transition-colors duration-[120ms] hover:bg-[#F4F2EE] active:bg-[#EEECE7] disabled:cursor-default disabled:opacity-60",
+          FOCUS_RING,
+          open ? "w-full justify-start px-2.5" : "w-[44px] justify-center self-center px-0",
+        )}
+      >
+        <svg aria-hidden width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+          <path d="M10 4H6.5A1.5 1.5 0 0 0 5 5.5v13A1.5 1.5 0 0 0 6.5 20H10M15 8l4 4-4 4M19 12H9.5" />
+        </svg>
+        {open && <span className="whitespace-nowrap">{loggingOut ? "Logging out…" : "Log out"}</span>}
+      </button>
+
       <div
         className={cn(
-          "mt-auto flex items-center gap-2.5 rounded-[14px] bg-white shadow-[inset_0_0_0_1px_#E7E7E7]",
+          "flex items-center gap-2.5 rounded-[14px] bg-white shadow-[inset_0_0_0_1px_#E7E7E7]",
           open ? "justify-start px-2.5 py-3" : "justify-center p-2",
         )}
       >

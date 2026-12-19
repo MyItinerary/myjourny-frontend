@@ -35,7 +35,7 @@ export function BecomeAGuideView({
 }: BecomeAGuideViewModel) {
   return (
     <div className="flex min-h-screen flex-col bg-white">
-      <BecomeAGuideNav />
+      <BecomeAGuideNav onStartApplication={onStartApplication} />
 
       <main className="flex-1">
         <HeroSection

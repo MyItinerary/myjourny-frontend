@@ -51,6 +51,8 @@ export type ExperienceDetailsFields = {
   // Public, unlike the booking's meeting instructions.
   meeting_landmark?: string | null;
   meeting_photo_url?: string | null;
+  /** Every place the experience goes, main meeting point first (itin#156). */
+  locations?: { name: string; latitude?: number | null; longitude?: number | null; city?: string | null; area?: string | null }[] | null;
   highlights?: string[] | null;
   what_to_bring_items?: string[] | null;
   not_suitable_for?: string[] | null;
@@ -71,8 +73,9 @@ export type ListKind = "highlights" | "bring" | "wear" | "not_suitable" | "know"
 /** A titled list on the page, e.g. "What to bring". */
 export type ListSection = { kind: ListKind; title: string; items: string[] };
 
-/** The public meeting landmark and its photo. */
-export type MeetingLandmark = { text: string; photoUrl: string | null };
+/** The public meeting landmark and its photo, and every place the experience goes when there
+ * is more than one (main meeting point first). */
+export type MeetingLandmark = { text: string; photoUrl: string | null; stops: string[] };
 
 /** Where to meet, from a confirmed booking (itin's BookingMeetingPoint). */
 export type MeetingPoint = {
