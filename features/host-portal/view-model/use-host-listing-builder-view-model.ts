@@ -522,7 +522,7 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
    * place picked says which city and area the experience is in. */
   const addPlace = (place: PlaceResult) =>
     update((d) => {
-      if (d.locations.length >= MAX_LOCATIONS || d.locations.some((l) => l.name === placeName(place.name))) return d;
+      if (d.locations.length >= MAX_LOCATIONS || d.locations.some((l) => samePlace(l, place))) return d;
       const first = d.locations.length === 0;
       return {
         ...d,
