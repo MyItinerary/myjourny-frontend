@@ -7,7 +7,15 @@ import { builderHandlers, CLOUDINARY, FREEDOM_PARK } from "@/test/msw/host-build
 import { server } from "@/test/msw/server";
 import { renderHookWithProviders } from "@/test/utils/render";
 
-import { fetchListingForEdit, searchPlaces, uploadPhoto, useInterestTree, usePlaceSearch, useSaveListing } from "./listing-builder-api";
+import {
+  fetchListingForEdit,
+  fetchPlacePin,
+  searchPlaces,
+  uploadPhoto,
+  useInterestTree,
+  usePlaceSearch,
+  useSaveListing,
+} from "./listing-builder-api";
 import { blankDraft } from "./listing-draft";
 import { blankAddon, blankDiscount, blankPricing, blankTicket, pricingFromApi } from "./listing-pricing";
 import type { ApiPricing, DraftPricing } from "./listing-pricing.types";
@@ -18,53 +26,48 @@ beforeEach(() => server.use(...builderHandlers()));
 const payload = toExperiencePayload({ ...blankDraft(), title: "Lagoon kayak" }, [], "2026-11-10");
 
 describe("place search", () => {
-  it("finds places in Nigeria with their map pins", async () => {
+  it("asks itin (Google) for places in the listing's city, in one search session", async () => {
     let asked = "";
     server.use(
-      http.get("https://nominatim.openstreetmap.org/search", ({ request }) => {
+      http.get(apiUrl("/geo/places/autocomplete"), ({ request }) => {
         asked = request.url;
-        return HttpResponse.json([{ display_name: "Freedom Park, Old Broad Street, Lagos Island, Lagos", lat: "6.45", lon: "3.39" }]);
+        return HttpResponse.json([{ place_id: "p1", name: "Freedom Park", area: "Old Broad Street, Lagos" }, { place_id: "p2", name: "Tafawa Balewa Square", area: null }]);
       }),
     );
-    expect(await searchPlaces("freedom", "Lagos")).toEqual([{ name: "Freedom Park", area: "Old Broad Street, Lagos Island", lat: 6.45, lng: 3.39 }]);
-    expect(new URL(asked).searchParams.get("q")).toBe("freedom, Lagos");
-    expect(new URL(asked).searchParams.get("countrycodes")).toBe("ng");
+    expect(await searchPlaces("freedom", "Lagos", "s1")).toEqual([
+      { placeId: "p1", name: "Freedom Park", area: "Old Broad Street, Lagos" },
+      { placeId: "p2", name: "Tafawa Balewa Square", area: "" },
+    ]);
+    const params = new URL(asked).searchParams;
+    expect([params.get("q"), params.get("city"), params.get("session")]).toEqual(["freedom", "Lagos", "s1"]);
   });
 
-  it("searches the country given, and everywhere when it isn't one we list", async () => {
-    const asked: string[] = [];
+  it("looks up a picked place's pin in the same session", async () => {
+    let session = "";
     server.use(
-      http.get("https://nominatim.openstreetmap.org/search", ({ request }) => {
-        asked.push(request.url);
-        return HttpResponse.json([]);
+      http.get(apiUrl("/geo/places/:id"), ({ request }) => {
+        session = new URL(request.url).searchParams.get("session") ?? "";
+        return HttpResponse.json({ place_id: "p1", latitude: 6.45, longitude: 3.39 });
       }),
     );
-    await searchPlaces("accra mall", "", "gh");
-    await searchPlaces("kampala", "", "");
-    expect(new URL(asked[0]).searchParams.get("countrycodes")).toBe("gh");
-    expect(new URL(asked[1]).searchParams.has("countrycodes")).toBe(false);
+    expect(await fetchPlacePin("p1", "s1")).toEqual({ lat: 6.45, lng: 3.39 });
+    expect(session).toBe("s1");
   });
 
-  it("searches all of Nigeria when no city is given, and reads the city and neighbourhood a place is in", async () => {
-    let asked = "";
+  it("reads the city and neighbourhood Google puts a picked place in, when it says", async () => {
     server.use(
-      http.get("https://nominatim.openstreetmap.org/search", ({ request }) => {
-        asked = request.url;
-        return HttpResponse.json([
-          { name: "Jabi Lake", display_name: "Jabi Lake, Jabi, Abuja", lat: "9.07", lon: "7.42", address: { city: "Abuja", suburb: "Jabi" } },
-        ]);
-      }),
+      http.get(apiUrl("/geo/places/:id"), () =>
+        HttpResponse.json({ place_id: "p2", latitude: 9.07, longitude: 7.42, city: "Abuja", district: "Jabi" }),
+      ),
     );
-    expect(await searchPlaces("jabi lake", "")).toEqual([{ name: "Jabi Lake", area: "Jabi, Abuja", lat: 9.07, lng: 7.42, city: "Abuja", district: "Jabi" }]);
-    expect(new URL(asked).searchParams.get("q")).toBe("jabi lake");
-    expect(new URL(asked).searchParams.get("addressdetails")).toBe("1");
+    expect(await fetchPlacePin("p2", "s1")).toEqual({ lat: 9.07, lng: 7.42, city: "Abuja", district: "Jabi" });
   });
 
   it("waits for three letters", async () => {
-    const short = renderHookWithProviders(() => usePlaceSearch("fr", "Lagos"));
+    const short = renderHookWithProviders(() => usePlaceSearch("fr", "Lagos", "s"));
     expect(short.result.current.fetchStatus).toBe("idle");
-    const { result } = renderHookWithProviders(() => usePlaceSearch("freedom", "Lagos"));
-    await waitFor(() => expect(result.current.data?.[0]).toMatchObject({ name: FREEDOM_PARK.name, lat: FREEDOM_PARK.lat }));
+    const { result } = renderHookWithProviders(() => usePlaceSearch("freedom", "Lagos", "s"));
+    await waitFor(() => expect(result.current.data?.[0]).toMatchObject({ name: FREEDOM_PARK.name, placeId: FREEDOM_PARK.placeId }));
   });
 });
 

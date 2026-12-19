@@ -31,8 +31,8 @@ const place = (over: Partial<Place> = {}): Place => ({
 describe("LocationPicker", () => {
   it("lists search results with a checkbox each, marking the ones already picked", async () => {
     const onToggle = vi.fn();
-    const result = { name: "Freedom Park", area: "Lagos Island", lat: 6.45, lng: 3.39, picked: true };
-    render(<LocationPicker place={place({ query: "free", open: true, results: [result, { ...result, name: "Freedom Square", picked: false }], onToggle })} />);
+    const result = { placeId: "p1", name: "Freedom Park", area: "Lagos Island", picked: true };
+    render(<LocationPicker place={place({ query: "free", open: true, results: [result, { ...result, placeId: "p2", name: "Freedom Square", picked: false }], onToggle })} />);
 
     const list = screen.getByRole("listbox", { name: "Search results" });
     expect(within(list).getByRole("option", { name: /Freedom Park/ })).toHaveAttribute("aria-selected", "true");
@@ -44,7 +44,7 @@ describe("LocationPicker", () => {
 
   it("closes the results when focus leaves the search, not when it moves into the list", () => {
     const onClose = vi.fn();
-    const result = { name: "Freedom Park", area: "", lat: 1, lng: 1, picked: false };
+    const result = { placeId: "p1", name: "Freedom Park", area: "", picked: false };
     render(<LocationPicker place={place({ query: "free", open: true, results: [result], onClose })} />);
     const input = screen.getByLabelText("Locations");
     const option = screen.getByRole("option", { name: /Freedom Park/ });
