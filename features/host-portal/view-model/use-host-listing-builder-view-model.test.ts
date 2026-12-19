@@ -548,8 +548,9 @@ describe("the location search", () => {
     expect(result.current.place.results[0].picked).toBe(false);
 
     act(() => result.current.place.onToggle(result.current.place.results[0]));
-    expect(result.current.draft.locations).toEqual([{ name: "Freedom Park", lat: FREEDOM_PARK.lat, lng: FREEDOM_PARK.lng }]);
     expect(result.current.place).toMatchObject({ query: "", open: false });
+    // The pin follows from Google.
+    await waitFor(() => expect(result.current.draft.locations).toEqual([{ name: "Freedom Park", lat: FREEDOM_PARK.lat, lng: FREEDOM_PARK.lng }]));
 
     // Searching again shows it as picked, and picking it again takes it off.
     act(() => result.current.place.onQuery("freedom"));
@@ -618,13 +619,38 @@ describe("the location search", () => {
     expect(result.current.place.suggestions.map((s) => s.name)).toContain("Lekki Phase 1");
   });
 
-  it("takes the city and area from a search result, keeping them when the map doesn't say", () => {
+  it("takes the city and area from the pin Google gives a search result, keeping them when it doesn't say", async () => {
+    const pinFor = (city?: string, district?: string) =>
+      server.use(
+        http.get(apiUrl(`/geo/places/${FREEDOM_PARK.placeId}`), () =>
+          HttpResponse.json({ place_id: FREEDOM_PARK.placeId, latitude: 9, longitude: 7, city: city ?? null, district: district ?? null }),
+        ),
+      );
+    const pickFreedomPark = async () => {
+      act(() => result.current.place.onQuery("freedom"));
+      await waitFor(() => expect(result.current.place.results).toHaveLength(1));
+      act(() => result.current.place.onToggle(result.current.place.results[0]));
+    };
     const { result } = render();
-    act(() => result.current.place.onToggle({ name: "Somewhere", area: "", lat: 9, lng: 7 }));
+    pinFor();
+    await pickFreedomPark();
+    await waitFor(() => expect(result.current.draft.locations).toHaveLength(1));
     expect(result.current.draft).toMatchObject({ city: "Lagos", area: "" });
     act(() => result.current.place.selected[0].onRemove());
-    act(() => result.current.place.onToggle({ name: "Jabi Lake", area: "Jabi, Abuja", lat: 9.07, lng: 7.42, city: "Abuja", district: "Jabi" }));
+    pinFor("Abuja", "Jabi");
+    await pickFreedomPark();
+    await waitFor(() => expect(result.current.draft.locations).toHaveLength(1));
     expect(result.current.draft).toMatchObject({ city: "Abuja", area: "Jabi" });
+  });
+
+  it("says so when a picked place can't be pinned, and adds nothing", async () => {
+    server.use(http.get(apiUrl(`/geo/places/${FREEDOM_PARK.placeId}`), () => new HttpResponse(null, { status: 503 })));
+    const { result } = render();
+    act(() => result.current.place.onQuery("freedom"));
+    await waitFor(() => expect(result.current.place.results).toHaveLength(1));
+    act(() => result.current.place.onToggle(result.current.place.results[0]));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn't put that place on the map. Pick it again."));
+    expect(result.current.draft.locations).toEqual([]);
   });
 
   it("adds the host's own words when nothing matches, with no pin, and says none is on the map", async () => {

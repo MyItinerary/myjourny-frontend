@@ -8,7 +8,14 @@ import { apiErrorMessage } from "@/lib/api-error";
 import { dateKey, longDate, parseKey } from "../model/calendar";
 import { useListingDraft, useSampleDraft } from "../model/draft-store";
 import { useHostAccess } from "../model/host-access";
-import { fetchListingForEdit, uploadPhoto, useInterestTree, usePlaceSearch, useSaveListing } from "../model/listing-builder-api";
+import {
+  fetchListingForEdit,
+  fetchPlacePin,
+  uploadPhoto,
+  useInterestTree,
+  usePlaceSearch,
+  useSaveListing,
+} from "../model/listing-builder-api";
 import {
   ACCESS_OPTIONS,
   AGE_POLICIES,
@@ -49,7 +56,6 @@ import {
   capWords,
   DESC_MAX_WORDS,
   COUNTRIES,
-  countryCode,
   HOOK_MAX_CHARS,
   HOOK_MAX_WORDS,
   wordCountLine,
@@ -68,6 +74,7 @@ import type {
   ListingDraft,
   ListKey,
   PlaceResult,
+  PlaceSuggestion,
   PriceBreakdown,
   RefundPolicy,
   ToggleKey,
@@ -221,7 +228,7 @@ export type HostListingBuilderViewModel = {
     /** The search's dropdown is showing: results, or the offer to use what was typed. */
     open: boolean;
     /** Places matching what's typed, each marked when it's already picked. */
-    results: (PlaceResult & { picked: boolean })[];
+    results: (PlaceSuggestion & { picked: boolean })[];
     /** Searched, and nothing matched. */
     noMatch: boolean;
     /** The locations picked, numbered as guests see them: the main meeting point first, then the
@@ -241,8 +248,9 @@ export type HostListingBuilderViewModel = {
     onQuery: (query: string) => void;
     onOpen: () => void;
     onClose: () => void;
-    /** Picks a search result, or unpicks it when it's already picked. The search then clears and closes. */
-    onToggle: (place: PlaceResult) => void;
+    /** Picks a search result, or unpicks it when it's already picked. The search then clears and closes,
+     * and the place joins the list once Google has said where it is. */
+    onToggle: (place: PlaceSuggestion) => void;
     /** Adds what was typed, with no pin. */
     onUseTyped: () => void;
   };
@@ -282,6 +290,10 @@ const BOOKING_STEP = 10;
 /** The same place: same name and the same pin. */
 const samePlace = (a: { name: string; lat: number | null; lng: number | null }, b: { name: string; lat: number; lng: number }) =>
   a.name === b.name.slice(0, 120) && a.lat === b.lat && a.lng === b.lng;
+const PIN_FAILED = "Couldn't put that place on the map. Pick it again.";
+const newPlaceSession = () => crypto.randomUUID();
+/** The suggestion's name as it's kept on the listing. */
+const placeName = (name: string) => name.slice(0, 120);
 const CATEGORY_STEP = 2;
 const CATEGORY_TIP_DELAY_MS = 2 * 60 * 1000;
 export type PricingEditor = {
@@ -483,8 +495,10 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
 
   const typing = query.trim().length > 0;
   const searchFor = useDebounced(typing ? query : "", 400);
-  // Anywhere in the chosen country: the city comes from the place picked, not the other way round.
-  const search = usePlaceSearch(searchFor, "", countryCode(draft.country));
+  // One Google search session per pick: the typing and the pick are billed together.
+  const [placeSession, setPlaceSession] = useState(newPlaceSession);
+  // Anywhere: the city comes from the place picked, not the other way round.
+  const search = usePlaceSearch(searchFor, "", placeSession);
   const results = typing && searchFor === query ? (search.data ?? []) : [];
   const searched = typing && searchFor === query && (search.isSuccess || search.isError || query.trim().length < 3);
 
@@ -504,19 +518,41 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
     };
   };
 
-  /** Picks a place, or unpicks it when it's already picked. The first place picked says which
-   * city and area the experience is in. */
-  const togglePlace = (place: PlaceResult) =>
+  /** Adds a place with its pin, unless it's already there or the listing is full. The first
+   * place picked says which city and area the experience is in. */
+  const addPlace = (place: PlaceResult) =>
     update((d) => {
-      if (d.locations.some((l) => samePlace(l, place))) return { ...d, locations: d.locations.filter((l) => !samePlace(l, place)) };
-      if (d.locations.length >= MAX_LOCATIONS) return d;
+      if (d.locations.length >= MAX_LOCATIONS || d.locations.some((l) => samePlace(l, place))) return d;
       const first = d.locations.length === 0;
       return {
         ...d,
-        locations: [...d.locations, { name: place.name.slice(0, 120), lat: place.lat, lng: place.lng }],
+        locations: [...d.locations, { name: placeName(place.name), lat: place.lat, lng: place.lng }],
         ...(first ? { city: place.city ?? d.city, area: place.district ?? d.area } : {}),
       };
     });
+
+  /** Picks a popular place, or unpicks it when it's already picked. */
+  const togglePlace = (place: PlaceResult) => {
+    if (draft.locations.some((l) => samePlace(l, place))) update((d) => ({ ...d, locations: d.locations.filter((l) => !samePlace(l, place)) }));
+    else addPlace(place);
+  };
+
+  /** Picks a search result, or unpicks it when it's already picked. The name is in the list at once
+   * from the search; the pin, and the city it's in, follow once Google says where the place is. */
+  const toggleSuggestion = (suggestion: PlaceSuggestion) => {
+    const name = placeName(suggestion.name);
+    if (draft.locations.some((l) => l.name === name)) {
+      update((d) => ({ ...d, locations: d.locations.filter((l) => l.name !== name) }));
+      return;
+    }
+    if (draft.locations.length >= MAX_LOCATIONS) return;
+    // The session that did the typing goes on the pick; the next search starts a new one.
+    const session = placeSession;
+    setPlaceSession(newPlaceSession());
+    fetchPlacePin(suggestion.placeId, session)
+      .then((pin) => addPlace({ name: suggestion.name, area: suggestion.area, ...pin }))
+      .catch(() => toast.error(PIN_FAILED));
+  };
 
   // Photos go to Cloudinary as soon as they're picked; the draft keeps their
   // links, in the order they were picked.
@@ -757,7 +793,7 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
       countries: COUNTRIES.some((c) => c.name === draft.country) ? COUNTRIES.map((c) => c.name) : [...COUNTRIES.map((c) => c.name), draft.country],
       onCountry: (country) => update((d) => ({ ...d, country })),
       open: placeOpen && typing && searched,
-      results: results.map((r) => ({ ...r, picked: draft.locations.some((l) => samePlace(l, r)) })),
+      results: results.map((r) => ({ ...r, picked: draft.locations.some((l) => l.name === placeName(r.name)) })),
       noMatch: searched && results.length === 0,
       selected: mainFirstOrder(draft.locations).map((i, n) => {
         const l = draft.locations[i];
@@ -787,7 +823,7 @@ export function useHostListingBuilderViewModel(): HostListingBuilderViewModel {
       onOpen: () => setPlaceOpen(true),
       onClose: () => setPlaceOpen(false),
       onToggle: (place) => {
-        togglePlace(place);
+        toggleSuggestion(place);
         setQuery("");
         setPlaceOpen(false);
       },

@@ -105,7 +105,13 @@ export type BuilderStep = {
 
 export type ChecklistItem = { step: BuilderStepNumber; label: string; ok: boolean };
 
-/** A place search result, with its map pin. */
+/** A place search suggestion; its map pin is looked up once it's picked. */
+export type PlaceSuggestion = { placeId: string; name: string; area: string };
+
+/** Where a picked place is, and the city and neighbourhood Google puts it in, when it knows. */
+export type PlacePin = { lat: number; lng: number; city?: string; district?: string };
+
+/** A place with its map pin: a popular place, or a suggestion once it's picked. */
 export type PlaceResult = {
   name: string;
   /** The line under the name in the list: street and neighbourhood. */

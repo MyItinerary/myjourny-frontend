@@ -4,7 +4,7 @@ import { apiClient } from "@/lib/api-client";
 import { type Category, useInterestCategories } from "@/lib/queries/categories";
 
 import type { GuideExperience } from "./guide-listings.types";
-import type { PlaceResult } from "./listing-draft.types";
+import type { PlacePin, PlaceSuggestion } from "./listing-draft.types";
 import type { ExperiencePayload } from "./listing-payload";
 import { planPricingChanges, toNewPricing } from "./listing-pricing";
 import type { ApiPricing, DraftPricing } from "./listing-pricing.types";
@@ -16,43 +16,38 @@ export function useInterestTree(): { tree: Category[]; ready: boolean } {
   return { tree: data ?? [], ready: isFetched };
 }
 
-type NominatimAddress = { city?: string; town?: string; village?: string; state?: string; suburb?: string; neighbourhood?: string; city_district?: string };
-type NominatimResult = { name?: string; display_name: string; lat: string; lon: string; address?: NominatimAddress };
+type ApiPlaceSuggestion = { place_id: string; name: string; area: string | null };
+type ApiPlaceLocation = { place_id: string; latitude: number; longitude: number; city: string | null; district: string | null };
 
-/** Places matching what the guide typed, each with its map pin. OpenStreetMap's
- * Nominatim, as helm uses: no key, and light enough for a guide typing. */
-export async function searchPlaces(query: string, city: string, country = "ng"): Promise<PlaceResult[]> {
-  const url = new URL("https://nominatim.openstreetmap.org/search");
-  url.searchParams.set("format", "jsonv2");
-  url.searchParams.set("limit", "5");
-  if (country) url.searchParams.set("countrycodes", country);
-  url.searchParams.set("addressdetails", "1");
-  url.searchParams.set("q", city ? `${query}, ${city}` : query);
-  const response = await fetch(url.toString(), { headers: { Accept: "application/json" } });
-  if (!response.ok) throw new Error("Place search failed");
-  const results = (await response.json()) as NominatimResult[];
-  return results.map((r) => {
-    const [first, ...rest] = r.display_name.split(", ");
-    const a = r.address ?? {};
-    const city = a.city ?? a.town ?? a.village ?? a.state;
-    const district = a.suburb ?? a.neighbourhood ?? a.city_district;
-    return {
-      name: r.name || first,
-      area: rest.slice(0, 2).join(", "),
-      lat: Number(r.lat),
-      lng: Number(r.lon),
-      ...(city ? { city } : {}),
-      ...(district ? { district } : {}),
-    };
+/** Places matching what the guide typed, from Google through itin. The same
+ * `session` goes on the pick, so Google bills the typing and the pick as
+ * one search. */
+export async function searchPlaces(query: string, city: string, session: string): Promise<PlaceSuggestion[]> {
+  const { data } = await apiClient.get<ApiPlaceSuggestion[]>("/geo/places/autocomplete", {
+    params: { q: query, city: city || undefined, session },
   });
+  return data.map((p) => ({ placeId: p.place_id, name: p.name, area: p.area ?? "" }));
+}
+
+/** The map pin of a picked place, with its city and neighbourhood when Google knows them. */
+export async function fetchPlacePin(placeId: string, session: string): Promise<PlacePin> {
+  const { data } = await apiClient.get<ApiPlaceLocation>(`/geo/places/${encodeURIComponent(placeId)}`, {
+    params: { session },
+  });
+  return {
+    lat: data.latitude,
+    lng: data.longitude,
+    ...(data.city ? { city: data.city } : {}),
+    ...(data.district ? { district: data.district } : {}),
+  };
 }
 
 /** Search once the guide has typed three letters; `query` is already debounced. */
-export function usePlaceSearch(query: string, city: string, country = "ng") {
+export function usePlaceSearch(query: string, city: string, session: string) {
   const q = query.trim();
   return useQuery({
-    queryKey: ["places", q, city, country],
-    queryFn: () => searchPlaces(q, city, country),
+    queryKey: ["places", q, city],
+    queryFn: () => searchPlaces(q, city, session),
     enabled: q.length >= 3,
     staleTime: 10 * 60_000,
   });

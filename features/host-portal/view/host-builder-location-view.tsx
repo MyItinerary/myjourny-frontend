@@ -49,7 +49,7 @@ export function LocationPicker({ place }: { place: HostListingBuilderViewModel["
           >
             {place.results.map((r) => (
               <button
-                key={`${r.name},${r.lat},${r.lng}`}
+                key={r.placeId}
                 type="button"
                 role="option"
                 aria-selected={r.picked}

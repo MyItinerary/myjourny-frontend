@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+import { stagingHeaders } from "./lib/staging-headers";
+
 const nextConfig: NextConfig = {
   images: {
     // Real experience cover images come from itin (guide-uploaded, no
@@ -8,6 +10,8 @@ const nextConfig: NextConfig = {
     // set of first-party asset hosts.
     remotePatterns: [{ protocol: "https", hostname: "**" }],
   },
+  // Staging only: keep it out of search results. No-op in production.
+  headers: async () => stagingHeaders(process.env.NEXT_PUBLIC_APP_ENV),
 };
 
 export default nextConfig;
