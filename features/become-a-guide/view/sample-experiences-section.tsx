@@ -12,6 +12,9 @@ export function SampleExperiencesSection({
   experiences,
   isLoading = false,
 }: SampleExperiencesSectionProps) {
+  // Nothing real to show yet: leave the section out rather than show empty cards.
+  if (!isLoading && experiences.length === 0) return null;
+
   return (
     <section className="w-full bg-[#F4F2EE] py-16 sm:py-24">
       <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-8">

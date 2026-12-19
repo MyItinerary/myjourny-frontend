@@ -14,7 +14,6 @@ import type {
   ThreeStepItem,
 } from "../model/become-a-guide.types";
 import {
-  DEFAULT_SAMPLE_EXPERIENCES,
   useSampleExperiencesQuery,
 } from "../model/sample-experiences";
 
@@ -103,7 +102,7 @@ export function useBecomeAGuideViewModel(): BecomeAGuideViewModel {
   }, []);
 
   const sampleExperiencesQuery = useSampleExperiencesQuery();
-  const sampleExperiences = sampleExperiencesQuery.data ?? DEFAULT_SAMPLE_EXPERIENCES;
+  const sampleExperiences = sampleExperiencesQuery.data ?? [];
 
   return {
     professions: PROFESSIONS,

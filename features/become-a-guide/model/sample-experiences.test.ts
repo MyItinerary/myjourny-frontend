@@ -26,18 +26,22 @@ describe("sample-experiences model", () => {
     ];
 
     const result = mapApiExperiences(apiItems);
-    expect(result).toHaveLength(8);
+    expect(result).toHaveLength(1);
     expect(result[0].id).toBe("exp-1");
     expect(result[0].title).toBe("Lekki Art Walk");
     expect(result[0].category).toBe("LAGOS");
     expect(result[0].priceFormatted).toBe("₦15,000");
     expect(result[0].imageUrl).toBe("https://example.com/art.jpg");
-    // Padded with remaining default experiences to complete 8 cards
-    expect(result[1].title).toBe("Supper club for strangers");
   });
 
-  it("falls back to default experiences on empty or undefined API list", () => {
-    expect(mapApiExperiences([])).toEqual(DEFAULT_SAMPLE_EXPERIENCES);
-    expect(mapApiExperiences(undefined)).toEqual(DEFAULT_SAMPLE_EXPERIENCES);
+  it("shows only real listings, never padded with sample cards", () => {
+    const items = Array.from({ length: 12 }, (_, i) => ({ id: `exp-${i}`, title: `Real ${i}` }));
+    expect(mapApiExperiences(items.slice(0, 3)).map((e) => e.id)).toEqual(["exp-0", "exp-1", "exp-2"]);
+    expect(mapApiExperiences(items)).toHaveLength(8);
+  });
+
+  it("returns nothing on an empty or undefined API list", () => {
+    expect(mapApiExperiences([])).toEqual([]);
+    expect(mapApiExperiences(undefined)).toEqual([]);
   });
 });
