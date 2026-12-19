@@ -35,7 +35,7 @@ describe("useBecomeAGuideViewModel", () => {
     expect(result.current.earnings.payoutPerSession).toBe(68000);
     expect(result.current.earnings.monthlyEarnings).toBe(272000);
     expect(result.current.steps).toHaveLength(3);
-    expect(result.current.sampleExperiences).toHaveLength(8);
+    expect(result.current.sampleExperiences).toEqual([]);
     expect(result.current.faqItems).toHaveLength(9);
     expect(result.current.openFaqId).toBe("cost-to-list");
   });

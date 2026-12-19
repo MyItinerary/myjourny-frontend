@@ -35,6 +35,12 @@ describe("SampleExperiencesSection", () => {
     expect(screen.getByText("Supper club for strangers")).toBeInTheDocument();
   });
 
+  it("renders nothing when there are no experiences and nothing is loading", () => {
+    const { container } = render(<SampleExperiencesSection experiences={[]} />);
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("renders skeletons when loading with no experiences", () => {
     render(<SampleExperiencesSection experiences={[]} isLoading />);
     expect(screen.getAllByTestId("sample-experience-skeleton")).toHaveLength(8);

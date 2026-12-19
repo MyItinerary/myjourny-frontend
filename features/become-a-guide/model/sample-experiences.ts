@@ -94,7 +94,7 @@ interface ApiExperienceResponse {
 
 export function mapApiExperiences(items?: ApiExperienceItem[]): SampleExperienceItem[] {
   if (!items || items.length === 0) {
-    return DEFAULT_SAMPLE_EXPERIENCES;
+    return [];
   }
 
   const mapped: SampleExperienceItem[] = items.map((item, index) => {
@@ -111,11 +111,6 @@ export function mapApiExperiences(items?: ApiExperienceItem[]): SampleExperience
     };
   });
 
-  if (mapped.length < 8) {
-    const remaining = DEFAULT_SAMPLE_EXPERIENCES.slice(mapped.length);
-    return [...mapped, ...remaining];
-  }
-
   return mapped.slice(0, 8);
 }
 
@@ -129,7 +124,7 @@ export function useSampleExperiencesQuery() {
         });
         return mapApiExperiences(data?.items);
       } catch {
-        return DEFAULT_SAMPLE_EXPERIENCES;
+        return [];
       }
     },
     staleTime: 5 * 60 * 1000,
