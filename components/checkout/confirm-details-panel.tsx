@@ -313,6 +313,7 @@ export function ConfirmDetailsPanel({
                   <Image
                     src={booking.thumbnailUrl || "/images/home/experiences/kayaking.jpg"}
                     alt={booking.experienceTitle || "Experience"}
+                    unoptimized
                     fill
                     className="object-cover"
                     sizes="80px"

@@ -229,6 +229,7 @@ export function NotificationsContent() {
                               <Image
                                 src={notification.imageUrl}
                                 alt=""
+                                unoptimized
                                 fill
                                 className="object-cover"
                               />
