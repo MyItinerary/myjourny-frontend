@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+import { stagingHeaders } from "./lib/staging-headers";
+
 // Headers that don't depend on what the page loads, so they can't break a
 // script, font or image. A full script/style CSP is a separate piece of work.
 const securityHeaders = [
@@ -14,12 +16,14 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   // The camera is for scanning guest check-in QR codes; location for nearby search.
-  { key: "Permissions-Policy", value: "camera=(self), geolocation=(self), microphone=(), payment=(self)" },
+  // Payment is left alone: checkout hands off to the provider's own page.
+  { key: "Permissions-Policy", value: "camera=(self), geolocation=(self), microphone=()" },
 ];
 
 const nextConfig: NextConfig = {
+  // Staging also stays out of search results (no-op in production).
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [...stagingHeaders(process.env.NEXT_PUBLIC_APP_ENV), { source: "/:path*", headers: securityHeaders }];
   },
   images: {
     // Only these hosts go through the image optimizer, which fetches the URL
